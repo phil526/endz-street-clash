@@ -1,0 +1,6 @@
+* text=auto eol=lf
+*.ttf binary
+*.webp binary
+*.zip binary
+dist/index.html -text -diff linguist-generated=true
+licenses/*.txt -text

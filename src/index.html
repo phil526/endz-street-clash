@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>ENDZ — Street Clash</title>
+<meta name="theme-color" content="#101019">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 50 50'%3E%3Cpath fill='%23ffdc00' d='M2 10 14 22 25 2 36 22 48 10 42 44H8Z'/%3E%3C/svg%3E">
+<style>/*STYLES*/</style>
+</head>
+<body>
+<main id="stage" data-state="menu">
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<symbol id="audio-on" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z" fill="currentColor"/><path d="M16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></symbol>
+<symbol id="audio-off" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z" fill="currentColor"/><path d="m16 9 6 6m0-6-6 6"/></symbol>
+<symbol id="picture" viewBox="0 0 24 24"><path d="M2 4H22V20H2Z M2 17L9 10L15 16L19 12L22 15"/><circle cx="16.5" cy="8.5" r="1.35" stroke="none" fill="currentColor"/></symbol>
+<symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V3h6M15 3h6v6m0 6v6h-6M9 21H3v-6"/></symbol>
+<symbol id="shrink" viewBox="0 0 24 24"><path d="M3 9h6V3m6 0v6h6m0 6h-6v6m-6 0v-6H3"/></symbol>
+<symbol id="pauseIcon" viewBox="0 0 24 24"><path stroke-width="5" d="M7.5 4v16m9-16v16"/></symbol>
+<symbol id="chev" viewBox="0 0 24 24"><path stroke-width="4" stroke-linecap="butt" d="m3 3 8 9-8 9m9-18 8 9-8 9"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h18M12 3l-9 9 9 9"/></symbol>
+<symbol id="pad" viewBox="0 0 28 24"><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M9 4C4 4 3 7 1 17c-1 6 4 6 8 0h10c4 6 9 6 8 0-2-10-3-13-8-13Zm-2 3h2v3h3v2H9v3H7v-3H4v-2h3Zm11 3a1.6 1.6 0 1 0 .01 0zm4-3a1.6 1.6 0 1 0 .01 0z"/></symbol>
+<symbol id="fightIcon" viewBox="0 0 28 28"><path fill="currentColor" stroke="none" d="m1 10 3-2 2 6-3 2Zm4-4 4-2 2 8-4 1Zm5-3 4-1 2 8-4 1Zm5 0 4-1 3 8-4-1ZM4 17l10-5 5 5-4 1-3 4 6-3 4 1-6-8 3-2 7 3-1 7-3 3-1 3H9l-1-4Z"/></symbol>
+<symbol id="training" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/><circle cx="12" cy="12" r="2" fill="currentColor"/></symbol>
+<symbol id="pin" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" stroke="none" d="M12 23S3 13.8 3 9a9 9 0 0 1 18 0c0 4.8-9 14-9 14Zm0-18a4 4 0 1 0 .01 8A4 4 0 0 0 12 5"/></symbol>
+<symbol id="bolt" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M11 1h10l-8 9h7L3 24l6-11H3Z"/></symbol>
+</defs></svg>
+<picture>
+<source media="(max-aspect-ratio: 3/5)" srcset="ASSET[faceoff-phone.webp]">
+<img id="cover" src="ASSET[faceoff.webp]" alt="Giggs and Big Narstie face off on a Brixton high street">
+</picture>
+<img id="originalPair" src="ASSET[cover.webp]" alt="" hidden>
+<img id="trio" src="ASSET[trio.webp]" hidden alt="">
+<img id="dizzee" src="ASSET[dizzee.webp]" hidden alt="">
+<img id="sky" src="ASSET[sky.webp]" hidden alt="">
+<canvas id="world" hidden></canvas>
+<canvas id="fx" hidden></canvas>
+<div id="shade" hidden></div>
+<section class="screen" id="menu" aria-label="Main menu">
+<h1><img src="ASSET[logo.webp]" alt="ENDZ Street Clash"></h1>
+<nav class="stack">
+<button class="bar primary" data-go="pick"><svg><use href="#fightIcon"/></svg><b>FIGHT</b><svg><use href="#chev"/></svg></button>
+<button class="bar" data-go="practice"><svg><use href="#training"/></svg><b>TRAINING</b></button>
+<button class="bar" data-go="help"><svg><use href="#pad"/></svg><b>CONTROLS</b></button>
+</nav>
+<div class="extras"><button data-go="gallery" class="back galleryLink"><svg><use href="#picture"/></svg> ART GALLERY</button>
+<button data-go="preview" class="back galleryLink" title="Watch demo (V)"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M5 3 21 12 5 21Z"/></svg> WATCH DEMO</button></div>
+<div class="location"><svg><use href="#pin"/></svg>BRIXTON, LONDON</div>
+<div id="keys"><kbd>↑</kbd><kbd>↓</kbd> Navigate <kbd>Enter</kbd> Select</div>
+</section>
+<section class="screen" id="gallery" hidden aria-label="Art gallery">
+<button class="back" data-go="back"><svg><use href="#arrow"/></svg> BACK</button>
+<h2>Art Gallery</h2>
+<div class="prints">
+<button data-go="view" data-id="0"><img src="ASSET[print1.webp]" alt="Dizzee Rascal"></button>
+<button data-go="view" data-id="1"><img src="ASSET[print2.webp]" alt="Big Narstie"></button>
+<button data-go="view" data-id="2"><img src="ASSET[print3.webp]" alt="Giggs"></button>
+<button data-go="view" data-id="3"><img src="ASSET[print4.webp]" alt="Tinie Tempah"></button>
+<button data-go="view" data-id="4"><img src="ASSET[print5.webp]" alt="Blade Brown"></button>
+<button data-go="view" data-id="5"><img src="ASSET[print6.webp]" alt="Nines"></button>
+<button data-go="view" data-id="6"><img src="ASSET[print7.webp]" alt="Skrapz"></button>
+</div>
+<nav class="downloads"><a href="./" download="ENDZ-Street-Clash.html">Offline game</a><a href="./ENDZ-Source.zip" download>Source code</a><a href="./ENDZ-Posters.zip" download>All posters</a></nav>
+<div id="viewer" hidden>
+<button data-go="close" class="back"><svg><use href="#arrow"/></svg> BACK</button>
+<button data-go="prev" aria-label="Previous poster"><svg><use href="#arrow"/></svg></button>
+<div><img alt=""><a id="downloadArt" download>Save poster</a></div>
+<button data-go="next" aria-label="Next poster"><svg style="transform:rotate(180deg)"><use href="#arrow"/></svg></button>
+</div>
+</section>
+<section class="screen" id="choose" hidden aria-label="Character select">
+<button class="back" data-go="back"><svg><use href="#arrow"/></svg> BACK</button>
+<button class="back moves" data-go="help" title="Browse combos (C)"><svg><use href="#pad"/></svg> COMBOS</button>
+<h2>Fighter Select</h2>
+<div id="matchup">
+  <button class="pickSide" data-go="side" data-id="0"><canvas></canvas><div><small>1P</small> <b></b></div></button>
+  <span>VS</span>
+  <button class="pickSide cpu" data-go="side" data-id="1"><canvas></canvas><div><small>CPU</small> <b></b></div></button>
+</div>
+<div id="roster"></div>
+<div id="fightSetup">
+<div class="difficulty"><button data-go="level" data-id="0">Easy</button><button data-go="level" data-id="1">Normal</button><button data-go="level" data-id="2">Hard</button></div>
+<button class="bar primary" data-go="start"><b>START FIGHT</b><svg><use href="#chev"/></svg></button>
+</div>
+</section>
+<section id="hud" class="screen" hidden aria-label="Fight">
+<div id="status"></div>
+<div id="clock"><strong>60</strong><small>ROUND 1</small></div>
+<div class="rail hidden" id="rail0"><svg><use href="#bolt"/></svg>Rail Charge<i></i></div>
+<div class="rail hidden" id="rail1"><svg><use href="#bolt"/></svg>Rail Charge<i></i></div>
+<div id="combo"></div>
+<div id="rivalCombo"></div>
+<button id="drill" data-go="drill" title="Next training combo (C)" aria-label="Next training combo" hidden></button>
+<div id="hint" tabindex="0" aria-label="Keyboard controls"><span><kbd>WASD</kbd> Move</span> <span><kbd>Space</kbd> Jump</span> <span><kbd>Shift</kbd> Dash</span> <span><kbd>J</kbd> Punch</span> <span><kbd>K</kbd> Kick</span> <span><kbd>L</kbd> Guard</span> <span><kbd>U</kbd> <kbd>I</kbd> <kbd>O</kbd> Specials</span></div>
+<div id="touch">
+<div id="stick"><div></div></div>
+<div id="buttons"><button data-key="dash">Dash</button><button data-key="jump">Jump</button><button data-key="guard">Guard</button><button data-key="light">Punch</button><button data-key="heavy">Kick</button></div>
+<div id="powers"><button data-key="rush">Rush</button><button data-key="fall">Skyfall</button><button data-key="crossfire">Cross</button></div>
+</div>
+<div id="callout"></div>
+</section>
+<section id="panel" class="screen" hidden>
+<h2></h2>
+<div id="score"></div>
+<nav class="stack"></nav>
+</section>
+<section id="help" class="screen" hidden aria-label="Controls and combos">
+<button class="back" data-go="back"><svg><use href="#arrow"/></svg> Back</button>
+<h2>Controls</h2>
+<div class="manual">
+  <article class="moveList">
+    <header>
+      <canvas width="768" height="202" aria-hidden="true"></canvas>
+      <button aria-label="Previous fighter" title="Previous fighter (Left)"><svg><use href="#arrow"/></svg></button>
+      <h3 aria-live="polite"></h3>
+      <button aria-label="Next fighter" title="Next fighter (Right)"><svg><use href="#arrow"/></svg></button>
+    </header>
+    <nav aria-label="Fighter combos"></nav>
+    <div class="routes">
+      <h4>Ground <span></span></h4>
+      <div>Launch <span data-route="launch"></span></div>
+      <div>Knockback <span data-route="ground"></span></div>
+      <p><svg><use href="#chev"/></svg> After a launch, press <kbd><span class="keyWord">Space</span><span class="touchWord">Jump</span></kbd> to chase.</p>
+      <h4>Air <span></span></h4>
+      <div>Slam <span data-route="air"></span></div>
+      <div>Knockback <span data-route="alt"></span></div>
+    </div>
+  </article>
+  <article class="reference">
+    <h3>Basics <small>First to two rounds wins</small></h3>
+    <div class="bindings">
+      <div><kbd>WASD</kbd> <strong>Move</strong></div>
+      <div><kbd>J</kbd> <strong>Punch</strong></div>
+      <div><kbd>Shift</kbd> <strong>Dash</strong></div>
+      <div><kbd>K</kbd> <strong>Kick</strong></div>
+      <div><kbd>Space</kbd> <strong>Jump</strong></div>
+      <div><kbd>L</kbd> <strong>Hold guard</strong></div>
+      <div><kbd>Esc</kbd> <strong>Pause</strong></div>
+      <div title="Next combo in Training"><kbd>C</kbd> <strong>Next drill</strong></div>
+    </div>
+    <p><span class="keyWord">Move with WASD or the arrows.</span><span class="touchWord">Move with the stick.</span> Dash into range. Tap the next attack as each hit lands. Guard to reduce damage.</p>
+    <h3>Specials <svg><use href="#bolt"/></svg></h3>
+    <div class="supers">
+      <span><kbd>U</kbd> Rail Rush</span>
+      <span><kbd>I</kbd> Skyfall</span>
+      <span><kbd>O</kbd> Crossfire</span>
+    </div>
+    <p>Each special needs a full blue bar. Trade hits to refill it. Rail Rush boosts your strikes for six seconds.</p>
+  </article>
+</div>
+</section>
+<div id="loading" hidden><strong>BRIXTON</strong><span>South London &nbsp; / &nbsp; SW9</span><i></i></div>
+<div id="utility">
+<button id="sound" data-go="sound" title="Mute sound (M)" aria-label="Mute sound"><svg><use href="#audio-on"/></svg></button>
+<button id="fullscreen" data-go="fullscreen" title="Fullscreen (F)" aria-label="Fullscreen"><svg><use href="#expand"/></svg></button>
+<button id="pause" data-go="pause" title="Pause (Esc)" aria-label="Pause" hidden><svg><use href="#pauseIcon"/></svg></button>
+</div>
+</main>
+<!--LICENSES-->
+<script>/*BUNDLE*/</script>
+</body>
+</html>

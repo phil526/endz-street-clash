@@ -1,0 +1,311 @@
+import {replay} from './demo.js'
+import {showGuide,changeGuide} from './guide.js'
+import {styles} from './combos.js'
+import {trainingGuide} from './practice.js'
+import {Vector3} from 'three'
+import {createArena} from './arena.js'
+import {Battle,names} from './battle.js'
+import {createAudio} from './audio.js'
+import {makeArt} from './portraits.js'
+
+const $=s=>document.querySelector(s), all=s=>[...document.querySelectorAll(s)]
+const stage=$('#stage'),sheet=$('#panel .stack'),sound=createAudio(),art=makeArt()
+const game=new Battle(sound,won=>panel(won?'win':'lose'))
+const controls={KeyJ:'light',KeyK:'heavy',KeyL:'guard',ShiftLeft:'dash',ShiftRight:'dash',Space:'jump',KeyU:'rush',KeyI:'fall',KeyO:'crossfire'}
+const held=new Set(),touched=new Set()
+// Keep repeated taps distinct, even between two animation frames.
+class Taps extends Array{
+ add(key){if(this.length<5)this.push(key)}
+ clear(){this.length=0}
+}
+const input={axis:new Vector3(),guard:false,buttons:new Taps()}
+const drill=trainingGuide($('#drill'))
+let demo=null,poster=0,arena,state='menu',before='menu',cursor=0,level=1,side=0,training=false,pair=[2,3],joy={x:0,y:0},artReady=false
+const order=[2,3,4,5,0,1]
+ stage.dataset.count=order.length
+const nextFrame=()=>new Promise(ok=>requestAnimationFrame(ok))
+const ready=Promise.all([...document.images].map(i=>i.decode().catch(()=>null))).then(()=>{artReady=true;select()})
+function clear(){
+ held.clear();input.buttons.clear();input.axis.set(0,0,0);input.guard=false
+ touched.clear();stickReset();all('[data-key]').forEach(el=>el.classList.remove('held'))
+}
+function highlight(n,noise=false){
+ const buttons=all('#'+(state==='menu'?'menu':'panel')+' .stack button')
+ if(!buttons.length)return
+ cursor=(n+buttons.length)%buttons.length
+ buttons.forEach((el,i)=>el.classList.toggle('selected',cursor===i))
+ if(noise)sound.play('hover')
+}
+function screen(next){
+ if(next==='menu'){demo=null;stage.classList.remove('showcase')}
+ state=next;stage.dataset.state=next
+ const board=['pause','win','lose'].includes(next)
+ const inBattle=board||next==='game'||(next==='help'&&before==='pause')
+ stage.classList.remove('cinema')
+ for(const key of ['menu','choose','help','loading','gallery'])$('#'+key).hidden=next!==key
+ $('#panel').hidden=!board
+ $('#cover').hidden=inBattle||next==='loading'
+ $('#world').hidden=$('#fx').hidden=!inBattle
+ $('#hud').hidden=$('#pause').hidden=next!=='game'
+ $('#shade').hidden=!(board||next==='help')
+ $('#utility').hidden=next==='loading'
+ if(next!=='game')clear()
+ if(board||next==='menu')highlight(0)
+ sound.mode(next==='game'?'battle':next==='pause'||(next==='help'&&before==='pause')?'pause':next==='win'||next==='lose'?next:'menu')
+}
+function panel(mode){
+ const menu=demo?[['resume','Resume'],['preview','Replay'],['quit','Main menu']]:mode==='pause'?[['resume','Resume'],['restart','Restart'],['help','Controls & combos'],['repick','Fighter select'],['quit','Main menu']]:[['restart','Rematch'],['repick','Fighter select'],['quit','Main menu']]
+ $('#panel h2').textContent=mode==='pause'?'Paused':mode==='win'?'Victory':'Defeat'
+ $('#score').textContent=mode==='pause'?demo?'DEMO':training?'TRAINING':'ROUND '+game.round:names[pair[0]]+'   '+game.wins[0]+'  –  '+game.wins[1]+'   '+names[pair[1]]
+ sheet.replaceChildren()
+ for(const [i,[go,name]] of menu.entries()){
+   const b=document.createElement('button');b.className=i===0?'bar primary long':'bar';b.dataset.go=go;b.textContent=name
+   sheet.appendChild(b)
+ }
+ screen(mode)
+}
+function select(){
+ if(!artReady)return
+ const sides=all('.pickSide')
+ for(let i=0;i<2;i++){
+   const btn=sides[i]
+   btn.querySelector('b').textContent=names[pair[i]]
+   btn.classList.toggle('active',i===side)
+   btn.setAttribute('aria-pressed',i===side)
+   if(btn.dataset.name!==names[pair[i]]){
+     art.paint(btn.querySelector('canvas'),pair[i]);btn.dataset.name=names[pair[i]]
+   }
+ }
+ if(!$('#roster').children.length){
+   for(const id of order){
+     const btn=document.createElement('button');btn.dataset.go='fighter';btn.dataset.id=id
+     btn.title=names[id];btn.setAttribute('aria-label',names[id])
+     const c=document.createElement('canvas');art.paint(c,id,true);btn.append(c);$('#roster').appendChild(btn)
+   }
+ }
+ for(const b of all('#roster button'))b.dataset.player=pair.indexOf(+b.dataset.id)
+ $('.difficulty').hidden=training
+ for(const b of all('.difficulty button'))b.classList.toggle('active',+b.dataset.id===level)
+ $('#fightSetup b').textContent=training?'TRAIN':'START FIGHT'
+}
+function pick(id,advance=true){
+ if(pair[1-side]===id)pair.reverse()
+ else pair[side]=id
+ if(advance)side=1-side
+ select()
+}
+function hudStart(){
+ drill.start(training&&!demo?pair[0]:null)
+ $('#hint').hidden=training&&!demo
+ $('#status').innerHTML=pair.map((id,i)=>'<div class="vitals '+(i?'right':'')+'"><div class="photo"><canvas></canvas></div><div class="label"><b>'+names[id]+'<small>'+(i?'CPU':'1P')+'</small></b><b class="hp">100</b></div><div class="health gauge"><i class="delayed"></i><i></i></div><div class="energy gauge"><i></i></div><div class="wins"><i></i><i></i></div></div>').join('')
+ all('.photo canvas').forEach((c,i)=>art.paint(c,pair[i],true))
+}
+function put(el,val){if(el.textContent!==val)el.textContent=val}
+function callout(v){
+ const e=$('#callout')
+ if(e.textContent!==v){
+   put(e,v)
+   if(v)e.animate([{scale:'1.55',opacity:.15},{scale:'.95',offset:.65},{scale:'1',opacity:1}],{duration:180})
+ }
+}
+function hud(){
+ stage.classList.toggle('cinema',!!(game.super||game.finisher))
+ stage.classList.toggle('defend',!demo&&!game.finisher&&game.super?.target===game.pair[0])
+ put($('#clock strong'),demo?String(Math.ceil(game.demoLeft)).padStart(2,'0'):training?'∞':String(Math.ceil(game.clock)).padStart(2,'0'))
+ put($('#clock small'),demo?'DEMO':training?'TRAINING':'ROUND '+game.round)
+ const s=game.state
+ const msg=s==='intro'?(demo?'BRIXTON':training?'TRAINING':'ROUND '+game.round):s==='live'&&game.age<.56&&!game.super?'FIGHT!':s==='outro'&&game.age<1.8?(game.winner===-1?'DRAW':game.clock===0?'TIME!':'K.O.!'):''
+ callout(game.finisher?'':msg)
+ if(training&&!demo)drill.update(game.pair[0])
+ all('.vitals').forEach((v,i)=>{
+   const f=game.pair[i]
+   const rail=document.getElementById('rail'+i)
+   rail.classList.toggle('hidden',f.rail<=0);rail.style.setProperty('--left',f.rail/6)
+   put(v.querySelector('.hp'),String(Math.ceil(f.hp)))
+   for(const hp of v.querySelectorAll('.health i'))hp.style.transform='scaleX('+f.hp/100+')'
+   v.querySelector('.energy i').style.transform='scaleX('+f.power/100+')'
+   v.querySelector('.energy').classList.toggle('full',f.power>=100)
+   v.querySelectorAll('.wins i').forEach((x,n)=>x.classList.toggle('won',game.wins[i]>n))
+   const e=$(i?'#rivalCombo':'#combo'),num=f.combo>1?f.combo:0
+   if(+e.dataset.n!==num||e.dataset.route!==f.route||e.dataset.fighter!==String(f.id)){
+     const style=styles[f.id],air=f.route==='air'||f.route==='alt'
+     e.dataset.n=num;e.dataset.route=f.route;e.dataset.fighter=f.id
+     e.style.setProperty('--accent',style.color)
+     const label=f.route?'<small>'+(air?style.airName:style.name)+'</small>':''
+     e.innerHTML=num?'<b>'+num+'</b> HITS'+label:''
+     if(num)e.animate([{scale:'1.32'},{scale:'1'}],{duration:150})
+   }
+ })
+ $('#powers').style.opacity=game.pair[0].power>=100?'1':'.43'
+}
+let last=0
+async function start(show=false){
+ screen('loading')
+ try{
+   await ready;await document.fonts.ready;await nextFrame();await nextFrame()
+   if(!arena)arena=createArena($('#world'),$('#fx'),art)
+   game.start(pair[0],level,training||show,pair[1]);arena.pick(game.pair)
+   demo=show?replay(game,input):null
+   stage.classList.toggle('showcase',show)
+   hudStart();arena.render(game,.001);hud()
+   await nextFrame();screen('game');last=performance.now()
+ }catch(e){
+   console.error(e)
+   $('#loading').innerHTML='<h2>Game unavailable</h2><p>Enable WebGL 2 in your browser and try again.</p><button class="bar" data-go="reload">Reload</button>'
+ }
+}
+function toggleAudio(){
+ const on=sound.toggle(),b=$('#sound')
+ b.querySelector('use').setAttribute('href',on?'#audio-on':'#audio-off')
+ b.title=on?'Mute sound (M)':'Enable sound (M)';b.setAttribute('aria-label',b.title)
+}
+async function full(){
+ try{
+   if(document.fullscreenElement)await document.exitFullscreen()
+   else await document.documentElement.requestFullscreen()
+ }catch{}
+}
+document.addEventListener('fullscreenchange',()=>{
+ $('#fullscreen use').setAttribute('href',document.fullscreenElement?'#shrink':'#expand')
+ $('#fullscreen').title=document.fullscreenElement?'Exit fullscreen (F)':'Fullscreen (F)'
+})
+if(!document.fullscreenEnabled)$('#fullscreen').hidden=true
+function view(n){
+ const list=all('.prints img')
+ poster=(n+list.length)%list.length
+ const pic=list[poster],save=$('#downloadArt')
+ $('#viewer img').src=pic.src;$('#viewer img').alt=pic.alt
+ save.href=pic.src;save.download=pic.alt.replaceAll(' ','-')+'.webp'
+ $('#viewer').hidden=false;$('#utility').hidden=true
+}
+$('.downloads').hidden=location.protocol==='file:'
+function go(key,id){
+ if(key==='sound'){toggleAudio();return}
+ sound.start();sound.play(key==='back'||key==='quit'?'back':'select')
+ switch(key){
+   case 'preview':start(true);break
+   case 'gallery':screen('gallery');break
+   case 'close':$('#viewer').hidden=true;$('#utility').hidden=false;break
+   case 'prev':view(poster-1);break
+   case 'next':view(poster+1);break
+   case 'view':view(id);break
+   case 'fullscreen':full();break
+   case 'help':before=state;showGuide(pair[0]);screen('help');break
+   case 'drill':drill.cycle();break
+   case 'back':screen(state==='help'?before:'menu');break
+   case 'quit':screen('menu');break
+   case 'pick':case 'practice':case 'repick':
+     if(key!=='repick')training=key==='practice'
+     side=0;select();screen('choose');break
+   case 'side':side=id;select();break
+   case 'level':level=id;select();break
+   case 'fighter':pick(id);break
+   case 'start':case 'restart':start();break
+   case 'pause':panel('pause');break
+   case 'resume':screen('game');last=performance.now();break
+   case 'reload':location.reload();break
+ }
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-go]')
+ if(!b)return
+ b.blur();go(b.dataset.go,+b.dataset.id)
+})
+document.addEventListener('pointerover',e=>{
+ const b=e.target.closest('.stack button')
+ if(b&&e.pointerType==='mouse'&&!b.classList.contains('selected'))highlight([...b.parentNode.children].indexOf(b),true)
+})
+function pause(){if(state==='game')panel('pause')}
+window.addEventListener('blur',()=>{clear();pause()})
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
+document.addEventListener('keydown',e=>{
+ const k=e.code
+ if(e.metaKey||e.ctrlKey||e.altKey||k==='Tab')return
+ if(['Enter','Space'].includes(k)&&document.activeElement.matches('button:focus-visible,a:focus-visible'))return
+ if(!['ArrowUp','ArrowRight','ArrowDown','ArrowLeft','Space','Enter','Escape','KeyA','KeyW','KeyD','KeyS','KeyC','KeyP','KeyM','KeyV','KeyF',...Object.keys(controls)].includes(k))return
+ e.preventDefault()
+ if(e.repeat)return
+ if(k==='KeyV'&&state==='menu')return go('preview')
+ if(k==='KeyC'&&!demo){
+   if(state==='game'&&training)return go('drill')
+   if(['menu','choose','pause'].includes(state))return go('help')
+ }
+ if(k==='KeyM')return toggleAudio()
+ if(k==='KeyF')return full()
+ sound.start()
+ if(state==='loading')return
+ if(state==='gallery'){
+   if(k==='Escape')go($('#viewer').hidden?'back':'close')
+   if(k==='ArrowRight')view($('#viewer').hidden?0:poster+1)
+   if(k==='ArrowLeft')view(poster-1)
+   if(k==='Enter'&&$('#viewer').hidden)view(0)
+   return
+ }
+ if(k==='Escape'||k==='KeyP'&&['game','pause'].includes(state)){
+   if(state==='game')pause()
+   else if(state==='pause')go('resume')
+   else if(state!=='menu')go('back')
+   return
+ }
+ if(state==='game'){
+   if(demo)return
+   held.add(k)
+   const action=controls[k]
+   if(action&&action!=='guard')input.buttons.add(action)
+ }else if(state==='choose'){
+   if(k==='ArrowLeft'||k==='KeyA'||k==='ArrowRight'||k==='KeyD'){
+     const d=k==='ArrowLeft'||k==='KeyA'?-1:1
+     pick(order[(order.indexOf(pair[side])+d+order.length)%order.length],false);sound.play('hover')
+   }
+   if(k==='ArrowUp'||k==='KeyW'||k==='ArrowDown'||k==='KeyS'){side=1-side;select();sound.play('hover')}
+   if(k==='Enter'||k==='Space')go('start')
+ }else if(state==='help'){
+   if(k==='ArrowLeft'||k==='KeyA')changeGuide(-1)
+   if(k==='ArrowRight'||k==='KeyD')changeGuide(1)
+   if(k==='Enter'||k==='Space')go('back')
+ }else{
+   if(k==='ArrowUp'||k==='KeyW')highlight(cursor-1,true)
+   if(k==='ArrowDown'||k==='KeyS')highlight(cursor+1,true)
+   if(k==='Enter'||k==='Space')$('.stack button.selected:not([hidden])')&&$('#'+(state==='menu'?'menu':'panel')+' .selected').click()
+ }
+})
+document.addEventListener('keyup',e=>held.delete(e.code))
+const stick=$('#stick')
+function stickReset(){joy={x:0,y:0};stick.firstChild.style.transform=''}
+function drag(e){
+ const b=stick.getBoundingClientRect(),x=e.clientX-b.left-b.width/2,y=e.clientY-b.top-b.width/2
+ const l=Math.max(b.width*.32,Math.hypot(x,y))
+ joy={x:x/l,y:y/l}
+ stick.firstChild.style.transform='translate('+joy.x*69+'%,'+joy.y*69+'%)'
+}
+stick.onpointerdown=e=>{stick.setPointerCapture(e.pointerId);drag(e)}
+stick.onpointermove=e=>{if(stick.hasPointerCapture(e.pointerId))drag(e)}
+stick.onlostpointercapture=stickReset
+for(const b of all('button[data-key]')){
+ const key=b.dataset.key
+ b.onpointerdown=e=>{
+   e.preventDefault();b.setPointerCapture(e.pointerId);touched.add(key);b.classList.add('held')
+   if(key!=='guard')input.buttons.add(key)
+ }
+ b.onlostpointercapture=()=>{touched.delete(key);b.classList.remove('held')}
+}
+function controlsFrame(){
+ const test=(a,b)=>held.has('Key'+a)||held.has('Arrow'+b)?1:0
+ const x=test('D','Right')-test('A','Left')+joy.x,z=test('S','Down')-test('W','Up')+joy.y
+ const d=arena.right
+ input.axis.set(x*d.x-z*d.z,0,x*d.z+z*d.x).clampLength(0,1)
+ input.guard=held.has('KeyL')||touched.has('guard')
+}
+function loop(now){
+ requestAnimationFrame(loop)
+ if(state!=='game')return
+ const dt=Math.max(.001,Math.min(.09,(now-last)/1000));last=now
+ controlsFrame()
+ const n=Math.ceil(dt*100)
+ if(demo){
+   if(demo(dt)){screen('menu');return}
+ }else for(let j=0;j<n&&state==='game';j++)game.tick(dt/n,input)
+ if(state==='game'){arena.render(game,dt);hud()}
+}
+screen('menu')
+requestAnimationFrame(loop)

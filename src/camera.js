@@ -1,0 +1,160 @@
+import {lastShot} from './knockout.js'
+import * as T from 'three'
+const V=(...p)=>new T.Vector3(...p),mix=T.MathUtils.lerp,clamp=T.MathUtils.clamp
+const ease=(a,b,x)=>T.MathUtils.smoothstep(x,a,b)
+const yawed=(dir,side,ang,dist)=>dir.clone().multiplyScalar(Math.cos(ang)*dist).addScaledVector(side,Math.sin(ang)*dist)
+
+// Right is also the input basis. Only the free-fight camera writes to it,
+// preventing cutaways from flipping movement when play resumes.
+export function director(camera){
+ const right=V(1,0,0),centre=V(),aim=V(),normal=V()
+ let yaw=0,seq=-1,dist=4.3,zoom=0,chase=0,portrait=false,lensExtra=0
+ function frame(g,dt){
+   const [a,b]=g.pair.map(f=>f.p),delta=b.clone().sub(a)
+   const len=Math.hypot(delta.x,delta.z),spreadY=Math.abs(delta.y)
+   const dir=V(delta.x,0,delta.z).normalize()
+   if(!dir.lengthSq())dir.copy(right)
+   const side=V(-dir.z,0,dir.x),air=ease(2,9,Math.min(a.y,b.y))
+   const mid=a.clone().lerp(b,.5).add(V(0,1,0))
+   const aspect=camera.aspect,cut=g.seq!==seq||portrait!==(aspect<1)
+   seq=g.seq;portrait=aspect<1
+   const pov=portrait?Math.min(2.04,1.04/aspect):1
+   const vfov=portrait?53:40+air*3,tan=Math.tan(vfov*Math.PI/360)
+   const focus=g.focus,launch=focus?.type==='up'||focus?.type==='slam'
+   const fly=launch?Math.sin(Math.PI*focus.age/1.34):0
+   const long=ease(3.45,7.7,len)*(1-ease(1.1,4.9,spreadY))
+   chase=cut?0:mix(chase,long,1-Math.exp(-dt*(long>chase?9:16)))
+   const bias=.378+.213*Math.sin(g.time*.76)+.108*Math.sin(g.time*.39)+air*.21
+   let axis=Math.atan2(dir.z,dir.x)
+   if(cut)yaw=axis+.64
+   while(axis-yaw>Math.PI/2)axis-=Math.PI
+   while(axis-yaw<-Math.PI/2)axis+=Math.PI
+   const sign=dir.dot(right)<0?-1:1
+   const goal=axis+mix(bias,1.22*sign,chase)
+   yaw=mix(yaw,goal,1-Math.exp(-dt*5.4))
+   right.set(Math.cos(yaw),0,Math.sin(yaw))
+   const back=V(-right.z,0,right.x)
+   if(cut)centre.copy(mid)
+   centre.lerp(mid,1-Math.exp(-dt*(launch?25:21)))
+   const tilt=.14+.066*Math.sin(g.time*.95)+.16*air+.127*ease(1,6,spreadY)
+   const spanX=Math.abs(delta.dot(right))*.5+.85
+   const spanZ=Math.abs(delta.dot(back))*.5
+   const wanted=Math.max(spanX/(tan*aspect),(1.42+spreadY*.56)/tan)+spanZ*.81
+   dist=cut?wanted:mix(dist,wanted,1-Math.exp(-(dist<wanted?21:7.8)*dt))
+   const intro=g.state==='intro'?1-ease(0,g.training?.68:1.4,g.age):0
+   const r=Math.max(dist,wanted*.93)+intro*1.28
+   normal.copy(centre).addScaledVector(back,r*Math.cos(tilt));normal.y+=r*Math.sin(tilt)-intro*.94
+   aim.copy(centre)
+   let fov=vfov,roll=0
+   if(chase>.001){
+     // Frame the road past the player's shoulder. Rejoin the two-shot on a dash.
+     const near=a.clone().addScaledVector(dir,-3.12*pov).addScaledVector(side,1.94*sign)
+     near.y+=1.93+air*.34
+     const far=a.clone().addScaledVector(dir,Math.min(len*.64,6.1))
+     far.y+=1.08+(b.y-a.y)*.35
+     if(portrait)near.addScaledVector(side,-sign*.55)
+     normal.lerp(near,chase);aim.lerp(far,chase)
+     fov=mix(vfov,portrait?54:48,chase)
+   }
+   if(launch)roll=(focus.type==='slam'?-.08:.068)*fly
+   // Solve for the minimum pullback and vertical offset that keeps both
+   // heads below the HUD and both sets of feet in frame, even during a slam.
+   zoom=mix(zoom,g.stop>0?2.55:0,1-Math.exp(-26*dt))
+   fov-=zoom
+   const slope=Math.tan(fov*Math.PI/360)
+   const away=normal.clone().sub(aim).normalize()
+   const horizontal=V(away.z,0,-away.x).normalize()
+   const vertical=V().crossVectors(away,horizontal)
+   const top=portrait?.69:.626,bottom=.79
+   let lo=-Infinity,hi=Infinity,extra=0
+   for(const p of [a,b])for(let height of [-.18,2.09]){
+     const off=p.clone().sub(normal);off.y+=height
+     const depth=-off.dot(away),v=off.dot(vertical)
+     lo=Math.max(lo,v-depth*top*slope)
+     hi=Math.min(hi,v+depth*bottom*slope)
+     extra=Math.max(extra,(Math.abs(off.dot(horizontal))+.44)/(.91*slope*aspect)-depth)
+   }
+   extra=Math.max(extra,(lo-hi)/(slope*(top+bottom)))
+   const shift=clamp(0,lo-top*slope*extra,hi+bottom*slope*extra)
+   aim.addScaledVector(vertical,shift)
+   normal.addScaledVector(vertical,shift).addScaledVector(away,extra)
+   const s=g.super,origin=normal.clone(),freeAim=aim.clone(),freeFov=fov
+   if(g.finisher){
+     const lens=lastShot(g.finisher,origin,aim,aspect,right)
+     fov=lens[0];roll=lens[1]
+   }else if(s){
+     const {t,a:hero,b:victim,type,dir}=s
+     const side=V(-dir.z,0,dir.x),fall=type==='fall',cross=type==='crossfire'
+     let out=0
+     if(t<1.15){
+       const q=t/1.15
+       // Low-angle hero shots have a different arc and lens for each move.
+       const ang=fall?.83-q*1.19:cross?-.68+q*.83:-.99+q*1.36
+       const lens=fall?3.12+.86*q:cross?4.34-1.29*q:3.43-1.05*q
+       aim.copy(hero);aim.y+=fall?1.17+.17*q:cross?1.04:1.14+.21*q
+       origin.copy(hero).add(yawed(dir,side,ang,lens*pov))
+       origin.y+=fall?.48+.38*Math.sin(q*3):cross?1.66-1.1*q:.56+.58*q
+       roll=fall?-.11+.13*q:cross?.064-.08*q:.163-.2*q
+       fov=portrait?52:fall?45:cross?44:46
+     }else if(t<1.95){
+       const k=(t-1.15)/.8
+       if(fall){
+         aim.copy(victim);aim.y+=1+16*(1.95-t)
+         origin.copy(aim).add(yawed(dir,side,.58-1.29*k,(5.55+2.9*k*k)*pov))
+         origin.y=Math.max(.73,aim.y-3.24+7.55*k*k)
+         fov=55+k*9;roll=.19-.355*k
+       }else if(cross){
+         aim.copy(victim);aim.y+=.92
+         origin.copy(aim).add(V(.3,(26-6.7*k)*pov,4.3-4*k))
+         fov=58;roll=.37-.78*k
+       }else{
+         aim.copy(hero).lerp(victim,.5);aim.y+=1.09
+         const width=hero.distanceTo(victim)
+         origin.copy(aim).addScaledVector(side,(3.33+width*.61-k*.96)*pov).addScaledVector(dir,-1.42+2*k)
+         origin.y+=.32-.7*k
+         roll=.175-.31*k;fov=48
+       }
+     }else{
+       const k=clamp((t-1.95)/.7,0,1)
+       if(fall){
+         aim.copy(victim);aim.y+=3.25+1.85*k
+         const x=victim.x>0?-1:1
+         origin.copy(aim).add(V(x*(14.5+3*k)*pov,6.4+5.4*k,3.8-3.1*k))
+         fov=57;roll=-.055+.09*k;out=ease(.57,1,k)
+       }else if(cross){
+         aim.copy(victim);aim.y+=1.46
+         origin.copy(aim).addScaledVector(side,(9.7+4*k)*pov).addScaledVector(dir,-5)
+         origin.y+=13.1-9.3*k;fov=60;roll=-.23+.35*k;out=ease(.5,1,k)
+       }else{
+         aim.copy(hero).lerp(s.target.p,.44);aim.y+=1.14
+         origin.copy(hero).addScaledVector(dir,-3.7*pov).addScaledVector(side,2.2*pov)
+         origin.y+=1.46+k*.37;fov=53;roll=.16-.24*k;out=ease(.42,1,k)
+       }
+       origin.lerp(normal,out);aim.lerp(freeAim,out)
+       fov=mix(fov,freeFov,out);roll*=1-out
+     }
+   }
+   origin.z=clamp(origin.z,-12,12);origin.x=clamp(origin.x,-27,27);origin.y=Math.max(origin.y,.29)
+
+   camera.position.copy(origin)
+   camera.position.x+=g.shake*(Math.random()-.5)*1.72;camera.position.y+=g.shake*(Math.random()-.5)*1.62
+   camera.lookAt(aim);camera.rotateZ(roll);camera.updateMatrixWorld()
+   // At the pavement the camera stops behind the last visible foreground
+   // object. Widen its lens for large height differences on narrow screens.
+   if(!s&&!g.finisher){
+     let slope=0
+     for(const p of [a,b])for(let h of [-.04,2.02]){
+       const edge=p.clone();edge.y+=h
+       edge.applyMatrix4(camera.matrixWorldInverse)
+       const z=Math.max(.1,-edge.z)
+       slope=Math.max(slope,(Math.abs(edge.x)+.3)/(.925*aspect*z),edge.y/(top*z),-edge.y/(bottom*z))
+     }
+     const more=Math.min(97,2*Math.atan(slope)*180/Math.PI)-fov
+     lensExtra=Math.max(more,cut?0:lensExtra*Math.exp(-dt*7.8))
+     fov+=lensExtra
+   }else lensExtra=0
+   camera.fov=fov;camera.updateProjectionMatrix()
+   return aim
+ }
+ return {frame,right}
+}

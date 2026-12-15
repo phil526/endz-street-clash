@@ -1,0 +1,142 @@
+import {Vector3} from 'three'
+import {drawFinish} from './knockout.js'
+import {eyeCut} from './beats.js'
+import {moves} from './battle.js'
+const TAU=2*Math.PI,clamp=x=>Math.min(1,Math.max(x,0)),rng=i=>{let n=Math.sin(97*i+22.53)*41382.32;return n-Math.floor(n)}
+export function createInk(canvas,camera,art){
+ const c=canvas.getContext('2d'),vec=new Vector3()
+ let w,h,u
+ const project=v=>{vec.copy(v).project(camera);return [(vec.x*.5+.5)*w,(-vec.y*.5+.5)*h]}
+ function solid(color,alpha=1){c.globalAlpha=alpha;c.fillStyle=color;c.fillRect(0,0,w,h);c.globalAlpha=1}
+ function poly(col,...pts){c.beginPath();c.fillStyle=col;for(let j=0;j<pts.length;j+=2)c.lineTo(pts[j],pts[j+1]);c.fill()}
+ function impact(p){
+   const [x,y]=project(p.p),q=p.t/p.life,d=1-q
+   c.save();c.translate(x,y)
+   const unit=u*p.scale*(p.kind==='hit'?.82:1)
+   if(p.kind==='dust'){
+     c.fillStyle=p.color
+     for(let i=0;i<10;i++){
+       let r=rng(i+p.seed),l=(.18+r)*unit*.034
+       c.globalAlpha=d*.58;c.beginPath()
+       c.ellipse((rng(i*.75+p.seed)-.5)*(q+.44)*unit*.48,-r*q*unit*.12,l*(.4+q),l*(.4+q)*.63,0,0,TAU)
+       c.fill()
+     }
+   }else if(p.kind==='dash'){
+     for(let j=0;j<12;j++){
+       const size=rng(j+p.seed)*unit*.25
+       c.globalAlpha=.76*d
+       const off=(rng(j+3)-.5)*unit*.42
+       poly(j%3?'#fff':p.color,-size,off,.6*size,off-unit*.006,size,off)
+     }
+   }else{
+     c.globalCompositeOperation='lighter'
+     const r=unit*(.17+q*.19),grad=c.createRadialGradient(0,0,0,0,0,r)
+     grad.addColorStop(0,'#fff');grad.addColorStop(.26,p.color+'af');grad.addColorStop(1,p.color+'00')
+     c.globalAlpha=d*d;c.fillStyle=grad;c.fillRect(-r,-r,r*2,r*2)
+     c.globalCompositeOperation='source-over'
+     c.rotate(.4+rng(p.seed)*2)
+     c.beginPath();c.arc(0,0,(.08+.19*q)*unit,0,TAU)
+     c.lineWidth=.009*unit*d;c.strokeStyle=p.color;c.stroke()
+     if(p.kind==='guard') {
+       c.lineWidth=unit*.007;c.strokeStyle='#eaffff';c.beginPath();c.ellipse(0,0,unit*.07,unit*.186,.16,0,TAU);c.stroke()
+     }
+     for(let i=0;i<16;i++){
+       c.rotate(2.37)
+       let l=unit*(.11+.24*rng(i+p.seed))*(.72+q)
+       let breadth=unit*d*(i%3?.006:.017)
+       let a=l*(.06+q*.92)
+       c.globalAlpha=d
+       poly(p.color,a,0,.4*l+a*.6,breadth,l,0,.3*l+a*.7,-breadth)
+       poly('#fff',a,0,.4*l+a*.6,breadth*.4,l*.94,0,.3*l+a*.7,-breadth*.4)
+     }
+   }
+   c.restore()
+ }
+ function speed(s,tint,alpha){
+   c.save();c.translate(w*.5,h*.5)
+   for(let j=0;j<110;j++){
+     const r=rng(j),k=rng(j+Math.floor(s*18)*104)
+     c.rotate(.731)
+     c.globalAlpha=(.28+.68*r)*alpha
+     poly(j%5?'#fffb':tint,u*(.29+.63*k),0,w+h,-u*(.004+.024*r),w+h,.005*u)
+   }
+   c.restore()
+ }
+ function cinematic(s){
+   const {t,type,f:a}=s,col=type==='crossfire'?'#ea43ff':type==='rush'?'#ffdf00':'#ff8f17'
+   if(t<1.15){
+     const fade=clamp(t*6)*clamp((1.15-t)*12)
+     c.save()
+     c.translate(0,h*.04);poly('#09091a',0,-h*.05,w,-h*.05,w,-h*.018,0,h*.021);poly(col,0,h*.026,w,-h*.018,0,h*.021)
+     c.restore()
+     if(t>.1){
+       const q=clamp((t-.1)*5)
+       c.save();c.translate(w*(.5-(1-q)*.8),h*.775);c.rotate(-.042);c.globalAlpha=fade
+       poly('#070619e0',-w*.55,-u*.039,w*.55,-u*.071,w*.55,u*.022,-w*.55,u*.064)
+       poly(col,w*.55,u*.04,-w*.55,u*.071,w*.55,u*.027)
+       poly(col,-w*.55,-u*.06,-w*.55,-u*.042,w*.46,-u*.077)
+       const fs=Math.min(.125*u,w*.159)
+       c.transform(1,0,-.2,1,0,0)
+       c.textAlign='center';c.textBaseline='middle';c.font=fs+'px Anton'
+       c.strokeStyle='#060417';c.lineJoin='round';c.lineWidth=.11*fs
+       const word=moves[type].toUpperCase()
+       c.strokeText(word,0,0);c.fillStyle=col;c.fillText(word,0,fs*.044)
+       const grad=c.createLinearGradient(0,-fs*.4,0,fs*.46)
+       grad.addColorStop(0,'#fff');grad.addColorStop(.49,'#fff');grad.addColorStop(1,col)
+       c.fillStyle=grad;c.fillText(word,0,-fs*.025)
+       c.restore()
+     }
+   }
+   if(t>1.1&&t<1.31)solid('#fff',.76*(1-Math.abs(t-1.18)/.13))
+   if(t>1.18&&t<2.4)speed(t,col,.8*clamp((2.4-t)*3))
+   if(t>=1.95&&t<2.08)solid('#fff',.64*clamp(1-(t-1.95)/.13))
+   const k=eyeCut(s)
+   if(k>0&&k<1){
+       const open=clamp(Math.min(k,1-k)*6)
+       c.save()
+       c.translate(w*.5,h*(type==='fall'?.38:.479));c.rotate(type==='rush'?.08:-.105)
+       c.scale(1,open)
+       const offset=w*.64
+       c.fillStyle='#090817';c.fillRect(-offset,-.15*u,offset*2,.30*u)
+       poly(col,-offset,u*.16,-offset,u*.15,offset,u*.15)
+       poly(col,offset,-u*.16,-offset,-u*.15,offset,-u*.15)
+       c.beginPath();c.rect(-offset,-.139*u,offset*2,.278*u);c.clip()
+       c.fillStyle=col;c.fillRect(-offset,-u*.15,offset*2,u*.3)
+       art.cutIn(c,a.id,offset,k,u)
+       for(let j=0;j<46;j++){
+         const side=j%2?1:-1,edge=side*offset,y=(rng(j)-.5)*u*.29
+         poly(j%3?'#101020':'#fff',edge,y,edge*(.14+.7*rng(j+9)),y+u*.004,edge,y+u*(.003+rng(j+1)*.008))
+       }
+       c.restore()
+     }
+
+ }
+ return function draw(g,actors){
+   w=canvas.width;h=canvas.height;u=Math.min(w,h)
+   c.clearRect(0,0,w,h)
+   if(!g.super)for(let f of g.pair){
+     if(!f.attack||f.phase<.24||f.phase>.71)continue
+     const rig=actors.get(f.id)
+     const tip=f.act==='kick'?rig.footR:f.act==='punch'?rig.handL:rig.handR
+     const point=tip.getWorldPosition(new Vector3())
+     const [x,y]=project(point),[x0,y0]=project(f.p.clone().add(new Vector3(0,f.act==='kick'?.89:1.34,0)))
+     c.save();c.translate(x,y)
+     c.globalAlpha=clamp((.71-f.phase)*3)*.9
+     c.rotate(Math.atan2(y-y0,x-x0));const l=Math.hypot(x-x0,y-y0)
+     for(let i=0;i<5;i++){
+       let off=(i-2)*u*.014
+       poly(i%2?'#fff':f.id?'#fe3a4f':'#ffdb05',-.07*l,off,-l*(.5+.25*rng(i)),off-.045*l,-.4*l,off+.01*u)
+     }
+     c.restore()
+   }
+   for(let p of g.particles){
+     if(g.finisher?.special&&p.kind!=='dust')continue
+     impact(p)
+   }
+   if(g.finisher)drawFinish(c,g.finisher,moves[g.finisher.type],project)
+   else if(g.super)cinematic(g.super)
+   else if(g.pair.some(f=>f.act==='dash'||f.act==='pursue'))speed(g.time,'#ffd526',.39)
+   else if(g.focus&&g.focus.age<.4)speed(g.time,'#fff6df',.44*(1-g.focus.age/.4))
+   else if(g.state==='outro'&&g.age<.36)speed(g.time,'#ffce05',clamp(1-3*g.age))
+ }
+}

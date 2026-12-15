@@ -1,0 +1,541 @@
+import {closingDuration} from './beats.js'
+// Original 136 BPM score and one-shot instruments. All audio is generated locally.
+// A few pitch-shiftable samples keep the work per note low on mobile browsers.
+const RATE = 24000, TAU = 2 * Math.PI, STEP = 60 / 136 / 4, MASTER = .52;
+const pitch = semitones => 2 ** (semitones / 12);
+
+function makeSample(ctx, name) {
+  const [length, build] = instruments[name];
+  const buffer = ctx.createBuffer(1, Math.ceil(RATE * length), RATE);
+  const out = buffer.getChannelData(0);
+  function layer(at, duration, level, attack, decay, wave) {
+    const start = Math.round(RATE * at);
+    const n = Math.min(Math.round(duration * RATE), out.length - start);
+    const fade = Math.min(n / 3, RATE * .014);
+    for (let i = 0; i < n; i++) {
+      const t = i / RATE;
+      const env = Math.min(1, t / attack, (n - i) / fade) * Math.exp(-t * decay);
+      out[start + i] += wave(t) * env * level;
+    }
+  }
+  // Pitched impact with an exponential pitch drop.
+  function thump(at, len, amp, decay, top, base, drop) {
+    layer(at, len, amp, .0008, decay, t =>
+      Math.sin(TAU * (base * t + (top - base) * drop * (1 - Math.exp(-t / drop)))));
+  }
+  // Two leaky integrators shape the air and grit in each noise layer.
+  function hiss(at, len, amp, attack, decay, low, high, sweep = 1) {
+    let fast = 0, slow = 0;
+    const a = 1 - Math.exp(-TAU * high / RATE), b = 1 - Math.exp(-TAU * low / RATE);
+    layer(at, len, amp, attack, decay, t => {
+      const k = 1 + (sweep - 1) * t / len;
+      const noise = Math.random() * 2 - 1;
+      fast += (noise - fast) * a * k;
+      slow += (noise - slow) * b * k;
+      return fast - slow;
+    });
+  }
+  build(layer, thump, hiss);
+  for (let i = 0; i < out.length; i++) out[i] = Math.tanh(1.35 * out[i]);
+  return buffer;
+}
+
+const instruments = {
+  kick: [.39, (_, thump, hiss) => {
+    thump(0,.38,1.3,13,174,48,.018);
+    thump(0,.06,.42,96,890,100,.003);
+    hiss(0,.05,.4,.0005,150,750,7100);
+  }],
+  snare: [.25, (_, thump, hiss) => {
+    thump(0,.16,.62,28,355,184,.011);
+    for (const at of [0,.009,.016]) hiss(at,.025,.84,.0004,68,650,6800);
+    hiss(.021,.22,.76,.0015,20,1000,8800,.38);
+  }],
+  hat: [.25, (layer, _, hiss) => {
+    hiss(0,.24,1.32,.001,23,5100,11500,.72);
+    for (const f of [6374,7532,8233,9413]) {
+      layer(0,.15,.045,.001,40,t => Math.sin(TAU*f*t));
+    }
+  }],
+  rim: [.13, (_, thump, hiss) => {
+    thump(0,.11,.44,55,930,705,.003);
+    thump(0,.06,.36,81,1800,1453,.002);
+    hiss(.001,.045,.74,.0005,65,1200,5500);
+  }],
+  // F1 sub with upper harmonics for small speakers.
+  bass: [1.65, layer => {
+    layer(0,1.65,.79,.022,1.25,t => {
+      const p = TAU * (43.654*t + .135*(1-Math.exp(-45*t)));
+      const edge = .18 + .25*Math.exp(-7*t);
+      return Math.sin(p) + edge*Math.sin(2*p) + .17*Math.sin(3*p);
+    });
+  }],
+  // A detuned midrange layer bites on the downbeats, then closes up.
+  growl: [1.35, layer => {
+    layer(0,1.35,.68,.021,2.1,t => {
+      const p = TAU * 87.308 * t;
+      const sweep = .25 + 2.1*Math.exp(-8*t) + .35*Math.sin(14*t);
+      return Math.sin(p + sweep*Math.sin(2*p)) + .64*Math.sin(1.014*p + sweep*.85*Math.sin(2.026*p));
+    });
+  }],
+  // C4 electric keys and a pair of detuned filtered strings.
+  keys: [2.1, layer => {
+    layer(0,2.1,.68,.004,2.4,t => {
+      const p = TAU*261.626*t;
+      return Math.sin(p + 1.18*Math.exp(-11*t)*Math.sin(2.008*p)) + .24*Math.sin(1.004*p);
+    });
+  }],
+  strings: [3.3, layer => {
+    layer(0,3.3,.45,.14,.56,t => {
+      const p = TAU*261.626*t + .045*Math.sin(29*t);
+      return Math.sin(.995*p)+.7*Math.sin(1.006*p)+.32*Math.sin(2.012*p)+.17*Math.sin(2.985*p);
+    });
+  }],
+  pluck: [1.35, layer => {
+    layer(0,1.35,.67,.008,4,t => {
+      const p = TAU*(261.626*t - .27*(1-Math.exp(-58*t)));
+      return Math.sin(p + (.75+1.9*Math.exp(-13*t))*Math.sin(p)) + .33*Math.sin(3.012*p);
+    });
+  }],
+  // Combat Foley.
+  air: [.26, (layer, thump, hiss) => {
+    hiss(0,.25,1.1,.08,8,130,1700,.1);
+    hiss(.04,.14,.23,.036,12,970,7800,.2);
+    layer(.008,.19,.115,.061,9,t => Math.sin(TAU*(420*t-1060*t*t)));
+    thump(.058,.19,.08,10,220,62,.045);
+  }],
+  dash: [.39, (layer, thump, hiss) => {
+    hiss(0,.33,.79,.046,7,190,2600,.09);
+    hiss(.028,.36,.33,.075,7,1550,10100,.12);
+    thump(.041,.33,.39,11,175,41,.033);
+    for (const f of [150,226,304]) {
+      layer(0,.31,.09,.09,6,t => Math.sin(TAU*f*(t+3*t*t)));
+    }
+  }],
+  step: [.3, (_, thump, hiss) => {
+    thump(0,.25,.75,20,184,62,.018);
+    hiss(0,.24,.68,.004,16,85,1100,.39);
+    for (const at of [.04,.073,.112]) hiss(at,.054,.27,.003,48,700,6100);
+  }],
+  punch: [.34, (_, thump, hiss) => {
+    thump(0,.28,1.16,17,245,68,.012);
+    thump(.005,.11,.51,42,520,186,.009);
+    hiss(0,.09,.97,.0006,60,620,8800);
+    hiss(.012,.27,.9,.006,15,220,2700,.24);
+    hiss(.034,.054,.39,.002,66,1800,9850);
+  }],
+  metal: [.64, (layer, thump, hiss) => {
+    thump(0,.21,.65,22,430,128,.008);
+    hiss(0,.17,1.16,.002,25,600,8450,.4);
+    for (const f of [1020,1630,2412,3117,4776]) {
+      layer(.008,.62,.092,.002,7 + f/700,t => Math.sin(TAU*f*t));
+    }
+  }],
+  crash: [1.35, (_, thump, hiss) => {
+    thump(0,1.2,1.16,4.4,139,39,.048);
+    thump(.032,.6,.46,8,316,78,.022);
+    hiss(0,.97,1.08,.002,6.3,120,6200,.1);
+    hiss(.05,1.3,1.64,.022,3,30,750,.36);
+    for (let i=0;i<14;i++) hiss(.037+i*i*.0046,.052,.52/(1+i*.32),.003,48,720,9280);
+  }],
+  rise: [.88, (layer, _, hiss) => {
+    hiss(0,.87,.81,.84,.13,70,610,10);
+    for (const f of [55,82.4,110,164.8,220]) {
+      layer(0,.85,.109,.72,0,t => Math.sin(TAU*f*(t+.55*t*t)));
+    }
+    for (let i=0;i<16;i++) {
+      const at = .015+.8*(1-(1-i/16)**1.7);
+      const f = 440*pitch([0,7,12,15,19,22,24,27][i%8]);
+      layer(at,.26,.108,.003,19,t => Math.sin(TAU*f*t+.62*Math.sin(TAU*3*t)));
+      hiss(at,.064,.23,.003,35,1200,10750);
+    }
+  }],
+  // A falling pitch with two audible overtones carries the sub drop to phones.
+  slowdown: [1.05, (layer, _, hiss) => {
+    layer(0,1.05,.82,.024,2.55,t => {
+      const angle=TAU*(34*t+10.4*(1-Math.exp(-8*t)));
+      return Math.sin(angle)+.31*Math.sin(2*angle)+.16*Math.sin(3*angle);
+    });
+    hiss(.018,.83,.91,.038,4.7,145,4070,.055);
+    layer(.02,.9,.114,.027,4,t => Math.sin(TAU*(98*t+128*(1-Math.exp(-8*t)))));
+  }],
+  // Play this swell at a rate set by the length of the slow-motion shot.
+  swell: [1, (layer, _, hiss) => {
+    hiss(0,.99,.98,.93,.23,240,1340,4.45);
+    hiss(.61,.38,.82,.359,0,72,1140,4.6);
+    layer(.12,.86,.155,.8,0,t => {
+      const phase=TAU*(115*t+174*t*t);
+      return Math.sin(phase)+.49*Math.sin(phase*1.012);
+    });
+  }],
+  // Synth brass voiced around F3. The initial bend settles into the chord.
+  fanfare: [1.28, layer => {
+    layer(0,1.28,.6,.018,2.68,t => {
+      const phase=TAU*(174.614*t-.49*(1-Math.exp(-44*t)));
+      const edge=1.06*Math.exp(-5*t)+.26;
+      return Math.sin(phase+edge*Math.sin(2*phase))+
+        .64*Math.sin(1.009*phase)+.44*Math.sin(2.003*phase)+.19*Math.sin(4*phase);
+    });
+  }],
+};
+
+const chords = [
+  [53,60,63,67,68], [53,60,63,67,68], [53,60,63,65,68], [53,56,60,63,65],
+  [53,56,60,61,65], [53,56,60,63,68], [51,55,58,62,67], [52,55,58,61,67]
+];
+// Each bass entry is a swung sixteenth, MIDI pitch, and duration in steps.
+const bassline = [
+  [[0,29,5],[6,29,2],[10,36,3],[14,32,2]],
+  [[0,29,3],[3,41,1],[9,29,4],[14,32,1]],
+  [[0,37,6],[7,32,2],[10,37,3],[13,39,2]],
+  [[0,37,4],[6,32,2],[9,37,4],[15,36,1]],
+  [[0,34,5],[6,34,2],[10,41,3],[14,32,2]],
+  [[0,37,3],[3,32,2],[9,37,3],[13,32,2]],
+  [[0,39,6],[7,34,2],[10,39,3],[13,41,2]],
+  [[0,36,4],[6,36,2],[9,36,3],[14,28,2]]
+];
+const melody = [
+  [[2,72],[5,75],[7,72],[10,68]], [[1,67],[3,65],[9,60]],
+  [[2,68],[5,72],[7,75],[10,77]], [[1,75],[3,72],[6,68]],
+  [[2,72],[5,73],[7,72],[10,68]], [[1,65],[3,68],[9,72]],
+  [[2,67],[5,70],[7,72],[10,70]], [[1,68],[3,67],[6,64],[14,60]]
+];
+
+export function createAudio() {
+  let ctx, master, score, duck, fx, echo, compressor, echoSend, music, finale;
+  let current = 'menu', enabled = true, next = 0, tick = 0, timer;
+  const bank = new Map(), last = new Map();
+
+  function gain(value, to) {
+    const node = ctx.createGain();
+    node.gain.value = value;
+    node.connect(to);
+    return node;
+  }
+
+  function sample(name) {
+    if (!bank.has(name)) bank.set(name, makeSample(ctx, name));
+    return bank.get(name);
+  }
+
+  // Warm the cache in gaps between frames so the rarer sounds are ready at impact.
+  function warmup() {
+    if (!window.requestIdleCallback) return;
+    const names = Object.keys(instruments).filter(name => !bank.has(name));
+    let attempts = 120;
+    function prepare(deadline) {
+      if (!ctx || !enabled || !names.length || --attempts===0) return;
+      if (deadline.timeRemaining() > 9) sample(names.pop());
+      if (names.length) window.requestIdleCallback(prepare);
+    }
+    window.requestIdleCallback(prepare);
+  }
+
+  function start() {
+    if (!enabled) return;
+    if (ctx) {
+      if (ctx.state !== 'running') ctx.resume().catch(() => {});
+      return;
+    }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) { enabled = false; return; }
+    try {
+      ctx = new AC();
+      master = gain(MASTER, ctx.destination);
+      compressor = ctx.createDynamicsCompressor();
+      compressor.threshold.value = -10;
+      compressor.knee.value = 9;
+      compressor.ratio.value = 9;
+      compressor.attack.value = .002;
+      compressor.release.value = .13;
+      compressor.connect(master);
+      fx = gain(.79, compressor);
+      // Keep the match-ending fade independent of each individual hit's duck.
+      music = gain(1, compressor);
+      duck = gain(1, music);
+      score = gain(1, duck);
+      // Dark, short tape echo behind pitched instruments.
+      echo = ctx.createDelay(1);
+      echo.delayTime.value = STEP*3;
+      const filter = ctx.createBiquadFilter();
+      filter.frequency.value = 2600;
+      echo.connect(filter);
+      filter.connect(gain(.25, echo));
+      filter.connect(gain(.23, duck));
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) ctx.suspend().catch(() => {});
+        else if (enabled) start();
+      });
+      if (ctx.state !== 'running') ctx.resume().catch(() => {});
+      beginScore();
+      warmup();
+    } catch {
+      ctx = null;
+      enabled = false;
+    }
+  }
+
+  // Cut the tail of a sample if a shorter note was requested.
+  function sound(name, when, vol, speed=1, bus=score, length=0, pan=0, send=0) {
+    const src = ctx.createBufferSource();
+    src.buffer = sample(name);
+    src.playbackRate.value = speed;
+    let target = bus;
+    if (pan && ctx.createStereoPanner) {
+      target = ctx.createStereoPanner();
+      target.pan.value = pan;
+      target.connect(bus);
+    }
+    const env = gain(vol, target);
+    if (send) env.connect(gain(send, bus===score ? echoSend : echo));
+    if (length) {
+      const release = Math.min(length*.4,.09);
+      env.gain.setValueAtTime(vol, when+length-release);
+      env.gain.linearRampToValueAtTime(0, when+length);
+    }
+    src.connect(env);
+    src.start(when);
+    if (length) src.stop(when+length);
+  }
+
+  function beat(i, t) {
+    const battle = current === 'battle';
+    const s = i%16, bar = Math.floor(i/16), b = bar%8;
+    const halftime = !battle || (bar%16>=12 && b<7);
+    const chord = chords[b];
+    const rand = .93+.14*Math.random();
+    const bass = bassline[b].find(note => note[0]===s);
+    if (bass && (!halftime || s===0 || s>=9)) {
+      if (s<13 || b%2===1) sound('kick',t,battle ? .39 : .28);
+      const duration = (s===0 && halftime ? 8 : bass[2])*STEP;
+      sound('bass',t+.028,battle ? .30 : .23,pitch(bass[1]-29),score,duration-.032);
+      if (battle) sound('growl',t+.033,.122,pitch(bass[1]-29),score,duration-.035);
+    }
+    if (halftime ? s===8 : s===4 || s===12) {
+      sound('snare',t+.006,battle ? .245 : .17,rand);
+    } else if (s===15 && b%2 || s===3 && !halftime || s===11 && b%2===0) {
+      sound('rim',t,.089*rand,.89,score,0,-.29,.65);
+    }
+    if (s%2===0 || (!halftime && (s===7 || s===13 || b===7 && s>=11))) {
+      const open = s%8===6;
+      sound('hat',t,(open ? .19 : s%2 ? .081 : .102)*rand,rand,score,open ? .175 : .052,s%4 ? .34 : -.27);
+    }
+    if (b===7 && s>=12 && battle) sound('snare',t,.048+(s-12)*.031,1.05,score,.091);
+    if (s===0 && (halftime || bar%16>=8)) {
+      chord.slice(0,4).forEach((n,j) => sound('strings',t,.051,pitch(n-60),score,1.89,j%2 ? .49 : -.49));
+    }
+    if (s===0 || s===6 || s===11 && b%2===0) {
+      chord.forEach((n,j) => sound('keys',t+.006*j,battle ? .056 : s ? .069 : .081,pitch(n-60),score,
+        s ? .205 : halftime ? 1.32 : .48,(j-2)*.26,.57));
+    }
+    if (bar%16<8 || b===7) {
+      const note = melody[b].find(note => note[0]===s);
+      if (note) sound(battle?'pluck':'keys',t,.093*rand,pitch(note[1]-60),score,.43,-.09,1);
+    }
+  }
+
+  function schedule() {
+    if (!enabled || ctx.state!=='running') return;
+    const now = ctx.currentTime;
+    if (next < now-.04) next = now+.024;
+    while (next < now+.31) {
+      beat(tick, next+(tick%2 ? .014 : 0));
+      tick++;
+      next += STEP;
+    }
+  }
+
+  function beginScore() {
+    clearInterval(timer);
+    const now = ctx.currentTime;
+    music.gain.cancelScheduledValues(now);
+    music.gain.setTargetAtTime(current==='pause' ? 0 : 1,now,.031);
+    // A fresh bus lets already scheduled notes fade smoothly when changing mode.
+    score.gain.setTargetAtTime(0,now,.043);
+    if (echoSend) echoSend.gain.setTargetAtTime(0,now,.025);
+    echoSend = gain(1, echo);
+    score = gain(current==='battle' ? .73 : .58, duck);
+    if (current==='pause') return;
+    if (current==='win' || current==='lose') {
+      const win = current==='win';
+      const chord = win ? [53,60,65,69,72,77] : [48,55,60,63,62,60];
+      chord.forEach((n,j) => {
+        sound('keys',now+j*.105,.21,pitch(n-60),score,0,(j-2)*.16,1);
+        sound('strings',now+.24,.112,pitch(n-60),score,0);
+      });
+      sound('kick',now,.46);
+      sound('bass',now+.025,.45,win?1:pitch(-5));
+      return;
+    }
+    tick = 0;
+    next = now+.045;
+    schedule();
+    timer = setInterval(schedule,65);
+  }
+
+  function mode(name) {
+    if (name===current) return;
+    clearFinale();
+    current = name;
+    if (ctx && enabled) beginScore();
+  }
+
+  function toggle() {
+    enabled = !enabled;
+    if (!ctx) {
+      if (enabled) start();
+      return enabled;
+    }
+    master.gain.setTargetAtTime(enabled ? MASTER : 0,ctx.currentTime,.012);
+    if (enabled) {
+      start();
+      beginScore();
+    } else {
+      clearFinale();
+      clearInterval(timer);
+    }
+    return enabled;
+  }
+
+  function clearFinale() {
+    if (!finale) return;
+    const t=ctx.currentTime;
+    finale.gain.setTargetAtTime(0,t,.012);
+    finale=null;
+    music.gain.cancelScheduledValues(t);
+    music.gain.setTargetAtTime(1,t,.055);
+  }
+
+  function closingCue(name, move, t) {
+    if (current==='pause') return;
+    const special=move==='fall'||move==='rush'||move==='crossfire';
+    const span=closingDuration(special);
+    if (finale) finale.gain.setTargetAtTime(0,t,.017);
+    finale=gain(1,fx);
+    const cue=(inst,vol,rate=1,at=0,pan=0) =>
+      sound(inst,t+at,vol,rate,finale,0,pan);
+    music.gain.cancelScheduledValues(t);
+    music.gain.setTargetAtTime(.038,t,.023);
+    if (name==='decisive') {
+      // The game's existing strike supplies the transient. Open a short gap
+      // between the decelerating tail and the final rush of air.
+      cue('slowdown',special ? .73 : .83,1,.042);
+      cue('metal',.19,.31,.072,-.61);
+      cue('metal',.14,.286,.11,.63);
+      if (special) {
+        cue('kick',.38,.75,.73);
+        cue('kick',.24,.69,.904);
+      }
+      const rise=span*.63;
+      cue('swell',.56,1/rise,span-rise-.066,-.44);
+      cue('swell',.46,1.049/rise,span-rise-.029,.62);
+      music.gain.setTargetAtTime(1,t+span+.28,.32);
+      return;
+    }
+    cue('crash',special ? .68 : .84,special ? .72 : .81);
+    cue('metal',.43,.54,.012);
+    cue('punch',.56,.7,.081);
+    cue('bass',.44,1,.113);
+    if (special) {
+      const notes=move==='rush' ? [0,7,12,19] : move==='fall' ? [-12,0,7,12] : [0,12,19,24];
+      for (const [i,n] of notes.entries()) {
+        const side=i%2 ? .6 : -.6;
+        cue('fanfare',.38,pitch(n),.079+i*.082,side);
+        cue('keys',.23,pitch(n+5),.266+i*.082,-side);
+      }
+      cue('kick',.68,.91,.29);
+      cue('snare',.3,.92,.296);
+      cue('fanfare',.39,1,.303);
+      cue('dash',.25,.74,.33);
+      cue('fanfare',.29,pitch(7),.444,-.44);
+      cue('fanfare',.26,pitch(12),.449,.44);
+      cue('keys',.22,pitch(17),.51);
+    } else {
+      cue('fanfare',.28,1,.051);
+      cue('fanfare',.2,pitch(7),.127);
+    }
+    music.gain.setTargetAtTime(1,t+(special ? 1.12 : .7),.31);
+  }
+
+  function play(name, move) {
+    if (!enabled || !ctx || document.hidden) return;
+    const t = ctx.currentTime+.004;
+    if (t-(last.get(name) ?? -1)<(name==='hover' ? .068 : .032)) return;
+    last.set(name,t);
+    const r = .92+Math.random()*.16;
+    const playFx = (kind,level,rate=1,after=0,send=0,pan=0) =>
+      sound(kind,t+after,level,rate,fx,0,pan,send);
+    function dip(release) {
+      duck.gain.cancelScheduledValues(t);
+      duck.gain.setTargetAtTime(.36,t,.013);
+      duck.gain.setTargetAtTime(1,t+release,.11);
+    }
+    switch (name) {
+      case 'decisive': case 'finish': closingCue(name,move,t); break;
+      case 'hover': playFx('rim',.15,1.51); break;
+      case 'select':
+        playFx('rim',.26,1.14);
+        playFx('keys',.23,pitch(5),0,.4);
+        playFx('keys',.17,pitch(12),.055,.35);
+        break;
+      case 'back': playFx('rim',.18,.85); playFx('keys',.18,pitch(-2)); break;
+      case 'swing': playFx('air',.73,r*1.26); break;
+      case 'jump': playFx('step',.24,r); playFx('air',.54,r*.79); break;
+      case 'dash': playFx('dash',.63,r); break;
+      case 'land': playFx('step',.46,r); break;
+      case 'hit': playFx('punch',.79,r); playFx('air',.46,.71*r,.018); break;
+      case 'heavy':
+        dip(.095);
+        playFx('punch',.89,r*.84);
+        playFx('crash',.39,r*1.41,.011);
+        playFx('metal',.28,r*1.18,.025,.53);
+        break;
+      case 'block': playFx('metal',.68,r,0,.43); playFx('punch',.29,1.17*r); break;
+      case 'charge':
+        dip(.65);
+        playFx('dash',.51,.75);
+        if (move==='rush') {
+          playFx('rise',.65,1.38,.23,.4);
+          for (let i=0;i<4;i++) playFx('air',.84,1+i*.26,.12+i*.133,.3,i%2 ? .65 : -.65);
+        } else if (move==='fall') {
+          playFx('rise',.66,.95,0,.34);
+          playFx('growl',.55,.84,.045);
+          playFx('metal',.45,.33,.083,.49);
+        } else if (move==='crossfire') {
+          playFx('rise',.48,1.66,.34,.32);
+          for (let i=0;i<6;i++) playFx('pluck',.39,pitch(i*3),.05+.116*i,.65,i%2 ? .8 : -.8);
+        } else playFx('rise',.84,1,0,.51);
+        break;
+      case 'blast':
+        dip(.48);
+        playFx('punch',.72,1.12);
+        if (move==='rush') {
+          playFx('crash',.6,1.23,.009,.49);
+          for (let i=1;i<=3;i++) playFx('punch',.66,1.56-i*.24,.083*i,.21,i%2 ? .58 : -.58);
+        } else if (move==='crossfire') {
+          playFx('crash',.83,1.18,.015,.34);
+          playFx('metal',.61,1.04,.023,.61,-.85);
+          playFx('metal',.61,.71,.105,.63,.85);
+          playFx('crash',.55,.87,.205,.25);
+        } else {
+          playFx('crash',1,move==='fall' ? .81 : r,.009,.57);
+          playFx('metal',.56,.58,.05,.68);
+          if (move==='fall') playFx('crash',.53,.61,.23,.26);
+        }
+        break;
+      case 'ko':
+        dip(.59);
+        playFx('crash',.85,.69);
+        playFx('metal',.65,.41,.08,.75);
+        playFx('punch',.65,.68,.16,.43);
+        break;
+      case 'round': playFx('air',.86,.56); playFx('metal',.67,.51,.033,.7); break;
+      case 'fight':
+        playFx('dash',.58,.88);
+        playFx('punch',.68,.9);
+        playFx('metal',.61,.81,.035,.44);
+        break;
+    }
+  }
+  return {start,toggle,mode,play};
+}
