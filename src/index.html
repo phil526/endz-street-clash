@@ -17,6 +17,8 @@
 <symbol id="picture" viewBox="0 0 24 24"><path d="M2 4H22V20H2Z M2 17L9 10L15 16L19 12L22 15"/><circle cx="16.5" cy="8.5" r="1.35" stroke="none" fill="currentColor"/></symbol>
 <symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V3h6M15 3h6v6m0 6v6h-6M9 21H3v-6"/></symbol>
 <symbol id="shrink" viewBox="0 0 24 24"><path d="M3 9h6V3m6 0v6h6m0 6h-6v6m-6 0v-6H3"/></symbol>
+<symbol id="viewIcon" viewBox="0 0 24 24"><path d="M8 9h14v12H8zM5 15H2V3h14v3"/></symbol>
+<symbol id="menuIcon" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
 <symbol id="pauseIcon" viewBox="0 0 24 24"><path stroke-width="5" d="M7.5 4v16m9-16v16"/></symbol>
 <symbol id="chev" viewBox="0 0 24 24"><path stroke-width="4" stroke-linecap="butt" d="m3 3 8 9-8 9m9-18 8 9-8 9"/></symbol>
 <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h18M12 3l-9 9 9 9"/></symbol>
@@ -26,6 +28,7 @@
 <symbol id="pin" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" stroke="none" d="M12 23S3 13.8 3 9a9 9 0 0 1 18 0c0 4.8-9 14-9 14Zm0-18a4 4 0 1 0 .01 8A4 4 0 0 0 12 5"/></symbol>
 <symbol id="bolt" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M11 1h10l-8 9h7L3 24l6-11H3Z"/></symbol>
 <symbol id="wave" viewBox="0 0 30 20"><path stroke-width="2.7" d="M3 9v2m4-6v10m4-7v4m4-10v16m4-13v10m4-8v6m4-4v2"/></symbol>
+<symbol id="directions" viewBox="0 0 32 20"><path stroke-width="3" d="M3 10h26M10 3l-7 7 7 7m12-14 7 7-7 7"/></symbol>
 </defs></svg>
 <picture>
 <source media="(max-aspect-ratio: 3/5)" srcset="ASSET[faceoff-phone.webp]">
@@ -47,13 +50,14 @@
 <button class="bar" data-go="practice"><svg><use href="#training"/></svg><b>TRAINING</b></button>
 <button class="bar" data-go="help"><svg><use href="#pad"/></svg><b>CONTROLS</b></button>
 </nav>
-<div class="extras"><button data-go="gallery" class="back galleryLink"><svg><use href="#picture"/></svg> ART GALLERY</button>
-<button data-go="preview" class="back galleryLink" title="Watch demo (V)"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M5 3 21 12 5 21Z"/></svg> WATCH DEMO</button></div>
+<div class="extras"><button data-go="gallery" class="back galleryLink"><svg><use href="#picture"/></svg><kbd class="padKey face X">X</kbd> ART GALLERY</button>
+<button data-go="preview" class="back galleryLink" title="Watch demo (V)"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M5 3 21 12 5 21Z"/></svg><kbd class="padKey face Y">Y</kbd> WATCH DEMO</button></div>
 <div class="location"><svg><use href="#pin"/></svg>BRIXTON, LONDON</div>
-<div id="keys"><kbd>↑</kbd><kbd>↓</kbd> Navigate <kbd>Enter</kbd> Select</div>
+<div id="keys"><kbd>↑</kbd><kbd>↓</kbd> Navigate <kbd>Enter</kbd> Select<span id="padReady" hidden><svg><use href="#pad"/></svg> Xbox supported</span></div>
+<div class="padLegend padOnly"><svg class="controller"><use href="#pad"/></svg><span><svg class="upDown"><use href="#directions"/></svg> Navigate</span><span><kbd class="padKey face A">A</kbd> Select</span></div>
 </section>
 <section class="screen" id="gallery" hidden aria-label="Art gallery">
-<button class="back" data-go="back"><svg><use href="#arrow"/></svg> BACK</button>
+<button class="back" data-go="back"><svg><use href="#arrow"/></svg><kbd class="padKey face B">B</kbd> BACK</button>
 <h2>Art Gallery</h2>
 <div class="prints">
 <button data-go="view" data-id="0"><img src="ASSET[print1.webp]" alt="Dizzee Rascal"></button>
@@ -66,16 +70,17 @@
 <button data-go="view" data-id="7"><img id="double" src="ASSET[double.webp]" alt="D Double E"><span aria-hidden="true">D Double E</span></button>
 </div>
 <nav class="downloads"><a href="./" download="ENDZ-Street-Clash.html">Offline game</a><a href="./ENDZ-Source.zip" download>Source code</a><a href="./ENDZ-Posters.zip" download>All posters</a></nav>
+<div class="padLegend padOnly"><span><svg class="across"><use href="#directions"/></svg> Browse art</span></div>
 <div id="viewer" hidden>
-<button data-go="close" class="back"><svg><use href="#arrow"/></svg> BACK</button>
+<button data-go="close" class="back"><svg><use href="#arrow"/></svg><kbd class="padKey face B">B</kbd> BACK</button>
 <button data-go="prev" aria-label="Previous poster"><svg><use href="#arrow"/></svg></button>
 <div><img alt=""><a id="downloadArt" download>Save poster</a></div>
 <button data-go="next" aria-label="Next poster"><svg style="transform:rotate(180deg)"><use href="#arrow"/></svg></button>
 </div>
 </section>
 <section class="screen" id="choose" hidden aria-label="Character select">
-<button class="back" data-go="back"><svg><use href="#arrow"/></svg> BACK</button>
-<button class="back moves" data-go="help" title="Combos and specials (C)"><svg><use href="#pad"/></svg> MOVES</button>
+<button class="back" data-go="back"><svg><use href="#arrow"/></svg><kbd class="padKey face B">B</kbd> BACK</button>
+<button class="back moves" data-go="help" title="Combos and specials (C)"><svg><use href="#pad"/></svg><kbd class="padKey face Y">Y</kbd> MOVES</button>
 <h2>Fighter Select</h2>
 <div id="matchup">
   <button class="pickSide" data-go="side" data-id="0"><canvas></canvas><div><small>1P</small> <b></b><span class="genre"><svg><use href="#wave"/></svg><em></em></span></div></button>
@@ -85,9 +90,10 @@
 <div id="roster"></div>
 <button id="signature" data-go="help" title="View combos and specials (C)"><svg><use href="#bolt"/></svg><b>1P</b><span></span><svg><use href="#chev"/></svg></button>
 <div id="fightSetup">
-<div class="difficulty"><button data-go="level" data-id="0">Easy</button><button data-go="level" data-id="1">Normal</button><button data-go="level" data-id="2">Hard</button></div>
-<button class="bar primary" data-go="start"><b>START FIGHT</b><svg><use href="#chev"/></svg></button>
+<div class="difficulty"><kbd class="padKey">LB</kbd><button data-go="level" data-id="0">Easy</button><button data-go="level" data-id="1">Normal</button><button data-go="level" data-id="2">Hard</button><kbd class="padKey">RB</kbd></div>
+<button class="bar primary" data-go="start"><kbd class="padKey face A">A</kbd><b>START FIGHT</b><svg><use href="#chev"/></svg></button>
 </div>
+<div class="padLegend padOnly"><span><svg class="across"><use href="#directions"/></svg> Fighter</span><span><svg class="upDown"><use href="#directions"/></svg> Switch side</span><span><kbd class="padKey system"><svg aria-hidden="true"><use href="#menuIcon"/></svg>Menu</kbd> Start</span></div>
 </section>
 <section id="hud" class="screen" hidden aria-label="Fight">
 <div id="status"></div>
@@ -95,7 +101,7 @@
 <div id="combo"></div>
 <div id="rivalCombo"></div>
 <button id="drill" data-go="drill" title="Next training drill (C)" aria-label="Next training drill" hidden></button>
-<div id="hint" tabindex="0" aria-label="Keyboard controls"><span><kbd>WASD</kbd> Move</span> <span><kbd>Space</kbd> Jump</span> <span><kbd>Shift</kbd> Dash</span> <span><kbd>J</kbd> Punch</span> <span><kbd>K</kbd> Kick</span> <span><kbd>L</kbd> Guard</span> <span class="specialKeys"></span></div>
+<div id="hint" tabindex="0" aria-label="Fight controls"><span><kbd>WASD</kbd><kbd class="padKey">LS</kbd> Move</span> <span><kbd>Space</kbd><kbd class="padKey face A">A</kbd> Jump</span> <span><kbd>Shift</kbd><kbd class="padKey face B">B</kbd> Dash</span> <span><kbd>J</kbd><kbd class="padKey face X">X</kbd> Punch</span> <span><kbd>K</kbd><kbd class="padKey face Y">Y</kbd> Kick</span> <span><kbd>L</kbd><kbd class="padKey">LT</kbd> Guard</span> <span class="specialKeys"></span></div>
 <div id="touch">
 <div id="stick"><div></div></div>
 <div id="buttons"><button data-key="dash">Dash</button><button data-key="jump">Jump</button><button data-key="guard">Guard</button><button data-key="light">Punch</button><button data-key="heavy">Kick</button></div>
@@ -107,9 +113,10 @@
 <h2></h2>
 <div id="score"></div>
 <nav class="stack"></nav>
+<div class="padLegend padOnly"><span><svg class="upDown"><use href="#directions"/></svg> Navigate</span><span><kbd class="padKey face A">A</kbd> Select</span><span class="onPause"><kbd class="padKey face B">B</kbd> Resume</span><span class="onResult"><kbd class="padKey face B">B</kbd> Back</span></div>
 </section>
 <section id="help" class="screen" hidden aria-label="Controls and combos">
-<button class="back" data-go="back"><svg><use href="#arrow"/></svg> Back</button>
+<button class="back" data-go="back"><svg><use href="#arrow"/></svg><kbd class="padKey face B">B</kbd> Back</button>
 <h2>Controls</h2>
 <div class="manual">
   <article class="moveList">
@@ -125,7 +132,7 @@
       <div>Launch <span data-route="launch"></span></div>
       <div>Knockback <span data-route="ground"></span></div>
       <div><span class="remix">Remix <b></b></span><span data-route="remix"></span></div>
-      <p><svg><use href="#chev"/></svg> After a launch, press <kbd><span class="keyWord">Space</span><span class="touchWord">Jump</span></kbd> to chase.</p>
+      <p><svg><use href="#chev"/></svg> After a launch, press <kbd><span class="keyWord">Space</span><span class="touchWord">Jump</span></kbd><kbd class="padKey face A">A</kbd> to chase.</p>
       <h4>Air <span></span></h4>
       <div>Slam <span data-route="air"></span></div>
       <div>Knockback <span data-route="alt"></span></div>
@@ -134,14 +141,14 @@
   <article class="reference">
     <h3>Basics <small>First to two rounds wins</small></h3>
     <div class="bindings">
-      <div><kbd>WASD</kbd> <strong>Move</strong></div>
-      <div><kbd>J</kbd> <strong>Punch</strong></div>
-      <div><kbd>Shift</kbd> <strong>Dash</strong></div>
-      <div><kbd>K</kbd> <strong>Kick</strong></div>
-      <div><kbd>Space</kbd> <strong>Jump</strong></div>
-      <div><kbd>L</kbd> <strong>Hold guard</strong></div>
-      <div><kbd>Esc</kbd> <strong>Pause</strong></div>
-      <div title="Next combo in Training"><kbd>C</kbd> <strong>Next drill</strong></div>
+      <div><kbd>WASD</kbd><kbd class="padKey">LS</kbd> <strong>Move<span class="padOnly"> / D-pad</span></strong></div>
+      <div><kbd>J</kbd><kbd class="padKey face X">X</kbd> <strong>Punch</strong></div>
+      <div><kbd>Shift</kbd><kbd class="padKey face B">B</kbd> <strong>Dash</strong></div>
+      <div><kbd>K</kbd><kbd class="padKey face Y">Y</kbd> <strong>Kick</strong></div>
+      <div><kbd>Space</kbd><kbd class="padKey face A">A</kbd> <strong>Jump</strong></div>
+      <div><kbd>L</kbd><kbd class="padKey">LT</kbd> <strong>Hold guard</strong></div>
+      <div><kbd>Esc</kbd><kbd class="padKey system"><svg aria-hidden="true"><use href="#menuIcon"/></svg>Menu</kbd> <strong>Pause</strong></div>
+      <div title="Next combo in Training"><kbd>C</kbd><kbd class="padKey system"><svg aria-hidden="true"><use href="#viewIcon"/></svg>View</kbd> <strong>Next drill</strong></div>
     </div>
     <div class="touchBasics">
       <div><kbd>Stick</kbd> Move</div>
@@ -151,12 +158,12 @@
       <div><kbd>Punch</kbd> Light hit</div>
       <div><kbd>Kick</kbd> Heavy hit</div>
     </div>
-    <p>Up close, <span class="keyWord">press W or S + Shift</span><span class="touchWord">hold up or down + Dash</span> to sidestep. Clean punches and kicks restore pale HP.</p>
+    <p>Up close, <span class="keyWord">press W or S + Shift</span><span class="touchWord">hold up or down + Dash</span><span class="padOnly">hold up or down + B</span> to sidestep. Clean punches and kicks restore pale HP.</p>
     <h3>Specials <svg><use href="#bolt"/></svg><small>Full blue bar</small></h3>
     <div class="supers">
-      <div data-special="rush"><kbd class="keyWord">U</kbd><kbd class="touchWord"></kbd><b></b><span></span></div>
-      <div data-special="fall"><kbd class="keyWord">I</kbd><kbd class="touchWord"></kbd><b></b><span></span></div>
-      <div data-special="crossfire"><kbd class="keyWord">O</kbd><kbd class="touchWord"></kbd><b id="specialName"></b><span id="specialTip"></span></div>
+      <div data-special="rush"><kbd class="keyWord">U</kbd><kbd class="padKey">LB</kbd><kbd class="touchWord"></kbd><b></b><span></span></div>
+      <div data-special="fall"><kbd class="keyWord">I</kbd><kbd class="padKey">RB</kbd><kbd class="touchWord"></kbd><b></b><span></span></div>
+      <div data-special="crossfire"><kbd class="keyWord">O</kbd><kbd class="padKey">RT</kbd><kbd class="touchWord"></kbd><b id="specialName"></b><span id="specialTip"></span></div>
     </div>
     <p><b id="boost"></b> boosts damage for 6s. At 25 HP or less, use <b id="lastMove"></b> with any meter for one Encore per round.</p>
   </article>
@@ -166,7 +173,7 @@
 <div id="utility">
 <button id="sound" data-go="sound" title="Mute sound (M)" aria-label="Mute sound"><svg><use href="#audio-on"/></svg></button>
 <button id="fullscreen" data-go="fullscreen" title="Fullscreen (F)" aria-label="Fullscreen"><svg><use href="#expand"/></svg></button>
-<button id="pause" data-go="pause" title="Pause (Esc)" aria-label="Pause" hidden><svg><use href="#pauseIcon"/></svg></button>
+<button id="pause" data-go="pause" title="Pause (Esc)" aria-label="Pause" hidden><svg><use href="#pauseIcon"/></svg><svg class="padOnly"><use href="#menuIcon"/></svg></button>
 </div>
 </main>
 <!--LICENSES-->

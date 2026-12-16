@@ -48,9 +48,10 @@ export function showGuide(id){
     row.replaceChildren()
     for(const key of keys){
       const cap=document.createElement('kbd')
-      cap.className='cap'+key
+      const button=key==='J'?'X':'Y'
+      cap.className='cap'+key+' face '+button
       const word=key==='J'?'Punch':'Kick'
-      cap.innerHTML='<span class="keyWord">'+key+'</span><span class="touchWord">'+word+'</span>'
+      cap.innerHTML='<span class="keyWord">'+key+'</span><span class="touchWord">'+word+'</span><span class="padOnly">'+button+'</span>'
       row.append(cap)
     }
   }

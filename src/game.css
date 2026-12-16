@@ -39,6 +39,8 @@ svg{width:1.15em;height:1.15em;fill:none;stroke:currentColor;stroke-width:2.3;st
 .location{left:2.3%;font:calc(1.35 * var(--u))/1 Heavy;padding:.48em 1em .48em .8em;gap:.43em;clip-path:var(--cut);background:var(--ink)}
 .location svg{color:var(--gold);width:1.09em}
 #keys{right:2.65%;font-size:calc(1.15 * var(--u));color:#fff;text-shadow:0 2px 3px #000;text-transform:uppercase;gap:.38em}
+#padReady{display:flex;align-items:center;gap:.55em;padding:.48em .94em;margin-left:.7em;background:var(--ink);clip-path:var(--cut);font-family:Heavy}
+#padReady svg{color:var(--gold);width:1.48em}
 kbd{font:1em/1 Barlow;text-transform:uppercase;display:inline-flex;justify-content:center;align-items:center;min-width:1.6em;height:1.62em;letter-spacing:.02em;padding:0 .37em;border-radius:.22em;background:#0b0b11;color:#fff;border:1px solid #ffffffc9;box-shadow:0 .1em #fff9}
 #keys kbd:nth-child(3){margin-left:.9em}
 #choose{background:linear-gradient(#08081299,transparent 36%,transparent 50%,#07071de8)}
@@ -594,4 +596,112 @@ h2,#loading strong{font:calc(5.3 * var(--u))/1 Anton;text-transform:uppercase;le
  #drill .drillNext{padding:.38em .55em}
  #drill .drillNext strong{display:none}
  #combo small,#rivalCombo small{font-size:.6em}
+}
+
+/* Switch prompts together when the player changes input device. */
+#stage:not(.pad) .padKey,#stage:not(.pad) .padOnly,
+#stage.pad :is(#touch,#keys),#stage.pad .back>svg,#stage.pad #pause svg:first-child,
+#stage.pad #help :is(.touchWord,.keyWord,.touchBasics),
+#stage.pad :is(#hint,#signature,.encore,.bindings,.routes p,.supers) kbd:not(.padKey),
+#stage.pad #drill :is(i span,i em,strong){display:none}
+#stage.pad .padKey{display:inline-flex;align-items:center;justify-content:center;font-family:Heavy;line-height:1}
+#stage.pad .face.X{--button:#53bbff}
+#stage.pad .face.Y{--button:#ffdf2c}
+#stage.pad .face.A{--button:#82ef55}
+#stage.pad .face.B{--button:#ff6057}
+#stage.pad :is(#help,#hint,#drill,.back,#fightSetup,.padLegend) kbd.face{
+ display:inline-flex;align-items:center;justify-content:center;flex:none;
+ font:1em/1 Heavy;letter-spacing:0;padding:0;min-width:0;width:1.56em;height:1.56em;
+ background:var(--button);color:#08091a;border:0;border-radius:50%;
+ box-shadow:inset 0 .11em .09em #ffffff72,inset 0 -.14em .08em #120b225c,0 0 0 .11em #080616
+}
+#stage.pad .back .face{transform:skewX(10deg)}
+#stage.pad .padLegend{
+ position:absolute;left:50%;bottom:max(1.8%,env(safe-area-inset-bottom));transform:translateX(-50%);
+ display:flex;gap:1.34em;align-items:center;white-space:nowrap;
+ font:calc(1.28 * var(--u))/1 Heavy;text-transform:uppercase;letter-spacing:.035em;
+ background:#090717ef;padding:.44em 1.34em;clip-path:polygon(2% 0,100% 0,98% 100%,0 100%)
+}
+.padLegend span{display:flex;align-items:center;gap:.51em}
+.padLegend svg{color:var(--gold);width:1.55em;height:1.55em}
+.upDown{transform:rotate(90deg)}
+#stage.pad #menu .padLegend{left:auto;right:2.45%;bottom:4.3%;transform:none}
+#stage.pad #gallery .padLegend{bottom:1.15%}
+#stage.pad #gallery:has(#viewer:not([hidden])) .padLegend,
+#stage.pad[data-state=pause] .onResult,#stage.pad:not([data-state=pause]) .onPause{display:none}
+#stage.pad .stack button.selected{color:var(--ink);filter:drop-shadow(0 .17em 0 #05050b) drop-shadow(0 0 .36em #ffdb0047)}
+#stage.pad .stack button.selected:after{background:linear-gradient(105deg,#ffbd04,#ffef32 48%,var(--gold))}
+#stage.pad .stack button.selected:before{background:#fff}
+#stage.pad .stack button:not(.selected){color:#eeeef8}
+#stage.pad .difficulty .padKey{
+ align-self:center;margin:0 .44em;color:var(--ink);background:white;border:0;
+ border-radius:.5em .5em .23em .23em;font-size:.91em;box-shadow:0 .12em #9a9aaf
+}
+#stage.pad #fightSetup .bar .face{position:absolute;left:9%;font-size:.73em;transform:skew(-7deg)}
+#stage.pad #signature .padKey{padding-inline:.37em}
+#stage.pad #signature span span{padding-block:0}
+#stage.pad #signature span span:first-child{border-left:0}
+#stage.pad:not(.showcase) #hint{display:flex;gap:.87em;font-size:min(1.3vw,2.54vh)}
+#stage.pad #hint .specialKeys{gap:1em}
+#stage.pad #hint span:not(.specialKeys){display:flex;align-items:center;gap:.31em}
+#stage.pad #hint .padKey{margin:0}
+#stage.pad .encore .padKey{padding:0 .26em}
+#stage.pad #help .bindings{display:grid}
+#stage.pad #help .bindings .padKey:not(.face){min-width:2.22em}
+#stage.pad #help .padKey.system{font-size:.87em;height:1.8em;letter-spacing:.03em}
+#stage.pad #help .supers .padKey{padding-inline:.43em}
+#stage.pad #help [data-route]{gap:.6em}
+#stage.pad #help .remix{display:flex;gap:.46em}
+#stage.pad #help .remix b{font-size:.9em}
+#stage.pad #drill{top:auto;bottom:max(3.4%,env(safe-area-inset-bottom));font-size:min(1.45vw,2.5vh)}
+#stage.pad #drill i{
+ display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;
+ min-width:0;padding:.18em .28em;gap:.35em;transform:skew(7deg)
+}
+#stage.pad #drill i:not(.landed,.upNext){opacity:.77}
+#stage.pad #drill i.upNext{box-shadow:0 0 .35em white}
+#stage.pad #drill i u{text-decoration:none}
+#stage.pad #drill .padKey.system{font-size:.96em;color:#fff;text-shadow:none}
+#stage.pad #drill i .padKey:not(.face){font-size:.94em}
+#stage.pad #panel:has(.stack :nth-child(6)) #score{margin:.88em 0}
+#stage.pad #panel:has(.stack :nth-child(6)) .stack{gap:min(.8em,1.1vh)}
+#stage.pad.audioLocked:is([data-state=menu],[data-state=choose]) #sound:after{
+ content:'Click for sound';position:absolute;top:0;bottom:0;right:calc(100% + .48em);
+ display:flex;align-items:center;white-space:nowrap;padding-inline:.84em;
+ background:var(--gold);color:var(--ink);font:.84em/1 Heavy;letter-spacing:.015em
+}
+@media(max-aspect-ratio:1.35){
+ #stage.pad .downloads{bottom:10%}
+ #stage.pad #gallery .padLegend{font-size:min(2.45vw,2.55vh)}
+}
+@media(max-width:780px),(orientation:portrait){
+ #stage.pad.audioLocked:is([data-state=menu],[data-state=choose]) #sound:after{display:none}
+}
+@media(orientation:portrait){
+ #stage.pad #menu .location{display:none}
+ #stage.pad #menu .padLegend,#stage.pad #panel .padLegend{left:50%;right:auto;transform:translateX(-50%);bottom:4%}
+ #stage.pad .padLegend{font-size:min(3.6vw,2.12vh);gap:1.05em}
+ #stage.pad #choose .padLegend{font-size:min(3.46vw,2.03vh)}
+ #stage.pad #signature{font-size:min(2.85vw,1.62vh)}
+ #stage.pad #signature span span{padding-inline:.38em}
+ #stage.pad #panel .stack button{height:min(6.5vh,14vw);font-size:min(5.2vw,4.2vh)}
+ #stage.pad #panel h2{font-size:min(9vw,7vh)}
+ #stage.pad #panel #score{font-size:min(4vw,3vh)}
+ #stage.pad:not(.showcase) #hint{
+   width:min(96vw,36em);flex-wrap:wrap;justify-content:center;gap:.73em;
+   font-size:min(2.75vw,2.2vh);padding:1em .7em
+ }
+ #stage.pad #hint .specialKeys{width:100%;justify-content:center}
+ #stage.pad #drill{font-size:min(3vw,2.38vh)}
+ #stage.pad #drill .drillNext{flex-direction:column;justify-content:center}
+ #stage.pad #drill .drillNext svg{display:none}
+ #stage.pad #drill .drillPart{padding:.6em}
+ #stage.pad #drill i{padding:.18em}
+}
+@media(orientation:landscape) and (max-height:375px){
+ #stage.pad #help{--size:min(1.72vw,2.82vh)}
+}
+#stage.pad kbd.system svg{width:1.12em;height:1.12em;color:inherit;margin-right:.28em}
+@media(max-aspect-ratio:9/10){
+ #stage.pad #help kbd.system svg{display:none}
 }

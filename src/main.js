@@ -8,10 +8,14 @@ import {Battle,names,order,DOUBLE_E,encoreReady} from './battle.js'
 import {kits} from './moves.js'
 import {createAudio} from './audio.js'
 import {makeArt} from './portraits.js'
+import {createController,bindings,powerLabels} from './gamepad.js'
 
 const $=s=>document.querySelector(s), all=s=>[...document.querySelectorAll(s)]
 const stage=$('#stage'),sheet=$('#panel .stack'),sound=createAudio(),art=makeArt()
 const game=new Battle(sound,won=>panel(won?'win':'lose'))
+const controller=createController()
+$('#padReady').hidden=typeof navigator.getGamepads!=='function'
+let padMode=false,focused=!document.hidden,rumbleOn=true,disconnectedWhileLoading=false
 const controls={KeyJ:'light',KeyK:'heavy',KeyL:'guard',ShiftLeft:'dash',ShiftRight:'dash',Space:'jump',KeyU:'rush',KeyI:'fall',KeyO:'crossfire'}
 const powers=all('#powers button').map(button=>{
  const key=button.dataset.key
@@ -19,7 +23,7 @@ const powers=all('#powers button').map(button=>{
  return {button,key,letter:code.slice(-1)}
 })
 function specialKeys(kit){
- return powers.map(({key,letter})=>'<span><kbd>'+letter+'</kbd>'+kit[key].name+'</span>').join('')
+ return powers.map(({key,letter})=>'<span><kbd>'+letter+'</kbd><kbd class="padKey">'+powerLabels[key]+'</kbd>'+kit[key].name+'</span>').join('')
 }
 const held=new Set(),touched=new Set()
 // Keep repeated taps distinct, even between two animation frames.
@@ -31,8 +35,11 @@ const input={axis:new Vector3(),guard:false,buttons:new Taps()}
 const drill=trainingGuide($('#drill'))
 let demo=null,poster=0,arena,state='menu',before='menu',cursor=0,level=1,side=0,training=false,pair=[DOUBLE_E,3],joy={x:0,y:0},artReady=false
 const nextFrame=()=>new Promise(ok=>requestAnimationFrame(ok))
-const ready=Promise.all([...document.images].map(i=>i.decode().catch(()=>null))).then(()=>{artReady=true;select()})
+const portraits=Promise.all(['trio','originalPair','double','dizzee'].map(id=>document.getElementById(id).decode().catch(()=>null)))
+  .then(()=>{artReady=true;select()})
+const ready=Promise.all([portraits,$('#sky').decode().catch(()=>null)])
 function clear(){
+ controller.stop()
  held.clear();input.buttons.clear();input.axis.set(0,0,0);input.guard=false;input.dashAxis=null
  touched.clear();stickReset();all('[data-key]').forEach(el=>el.classList.remove('held'))
 }
@@ -62,6 +69,7 @@ function screen(next){
 }
 function panel(mode){
  const menu=demo?[['resume','Resume'],['preview','Replay'],['quit','Main menu']]:mode==='pause'?[['resume','Resume'],['restart','Restart'],['help','Controls & combos'],['repick','Fighter select'],['quit','Main menu']]:[['restart','Rematch'],['repick','Fighter select'],['quit','Main menu']]
+ if(mode==='pause'&&!demo&&controller.supportsRumble)menu.splice(-1,0,['rumble',rumbleLabel()])
  $('#panel h2').textContent=mode==='pause'?'Paused':mode==='win'?'Victory':'Defeat'
  $('#score').textContent=mode==='pause'?demo?'DEMO':training?'TRAINING':'ROUND '+game.round:names[pair[0]]+'   '+game.wins[0]+'  –  '+game.wins[1]+'   '+names[pair[1]]
  sheet.replaceChildren()
@@ -72,7 +80,6 @@ function panel(mode){
  screen(mode)
 }
 function select(){
- if(!artReady)return
  const sides=all('.pickSide')
  for(let i=0;i<2;i++){
    const btn=sides[i]
@@ -82,10 +89,12 @@ function select(){
    if(btn.dataset.name!==names[pair[i]]){
      btn.querySelector('.genre em').textContent=kits[pair[i]].genre
      btn.style.setProperty('--accent',styles[pair[i]].color)
-     art.paint(btn.querySelector('canvas'),pair[i]);btn.dataset.name=names[pair[i]]
+     if(artReady){
+       art.paint(btn.querySelector('canvas'),pair[i]);btn.dataset.name=names[pair[i]]
+     }
    }
  }
- if(!$('#roster').children.length){
+ if(artReady&&!$('#roster').children.length){
    for(const id of order){
      const btn=document.createElement('button');btn.dataset.go='fighter';btn.dataset.id=id
      btn.title=names[id];btn.setAttribute('aria-label',names[id])
@@ -126,7 +135,7 @@ function hudStart(){
      <div class="wins"><i></i><i></i></div>
      <div class="buffs">
        <div class="rail hidden" id="rail${i}"><svg><use href="#bolt"/></svg>Amped<i></i></div>
-       <div class="encore">Encore${i?'':' <kbd>O</kbd>'}</div>
+       <div class="encore">Encore${i?'':' <kbd>O</kbd><kbd class="padKey">RT</kbd>'}</div>
      </div>
    </div>`).join('')
  all('.photo canvas').forEach((c,i)=>art.paint(c,pair[i],true))
@@ -181,6 +190,7 @@ function hud(){
 }
 let last=0
 async function start(show=false){
+ disconnectedWhileLoading=false
  screen('loading')
  try{
    await ready;await document.fonts.ready;await nextFrame();await nextFrame()
@@ -190,12 +200,14 @@ async function start(show=false){
    stage.classList.toggle('showcase',show)
    hudStart();arena.render(game,.001);hud()
    await nextFrame();screen('game');last=performance.now()
+   if(disconnectedWhileLoading||!focused)pause(disconnectedWhileLoading)
  }catch(e){
    console.error(e)
    $('#loading').innerHTML='<h2>Game unavailable</h2><p>Enable WebGL 2 in your browser and try again.</p><button class="bar" data-go="reload">Reload</button>'
  }
 }
 function toggleAudio(){
+ if(sound.locked){sound.start();return}
  const on=sound.toggle(),b=$('#sound')
  b.querySelector('use').setAttribute('href',on?'#audio-on':'#audio-off')
  b.title=on?'Mute sound (M)':'Enable sound (M)';b.setAttribute('aria-label',b.title)
@@ -240,6 +252,12 @@ function go(key,id){
      side=0;select();screen('choose');break
    case 'side':side=id;select();break
    case 'level':level=id;select();break
+   case 'rumble':
+     rumbleOn=!rumbleOn
+     put(sheet.querySelector('[data-go=rumble]'),rumbleLabel())
+     if(rumbleOn)controller.rumble(.19,.48,95)
+     else controller.stop()
+     break
    case 'fighter':pick(id);break
    case 'start':case 'restart':start();break
    case 'pause':panel('pause');break
@@ -247,24 +265,49 @@ function go(key,id){
    case 'reload':location.reload();break
  }
 }
+let unlockClick=false
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-go]')
  if(!b)return
+ // A trusted pointer-down can unlock Web Audio before this click arrives.
+ // Don't treat the very same click as a request to mute it again.
+ if(b.id==='sound'&&unlockClick){unlockClick=false;sound.start();return}
  b.blur();go(b.dataset.go,+b.dataset.id)
 })
 document.addEventListener('pointerover',e=>{
  const b=e.target.closest('.stack button')
  if(b&&e.pointerType==='mouse'&&!b.classList.contains('selected'))highlight([...b.parentNode.children].indexOf(b),true)
 })
-function pause(){if(state==='game')panel('pause')}
-window.addEventListener('blur',()=>{clear();pause()})
-document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
+function pause(lost=false){
+ if(state!=='game')return
+ panel('pause')
+ if(lost)put($('#score'),'Controller disconnected')
+}
+function loseFocus(){
+ focused=false;controller.suspend();clear();pause()
+}
+window.addEventListener('blur',loseFocus)
+window.addEventListener('focus',()=>{focused=!document.hidden})
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden)loseFocus()
+ else focused=document.hasFocus()
+})
+document.addEventListener('pointerdown',e=>{
+ // Some browsers need a click to unlock audio. Leave the controller
+ // active when using the sound button, including its callout.
+ const onSound=e.target.closest?.('#sound')
+ unlockClick=!!onSound&&(sound.locked||padMode&&stage.classList.contains('audioLocked'))
+ if(sound.locked)sound.start()
+ if(onSound)return
+ usePad(false)
+},true)
 document.addEventListener('keydown',e=>{
  const k=e.code
  if(e.metaKey||e.ctrlKey||e.altKey||k==='Tab')return
  if(['Enter','Space'].includes(k)&&document.activeElement.matches('button:focus-visible,a:focus-visible'))return
  if(!['ArrowUp','ArrowRight','ArrowDown','ArrowLeft','Space','Enter','Escape','KeyA','KeyW','KeyD','KeyS','KeyC','KeyP','KeyM','KeyV','KeyF',...Object.keys(controls)].includes(k))return
  e.preventDefault()
+ if(k!=='KeyM'&&k!=='KeyF')usePad(false)
  if(e.repeat)return
  if(k==='KeyV'&&state==='menu')return go('preview')
  if(k==='KeyC'&&!demo){
@@ -339,15 +382,104 @@ for(const b of all('button[data-key]')){
  }
  b.onlostpointercapture=()=>{touched.delete(key);b.classList.remove('held')}
 }
+function usePad(enabled){
+ if(padMode===enabled)return
+ padMode=enabled;stage.classList.toggle('pad',enabled)
+ if(!enabled)controller.stop()
+ else document.activeElement?.blur?.()
+ $('#hint').setAttribute('aria-label',enabled?'Xbox controls':'Keyboard controls')
+}
+function controllerLost(){
+ if(!padMode)return
+ usePad(false)
+ if(state==='loading'&&!demo)disconnectedWhileLoading=true
+ if(state==='game'&&!demo)pause(true)
+}
+window.addEventListener('gamepaddisconnected',e=>{
+ if(controller.disconnect(e.gamepad.index))controllerLost()
+})
+function rumbleLabel(){return rumbleOn?'Vibration on':'Vibration off'}
+const pulses=new WeakSet()
+function impactFeedback(){
+ if(!padMode||!rumbleOn||demo||!controller.supportsRumble)return
+ for(const p of game.particles){
+   if(pulses.has(p))continue
+   pulses.add(p)
+   if(p.t>.1)continue
+   if(p.kind==='guard')controller.rumble(0,.25,42)
+   else if(p.kind==='splat'||p.kind==='counter'||p.kind==='punish')controller.rumble(.46,.65,98)
+   else if(p.kind==='hit'){
+     if(game.finisher||p.scale>=1.6)controller.rumble(.7,.8,175)
+     else if(p.scale>1)controller.rumble(.34,.54,74)
+     else controller.rumble(.07,.36,39)
+   }
+ }
+}
+function pollController(now){
+ let pads
+ // Some embeds block the Gamepad API. All other controls stay available.
+ try{pads=navigator.getGamepads?.()||[]}catch{pads=[]}
+ const pad=controller.poll(pads,now,state)
+ if(pad.lost)return controllerLost()
+ if(pad.active)usePad(true)
+ if(!padMode)return
+ stage.classList.toggle('audioLocked',!!sound.locked)
+ const {pressed,nav}=pad
+ if(state==='loading'||(!pressed.size&&!nav))return
+ const hit=name=>pressed.has(name)
+ if(pad.active&&!sound.locked)sound.start()
+ if(state==='game'){
+   if(hit('Menu'))return pause()
+   if(demo)return
+   if(training&&hit('View'))return go('drill')
+   for(const key in bindings)if(hit(key))tap(bindings[key])
+   return
+ }
+ if(hit('B')){
+   if(state==='pause')return go('resume')
+   if(state==='gallery'&&!$('#viewer').hidden)return go('close')
+   if(state!=='menu')return go('back')
+   return
+ }
+ const step=nav==='Left'?-1:nav==='Right'?1:0
+ const vertical=nav==='Up'?-1:nav==='Down'?1:0
+ if(state==='choose'){
+   if(hit('Y'))return go('help')
+   if(hit('A')||hit('Menu'))return go('start')
+   if(!training&&(hit('LB')||hit('RB')))return go('level',(level+(hit('LB')?2:1))%3)
+   if(step)pick(order[(order.indexOf(pair[side])+step+order.length)%order.length],false)
+   if(vertical){side=vertical>0?1:0;select()}
+   if(nav)sound.play('hover')
+ }else if(state==='help'){
+   if(hit('A'))return go('back')
+   if(step)changeGuide(step)
+ }else if(state==='gallery'){
+   if($('#viewer').hidden){
+     if(hit('A')||step)go('view',step<0?all('.prints img').length-1:0)
+   }else if(step)go(step>0?'next':'prev')
+ }else{
+   if(state==='menu'&&hit('X'))return go('gallery')
+   if(state==='menu'&&hit('Y'))return go('preview')
+   if(state==='pause'&&hit('Menu'))return go('resume')
+   if(vertical)highlight(cursor+vertical,true)
+   if(hit('A')||hit('Menu')){
+     const button=$(state==='menu'?'#menu .stack .selected':'#panel .stack .selected')
+     if(button)go(button.dataset.go)
+   }
+ }
+}
 function controlsFrame(){
  const test=(a,b)=>held.has('Key'+a)||held.has('Arrow'+b)?1:0
- const x=test('D','Right')-test('A','Left')+joy.x,z=test('S','Down')-test('W','Up')+joy.y
+ const pad=controller.state
+ const x=test('D','Right')-test('A','Left')+joy.x+(padMode?pad.x:0)
+ const z=test('S','Down')-test('W','Up')+joy.y+(padMode?pad.y:0)
  const d=arena.right
  input.axis.set(x*d.x-z*d.z,0,x*d.z+z*d.x).clampLength(0,1)
- input.guard=held.has('KeyL')||touched.has('guard')
+ input.guard=held.has('KeyL')||touched.has('guard')||padMode&&pad.guard
 }
 function loop(now){
  requestAnimationFrame(loop)
+ if(focused)pollController(now)
  if(state!=='game')return
  // Allow slow devices to catch up with the voice while physics still runs in small steps.
  const maxFrame=game.super?.type==='sonic' ? .32 : .09
@@ -357,7 +489,7 @@ function loop(now){
  if(demo){
    if(demo(dt)){screen('menu');return}
  }else for(let j=0;j<n&&state==='game';j++)game.tick(dt/n,input)
- if(state==='game'){sound.syncVoice(game.super);arena.render(game,dt);hud()}
+ if(state==='game'){impactFeedback();sound.syncVoice(game.super);arena.render(game,dt);hud()}
 }
 screen('menu')
 requestAnimationFrame(loop)

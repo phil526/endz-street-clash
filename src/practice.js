@@ -14,14 +14,17 @@ export function trainingGuide(el){
    const group=(name,keys)=>{
      const items=Array.from(keys,key=>{
        const touch={J:'Punch',K:'Kick',' ':'Jump',D:'↑ or ↓ + Dash',O:signature}[key]
-       return '<i><span>'+({' ':'Space',D:'↑ or ↓ + Shift'}[key]||key)+'</span><em>'+touch+'</em></i>'
+       const pad={J:'X',K:'Y',' ':'A',D:'B',O:'RT'}[key]
+       const button='<kbd class="padKey'+(pad==='RT'?'':' face '+pad)+'">'+pad+'</kbd>'
+       return '<i><span>'+({' ':'Space',D:'↑ or ↓ + Shift'}[key]||key)+'</span><em>'+touch+'</em>'+
+         (key==='D'?'<u class="padOnly">↑ or ↓ + </u>':'')+button+'</i>'
      })
      return '<span class="drillPart"><b>'+name+'</b>'+items.join('')+'</span>'
    }
    el.style.setProperty('--accent',style.color)
    el.innerHTML=group(mode==='step'?'Sidestep':mode==='encore'?'Encore · 25 HP':air?'Launch':target==='remix'?style.remixName:'Knockback',ground)+
      (air?group('Chase',' ')+group(target==='alt'?'Air knockback':'Slam',air):'')+
-     '<span class="drillNext"><strong>C</strong> '+(index+1)+'/'+targets.length+' <svg><use href="#chev"/></svg></span>'
+     '<span class="drillNext"><strong>C</strong><kbd class="padKey system"><svg aria-hidden="true"><use href="#viewIcon"/></svg>View</kbd> '+(index+1)+'/'+targets.length+' <svg><use href="#chev"/></svg></span>'
    delete el.dataset.done;el.classList.remove('complete')
    caps=[...el.querySelectorAll('i')]
  }

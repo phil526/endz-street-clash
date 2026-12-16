@@ -817,5 +817,5 @@ export function createAudio() {
         break;
     }
   }
-  return {start,toggle,mode,play,syncVoice};
+  return {start,toggle,mode,play,syncVoice,get locked(){return enabled&&ctx?.state==='suspended'}};
 }

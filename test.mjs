@@ -8,7 +8,59 @@ import {Battle,names,GIGGS,DOUBLE_E} from './src/battle.js'
 import {replay} from './src/demo.js'
 import {director} from './src/camera.js'
 import {eyeCut,winnerShot} from './src/beats.js'
+import {createController,bindings,powerLabels} from './src/gamepad.js'
 const {PerspectiveCamera,Vector3}=THREE
+
+// Exercise successive browser snapshots, including an idle controller in
+// slot zero. A held button must never repeat a combo or skip two screens.
+{
+ const controller=createController()
+ const make=index=>({index,id:'Xbox Wireless Controller',mapping:'standard',connected:true,
+   buttons:Array.from({length:17},()=>({pressed:false,value:0})),axes:[0,0,0,0]})
+ const xbox=make(2),pads=[make(0),null,xbox]
+ let t=0
+ const frame=(dt=16,screen='game')=>controller.poll(pads,t+=dt,screen)
+ const set=(i,value)=>Object.assign(xbox.buttons[i],{value,pressed:value>=.5})
+ pads[0].axes=[.04,-.13]
+ assert.equal(frame().active,false)
+ for(const [i,name] of ['A','B','X','Y','LB','RB','LT','RT','View','Menu'].entries()){
+   set(i,1);assert.deepEqual([...frame().pressed],[name])
+   assert.equal(frame(500).pressed.size,0)
+   set(i,0);assert.equal(frame().pressed.size,0)
+ }
+ assert.deepEqual([bindings.X,bindings.Y,bindings.A,bindings.B],['light','heavy','jump','dash'])
+ for(const [move,key] of Object.entries(powerLabels))assert.equal(bindings[key],move)
+ set(6,.63);assert.ok(frame().guard)
+ set(6,.35);assert.ok(frame().guard)
+ set(6,.18);assert.equal(frame().guard,false)
+ set(7,.64);assert.ok(frame().pressed.has('RT'))
+ set(7,.36);frame();set(7,.62);assert.equal(frame().pressed.size,0)
+ set(7,0);frame()
+ xbox.axes=[.48,0];assert.ok(frame().x>0&&controller.state.x<1)
+ xbox.axes=[.9,-.9];const diagonal=frame()
+ assert.ok(Math.abs(Math.hypot(diagonal.x,diagonal.y)-1)<1e-6)
+ set(14,1);assert.equal(frame().x,-1);assert.equal(controller.state.y,0)
+ set(14,0);xbox.axes=[0,0];frame()
+ set(13,1);assert.equal(frame(16,'menu').nav,'Down')
+ assert.equal(frame(250,'menu').nav,'')
+ assert.equal(frame(135,'menu').nav,'Down')
+ assert.equal(frame(500,'choose').nav,'')
+ assert.equal(frame(500,'choose').nav,'')
+ set(13,0);frame()
+ controller.suspend();set(0,1)
+ assert.equal(frame().pressed.size,0)
+ set(0,0);frame();set(0,1);assert.ok(frame().pressed.has('A'))
+ assert.equal(controller.disconnect(0),false)
+ const effects=[]
+ xbox.vibrationActuator={playEffect:(name,options)=>effects.push([name,options]),reset:()=>{}}
+ controller.rumble(.3,.4,50)
+ assert.equal(effects[0][0],'dual-rumble')
+ assert.equal(effects[0][1].duration,50)
+ set(6,1);assert.equal(frame().guard,true)
+ pads[2]=null;assert.equal(frame().lost,true)
+ assert.equal(controller.state.guard,false);assert.equal(frame().lost,false)
+ assert.equal(controller.supportsRumble,false)
+}
 const g=new Battle({play(){}},win=>{g.result=win})
 const input={buttons:new Set(),axis:new Vector3(),guard:false}
 function step(n){for(let j=0;j<n;j++)g.tick(1/60,input)}

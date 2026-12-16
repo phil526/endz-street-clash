@@ -4,7 +4,7 @@ A single-player 3D anime fighter on a fictionalised Brixton high street. Fight a
 
 ## Play
 
-[Play ENDZ on Trocadero Arcade](https://www.trocaderoarcade.com/endz-street-clash/). The default matchup is D Double E against Big Narstie. Choose **Training** and press **O** or tap **Sonic** as soon as the fight starts to try D Double E's Sonic Shout.
+[Play ENDZ on Trocadero Arcade](https://www.trocaderoarcade.com/endz-street-clash/). The default matchup is D Double E against Big Narstie. Choose **Training** and press **RT** on an Xbox controller, press **O** on the keyboard or tap **Sonic** to try D Double E's Sonic Shout.
 
 Download [the standalone game](dist/index.html) using GitHub’s **Download raw file** button, then open it in a recent browser with WebGL 2 and hardware acceleration enabled. The game, gallery, soundtrack, sound effects and demo work offline. In the hosted version, Art Gallery also offers downloads of the complete game, source and original posters. Sound starts on the first interaction. The game includes flashing effects and rapid camera changes.
 
@@ -12,21 +12,32 @@ Select **Watch Demo** or press **V** at the title screen to see your fighter's a
 
 On Fighter Select, choose a portrait for the highlighted side. Select the large left or right panel to change that side again. Use left and right to cycle fighters, up and down to change sides and Enter to start. On phones, landscape gives the fight and touch controls more room.
 
-| Control | Action |
-| --- | --- |
-| WASD or arrows | Move relative to the camera |
-| Shift | Dash in a chosen direction, or release movement and tap Shift to chase a distant rival |
-| W or S + Shift | Sidestep at close range. On a phone, push up or down on the stick and tap Dash |
-| Space | Jump or pursue a launched rival |
-| J | Punch |
-| K | Kick |
-| Hold L | Guard, including during a special wind-up |
-| C | Open the combo list in Fighter Select or while paused. Cycle drills in Training |
-| U | Rush into close range and become Amped for six seconds of extra reach and damage |
-| I | Lift your rival above the rooftops and follow up with an air combo if the hit gets through |
-| O | Use the fighter’s signature special |
-| Esc or P | Pause or resume |
-| M or F | Toggle sound or fullscreen |
+## Xbox controller
+
+Connect via USB or Bluetooth, open the game and press a controller button. The menus, Training prompts and move guide switch to Xbox labels. On the title screen, use the **left stick** or **D-pad** to navigate, **A** to select, **X** for Art Gallery and **Y** for Watch Demo. **B** goes back.
+
+In Fighter Select, move left or right to browse the roster and up or down to switch between your fighter and the CPU. Change difficulty with **LB / RB**, press **Y** to see the moves and press **A** or **Menu** to start.
+
+| Xbox | Keyboard | Action |
+| --- | --- | --- |
+| Left stick or D-pad | WASD or arrows | Move relative to the camera |
+| B | Shift | Dash. Release movement before dashing to chase a distant rival |
+| Up or down + B | W or S + Shift | Sidestep at close range |
+| A | Space | Jump or pursue a launched rival |
+| X | J | Punch |
+| Y | K | Kick |
+| Hold LT | Hold L | Guard, including during a special wind-up |
+| View | C | Cycle drills in Training |
+| LB | U | Rush into close range and become Amped for six seconds of extra reach and damage |
+| RB | I | Lift your rival above the rooftops for an air combo if the hit gets through |
+| RT | O | Use the fighter’s signature special or Encore |
+| Menu | Esc or P | Pause or resume |
+
+Try **D Double E** in Training. Dash in with **B**, land **X Y X Y**, press **A** to chase and finish with **Y X X Y**. Tap each button as the previous hit lands.
+
+The active controller disconnecting pauses the fight. Reconnect and press **Menu** or resume with **Esc**. On supported controllers, open the pause menu to switch vibration on or off. Keyboard and touch controls remain available. On the keyboard, **C** also opens the guide in Fighter Select or while paused, **M** toggles sound and **F** toggles fullscreen.
+
+Use the direct HTTPS link in a browser that supports the standard Gamepad API. If prompts stay on keyboard controls, click the game to focus it and press a controller button. Some browsers require a click on the speaker to enable sound. Vibration depends on the browser, controller and connection.
 
 Every round starts with a full blue bar. Specials normally spend the whole bar. Land hits or take damage to recover energy. Training restores the bar quickly except during the Encore drill. The Amped gauge counts down during regular combat. On touchscreens, use the matching on-screen controls.
 
@@ -111,7 +122,7 @@ Open `dist/index.html`. The build embeds all runtime resources. No game server i
 - `src/footwork.js` adds evasions and stance changes. `src/impact_fx.js` renders the contact sparks, `src/boundary.js` draws the reactive street barriers and `src/ringside.js` handles round introductions and combat feedback.
 - The street modules contain London architecture, moving spectators, transport and wet road materials. `src/damage.js` handles breakable scenery.
 - `src/specials.js`, `src/rush_fx.js`, `src/music_fx.js`, `src/sonic.js` and `src/ink.js` draw world and screen effects. `src/knockout.js` handles the final camera shots and K.O. lettering.
-- `src/portraits.js`, `src/index.html`, `src/game.css` and `src/main.js` control fighter selection, the gallery, menus and input.
+- `src/portraits.js`, `src/index.html`, `src/game.css` and `src/main.js` control fighter selection, the gallery, menus and input. `src/gamepad.js` polls the controller, filters stick drift and handles button presses and vibration.
 - `src/music_cues.js` provides each fighter’s musical phrases. `src/audio.js` generates the score and sound effects and mixes in D Double E's shout from `src/dirty.mp3` and Giggs's four one-second ad-lib clips from `src/giggs.mp3`.
 
 The hosted download links expect ENDZ-Source.zip and ENDZ-Posters.zip alongside index.html. They are hidden when opening a local file. The source includes all eight WebP posters.
