@@ -1,6 +1,6 @@
 import {names,order} from './battle.js'
 import {kits} from './moves.js'
-import {styles} from './combos.js'
+import {styles,setupHits} from './combos.js'
 import {makeArt} from './portraits.js'
 
 const panel=document.querySelector('#help .moveList')
@@ -50,6 +50,7 @@ export function showGuide(id){
       const cap=document.createElement('kbd')
       const button=key==='J'?'X':'Y'
       cap.className='cap'+key+' face '+button
+      if(row.childElementCount===setupHits)cap.classList.add('finisher')
       const word=key==='J'?'Punch':'Kick'
       cap.innerHTML='<span class="keyWord">'+key+'</span><span class="touchWord">'+word+'</span><span class="padOnly">'+button+'</span>'
       row.append(cap)

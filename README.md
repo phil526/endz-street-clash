@@ -33,7 +33,7 @@ In Fighter Select, move left or right to browse the roster and up or down to swi
 | RT | O | Use the fighter’s signature special or Encore |
 | Menu | Esc or P | Pause or resume |
 
-Try **D Double E** in Training. Dash in with **B**, land **X Y X Y**, press **A** to chase and finish with **Y X X Y**. Tap each button as the previous hit lands.
+Try **D Double E** in Training. Dash in with **B**, land **X Y X Y X**, then choose **Y** for a heavy finish or **X** to launch. After a launch, press **A** to chase and land **Y X X X Y** then **X** for a 12-hit slam. Tap each button as the previous hit lands.
 
 The active controller disconnecting pauses the fight. Reconnect and press **Menu** or resume with **Esc**. On supported controllers, open the pause menu to switch vibration on or off. Keyboard and touch controls remain available. On the keyboard, **C** also opens the guide in Fighter Select or while paused, **M** toggles sound and **F** toggles fullscreen.
 
@@ -78,21 +78,31 @@ Giggs stomps a gold skyline across the road. Big Narstie's clap sends three shoc
 
 ## Fighter combos
 
-Open **Moves** in Fighter Select or **Controls & combos** while paused. Tap a fighter's name or use the left and right arrows to browse. In **Training**, the strip lights up on each landed hit and turns green when you complete the drill. Tap the strip or press **C** to cycle through air slam, air knockback, ground knockback, Remix, sidestep and Encore. Each Remix is a ground string with a different opening or second strike.
+Open **Moves** in Fighter Select or **Controls & combos** while paused. Tap a fighter's name or use the left and right arrows to browse. In **Training**, the strip lights up on each landed hit and turns green when you complete the drill. Tap the strip or press **C** to cycle through air slam, air knockback, ground knockback, Remix, sidestep and Encore. The highlighted sixth button is the finisher.
 
-Dash into range and tap the next button as each hit lands. A block, miss or long pause breaks the string. To take a combo into the air, land the launcher, press **Space** to chase and tap either air string. On touchscreens, use **Punch** for J, **Kick** for K and **Jump** for Space.
+Dash into range and land **five hits** from either the main ground string or the Remix. Tap the next button as each hit lands. A block, miss, wrong input or long pause breaks the string.
 
-| Fighter | Launch | Ground knockback | Remix | Air slam | Air knockback |
-| --- | --- | --- | --- | --- | --- |
-| D Double E | JKJK | JKJJ | Call Back · JJKJK | KJJK | KJJJ |
-| Giggs | JJK | JJJ | Low End · JKJJJ | JJK | JJJ |
-| Big Narstie | KJ | KK | Bassline · JKKJ | KK | KJ |
-| Blade Brown | KKJ | KKK | Triple Stack · KJKK | KKK | KKJ |
-| Dizzee Rascal | JJJK | JJJJ | Off Air · JKKJK | JKJK | JKJJ |
-| Jay | JKK | JKJ | Breakneck · JJKJ | KJJ | KJK |
-| Ren | KJK | KJJ | Needle Drop · KKJK | JKK | JKJ |
+| After five hits | Xbox | Keyboard | Touch |
+| --- | --- | --- | --- |
+| Launch on hit six | X | J | Punch |
+| Heavy finish on hit six | Y | K | Kick |
+| Chase after launching | A | Space | Jump |
+| Slam after five air hits | X | J | Punch |
+| Knock away after five air hits | Y | K | Kick |
 
-**Giggs's ad-libs** play on the last hit of a clean combo for either the player or the CPU. In Training, dash into range and land **J J J** for Peckham Pressure. For the six-hit High Rise combo, land **J J K**, press **Space** to chase, then land **J J K** in the air. The launcher saves the line for the air finisher unless it knocks the opponent out. Blocked hits, misses and multi-hit specials stay silent on the vocal track.
+For a **12-hit combo**, land five ground hits, launch, chase, land five air hits and finish with a slam or knockback. The table below shows just the five opening hits for each string. On Xbox, read **J** as **X** and **K** as **Y**.
+
+| Fighter | Ground | Remix | Air |
+| --- | --- | --- | --- |
+| D Double E | **J K J K J** | Call Back · **J J K J K** | **K J J J K** |
+| Giggs | **J J K J J** | Low End · **J K J J J** | **J J J J K** |
+| Big Narstie | **K J J K K** | Bassline · **J K K K J** | **K K J K K** |
+| Blade Brown | **K K J J K** | Triple Stack · **K J K K J** | **K K K J K** |
+| Dizzee Rascal | **J J J K J** | Off Air · **J K K J K** | **J K J K K** |
+| Jay | **J K K J J** | Breakneck · **J J K K J** | **K J J K J** |
+| Ren | **K J K J K** | Needle Drop · **K K J K J** | **J K J J K** |
+
+**Giggs's ad-libs** play on the last hit of a clean combo for either the player or the CPU. In Training, dash into range and land **J J K J J → K** for Peckham Pressure. For the 12-hit High Rise combo, land **J J K J J → J**, press **Space** to chase, then land **J J J J K → J** in the air. The launcher saves the line for the air finisher unless it knocks the opponent out. Blocked hits, misses and multi-hit specials stay silent on the vocal track.
 
 Ground and air finishes each alternate between **“Mmm”** and **“Uh!”** with separate takes for each pair. The ad-libs use an original synthetic ElevenLabs stock voice. No song samples were used.
 

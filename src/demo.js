@@ -6,15 +6,19 @@ import {DOUBLE_E} from './battle.js'
 const taps=(t,keys)=>Array.from(keys,(letter,i)=>[t+.29*i,buttonFor(letter)])
 export function replay(game,input){
  const player=styles[game.id],cpu=styles[game.rival]
- // Allow the extra syllables before Sonic Shout's final impact.
- const duration=game.id===DOUBLE_E?25.32:24.6
  const jump=1.75+(player.launch.length-1)*.29+.47
+ // Leave room to land after the chase and to recover from the rival's heavy.
+ const rushAt=jump+.34+player.air.length*.29+1.15
+ const counter=rushAt+4.14,lift=counter+cpu.ground.length*.29+1.11
+ const follow=lift+4.54,setup=player.air.slice(0,-1),last=follow+.3+setup.length*.29
+ // Allow the extra syllables before Sonic Shout's final impact.
+ const duration=last+(game.id===DOUBLE_E?7.5:6.78)
+ const rival={buttons:new Set(),axis:new Vector3(),guard:false}
  const sequence=[
    [1.4,'dash'],...taps(1.75,player.launch),[jump,'jump'],...taps(jump+.34,player.air),
-   [5.8,'rush'],[9.49,'dash'],...taps(9.94,cpu.ground),
-   [12.11,'fall'],[16.65,'dash'],...taps(16.95,player.air.slice(0,-1)),[17.82,'crossfire']
+   ...[[rushAt,'rush'],[counter-.45,'dash'],...taps(counter,cpu.ground)].map(pair=>[...pair,rival]),
+   [lift,'fall'],[follow,'dash'],...taps(follow+.3,setup),[last,'crossfire']
  ]
- const rival={buttons:new Set(),axis:new Vector3(),guard:false}
  input.buttons.clear()
  game.playback=rival;game.demoLeft=duration
  let t=0,next=0,bank=0
@@ -26,8 +30,8 @@ export function replay(game,input){
    while(bank>=1/120&&t<duration){
      t+=1/120;bank-=1/120
      if(next<sequence.length&&t>=sequence[next][0]){
-       const commands=t>=5.7&&t<11?rival:input
-       commands.buttons.add(sequence[next++][1])
+       const [,button,commands=input]=sequence[next++]
+       commands.buttons.add(button)
      }
      game.tick(1/120,input)
    }

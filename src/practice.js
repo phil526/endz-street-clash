@@ -1,4 +1,4 @@
-import {styles} from './combos.js'
+import {styles,setupHits} from './combos.js'
 import {kits} from './moves.js'
 
 // The display follows confirmed hits, so a blocked or missed input will
@@ -11,19 +11,22 @@ export function trainingGuide(el){
    mode=target==='step'||target==='encore'?target:null
    air=target==='air'||target==='alt'?style[target]:''
    ground=mode==='step'?'DJ':mode==='encore'?'O':air?style.launch:style[target]
-   const group=(name,keys)=>{
-     const items=Array.from(keys,key=>{
+   const group=(name,keys,phase)=>{
+     const items=Array.from(keys,(key,i)=>{
        const touch={J:'Punch',K:'Kick',' ':'Jump',D:'↑ or ↓ + Dash',O:signature}[key]
        const pad={J:'X',K:'Y',' ':'A',D:'B',O:'RT'}[key]
        const button='<kbd class="padKey'+(pad==='RT'?'':' face '+pad)+'">'+pad+'</kbd>'
-       return '<i><span>'+({' ':'Space',D:'↑ or ↓ + Shift'}[key]||key)+'</span><em>'+touch+'</em>'+
+       const finisher=i===setupHits
+       return '<i'+(finisher?' class="finisher"':'')+'><span>'+({' ':'Space',D:'↑ or ↓ + Shift'}[key]||key)+'</span><em>'+touch+'</em>'+
          (key==='D'?'<u class="padOnly">↑ or ↓ + </u>':'')+button+'</i>'
      })
-     return '<span class="drillPart"><b>'+name+'</b>'+items.join('')+'</span>'
+     return '<span class="drillPart '+phase+'"><b>'+name+'</b>'+items.join('')+'</span>'
    }
    el.style.setProperty('--accent',style.color)
-   el.innerHTML=group(mode==='step'?'Sidestep':mode==='encore'?'Encore · 25 HP':air?'Launch':target==='remix'?style.remixName:'Knockback',ground)+
-     (air?group('Chase',' ')+group(target==='alt'?'Air knockback':'Slam',air):'')+
+   el.classList.toggle('dual',!!air)
+   const title=mode==='step'?'Sidestep':mode==='encore'?'Encore · 25 HP':air?'Launch':target==='remix'?style.remixName:'Heavy'
+   el.innerHTML=group(title,ground,'floor')+
+     (air?group('Chase',' ','chase')+group(target==='alt'?'Air heavy':'Air slam',air,'sky'):'')+
      '<span class="drillNext"><strong>C</strong><kbd class="padKey system"><svg aria-hidden="true"><use href="#viewIcon"/></svg>View</kbd> '+(index+1)+'/'+targets.length+' <svg><use href="#chev"/></svg></span>'
    delete el.dataset.done;el.classList.remove('complete')
    caps=[...el.querySelectorAll('i')]
@@ -53,6 +56,9 @@ export function trainingGuide(el){
      if(elTitle.textContent!==title)elTitle.textContent=title
    }else if(mode==='encore')count=f.encoreUsed?1:0
    else if(f.route===target&&(!air||f.chased))count=caps.length
+   // The combo name can fade before landing. Keep the completed air
+   // string lit until the chase ends instead of dropping back to Jump.
+   else if(air&&f.chased&&el.classList.contains('complete'))count=caps.length
    else if(air&&f.chased)count=ground.length+1+(airborne&&air.startsWith(current)?current.length:0)
    else if(air&&f.follow)count=ground.length
    else if(!airborne&&ground.startsWith(current))count=current.length

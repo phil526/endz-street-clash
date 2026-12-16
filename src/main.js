@@ -400,12 +400,14 @@ window.addEventListener('gamepaddisconnected',e=>{
 })
 function rumbleLabel(){return rumbleOn?'Vibration on':'Vibration off'}
 const pulses=new WeakSet()
-function impactFeedback(){
+function impactFeedback(dt){
  if(!padMode||!rumbleOn||demo||!controller.supportsRumble)return
  for(const p of game.particles){
    if(pulses.has(p))continue
    pulses.add(p)
-   if(p.t>.1)continue
+   // Sonic Shout can advance up to 320 ms in one frame to keep the voice
+   // in sync. Its last impact can be older than 100 ms on the first render.
+   if(p.t>Math.max(.1,dt))continue
    if(p.kind==='guard')controller.rumble(0,.25,42)
    else if(p.kind==='splat'||p.kind==='counter'||p.kind==='punish')controller.rumble(.46,.65,98)
    else if(p.kind==='hit'){
@@ -489,7 +491,7 @@ function loop(now){
  if(demo){
    if(demo(dt)){screen('menu');return}
  }else for(let j=0;j<n&&state==='game';j++)game.tick(dt/n,input)
- if(state==='game'){impactFeedback();sound.syncVoice(game.super);arena.render(game,dt);hud()}
+ if(state==='game'){impactFeedback(dt);sound.syncVoice(game.super);arena.render(game,dt);hud()}
 }
 screen('menu')
 requestAnimationFrame(loop)

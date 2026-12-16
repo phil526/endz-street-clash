@@ -474,16 +474,19 @@ h2,#loading strong{font:calc(5.3 * var(--u))/1 Anton;text-transform:uppercase;le
 #help .routes h4 span{
   font:1.07em/1 Heavy;letter-spacing:.025em;color:#fff;transform:skewX(-9deg)
 }
+#help .routes h4 small{
+  order:1;font:.78em/1 Barlow;letter-spacing:.035em;white-space:nowrap
+}
 #help .routes h4:after,#help .reference h3:after{
   content:"";background:repeating-linear-gradient(-55deg,#ffffff38 0 .1em,transparent .11em .22em);height:.28em;flex:1
 }
 #help .routes div{
-  display:flex;align-items:center;justify-content:space-between;gap:1em;margin-top:.48em;
+  display:flex;align-items:center;justify-content:space-between;gap:.4em;margin-top:.51em;
   font-size:1.1em
 }
-#help [data-route]{display:flex;gap:.58em}
-#help .remix{display:flex;gap:.46em;color:var(--accent);align-items:center}
-#help .remix b{font:.9em/1 Heavy;color:white;text-transform:uppercase;transform:skewX(-8deg)}
+#help [data-route]{display:flex;gap:.44em}
+#help .remix{display:grid;gap:.1em;line-height:1;color:var(--accent)}
+#help .remix b{font:.8em/1 Heavy;color:white;text-transform:uppercase;transform:skewX(-8deg);white-space:nowrap}
 #help kbd{
   border:0;border-radius:.16em;background:#fcfaff;color:var(--ink);box-shadow:0 .13em #9492a8;
   font:.94em/1 Heavy;min-width:1.88em;height:1.66em;padding:0 .49em
@@ -494,7 +497,8 @@ h2,#loading strong{font:calc(5.3 * var(--u))/1 Anton;text-transform:uppercase;le
   color:#efeefc;margin:1.04em -.3em 1.15em;padding:.53em 0;
   background:linear-gradient(96deg,#191831,#282740,#191831);transform:skew(-6deg)
 }
-#help .routes p svg{transform:rotate(90deg);color:var(--accent);width:1em}
+#help .routes p svg{color:var(--accent);width:.96em}
+#help .routes p b{color:var(--accent);font-weight:400}
 #help .reference{
   padding:1.6em 1.4em;background:linear-gradient(115deg,#1b1b2f,#111123);border-left:1px solid #ffffff24
 }
@@ -524,11 +528,10 @@ h2,#loading strong{font:calc(5.3 * var(--u))/1 Anton;text-transform:uppercase;le
   #help .touchBasics div{display:flex;align-items:center;gap:.46em}
   #help .touchBasics kbd{width:4.1em}
   #help .touchBasics div:nth-last-child(-n+2) kbd{background:var(--gold);box-shadow:0 .13em #c1840d}
-  #help [data-route] kbd{font-size:.85em;padding:.04em .58em}
-  #help [data-route=remix]{gap:.31em}
-  #help [data-route=remix] kbd{padding-inline:.4em}
-  #help .remix{display:grid;gap:.1em;line-height:1}
-  #help .remix b{font-size:.8em}
+  #help [data-route]{gap:.22em}
+  #help [data-route] kbd{font-size:.85em;min-width:3.02em;padding:0 .19em}
+  #help .routes p{gap:.36em}
+  #help .routes p kbd{font-size:.85em;padding:0 .33em}
 }
 @media(max-aspect-ratio: 9/10){
   #help{--size:min(3.28vw,1.58vh);padding-top:3vh}
@@ -650,9 +653,7 @@ h2,#loading strong{font:calc(5.3 * var(--u))/1 Anton;text-transform:uppercase;le
 #stage.pad #help .bindings .padKey:not(.face){min-width:2.22em}
 #stage.pad #help .padKey.system{font-size:.87em;height:1.8em;letter-spacing:.03em}
 #stage.pad #help .supers .padKey{padding-inline:.43em}
-#stage.pad #help [data-route]{gap:.6em}
-#stage.pad #help .remix{display:flex;gap:.46em}
-#stage.pad #help .remix b{font-size:.9em}
+#stage.pad #help [data-route]{gap:.55em}
 #stage.pad #drill{top:auto;bottom:max(3.4%,env(safe-area-inset-bottom));font-size:min(1.45vw,2.5vh)}
 #stage.pad #drill i{
  display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;
@@ -704,4 +705,52 @@ h2,#loading strong{font:calc(5.3 * var(--u))/1 Anton;text-transform:uppercase;le
 #stage.pad kbd.system svg{width:1.12em;height:1.12em;color:inherit;margin-right:.28em}
 @media(max-aspect-ratio:9/10){
  #stage.pad #help kbd.system svg{display:none}
+}
+
+/* Keep the sixth hit apart from the five opening strikes. The chase
+   and both strings stay in view, even when the drill wraps to two rows. */
+#help [data-route] .finisher,#drill .drillPart i.finisher{
+ position:relative;margin-left:1.14em;outline:.09em solid var(--accent);outline-offset:.12em
+}
+#help [data-route] .finisher:before,#drill .drillPart i.finisher:before{
+ content:'';position:absolute;top:50%;right:calc(100% + .55em);width:.46em;height:.46em;
+ border-top:.18em solid var(--accent);border-right:.18em solid var(--accent);transform:translateY(-50%) rotate(45deg)
+}
+#drill .drillPart{padding-inline:.71em;transition:background-color 90ms}
+#drill .drillPart:has(.upNext){background:#211f36}
+#drill .drillPart:has(.upNext) b{color:var(--accent)}
+#drill.dual:where(:not(.complete)) .drillPart:not(:has(.upNext)){border-bottom-color:#ffffff60}
+#drill.dual .chase b:after{
+ content:'';display:inline-block;vertical-align:.04em;margin-left:.27em;width:.31em;height:.31em;
+ border-top:.15em solid var(--accent);border-right:.15em solid var(--accent);transform:rotate(45deg)
+}
+#drill .drillPart i.upNext{outline:.11em solid white;outline-offset:.08em}
+#drill.complete .drillPart{border-bottom-color:#54f9af}
+@media(pointer:coarse),(max-width:780px){
+ #stage:not(.pad) #drill.dual .drillPart{padding-inline:.49em;gap:.2em}
+ #stage:not(.pad) #drill.dual i{min-width:3.08em;padding-inline:.24em}
+}
+@media(orientation:landscape){
+ #stage.pad #drill.dual{font-size:min(1.31vw,2.45vh)}
+ #stage:not(.pad) #drill.dual{font-size:min(1.35vw,2.68vh)}
+}
+@media(orientation:portrait){
+ #drill.dual{
+  display:grid;grid-template-areas:'floor chase next' 'sky chase next';font-size:min(2.72vw,1.96vh)
+ }
+ #drill.dual .drillPart{display:flex;align-items:center}
+ #drill.dual .floor{grid-area:floor}
+ #drill.dual .sky{grid-area:sky}
+ #drill.dual .drillNext{grid-area:next;flex-direction:column;justify-content:center}
+ #drill.dual .chase{grid-area:chase;flex-direction:column;justify-content:center}
+ #drill.dual .drillPart b{margin:0 .24em 0 0;min-width:4.05em}
+ #drill.dual .chase b{text-align:center;margin:0 0 .3em;min-width:0}
+ #drill.dual .chase b:after{display:none}
+ #drill.dual .drillPart i:not(.finisher){margin-left:0}
+ #stage.pad #drill.dual{font-size:min(2.83vw,2.43vh)}
+ #stage.pad #drill.dual i{font-size:.94em}
+}
+@media(max-width:290px),(max-height:280px){
+ #stage[data-state=help] #utility{font-size:11px}
+ #help>.back{font-size:10px}
 }

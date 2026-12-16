@@ -40,7 +40,7 @@ function jay(p,b,{at,fromShoulder}){
     const arm=left ? p.gripR : p.gripL
     fromShoulder(p,arm,-sign,-sign*.19,-.222,-.465,drive)
     // Drop the free hand below the shoulder as the arm swings back.
-    arm.y-=1.63*drive*(1-drive)
+    arm.y-=1.63*drive*(1-drive)+.227*prep
     at(left ? p.elbowR : p.elbowL,-sign*.64,.097,-.98,drive)
     p.hip-=(lunge ? .16 : .072)*hit
     p.roll+=sign*.16*drive
@@ -61,6 +61,24 @@ function jay(p,b,{at,fromShoulder}){
     }
     if(lunge){p.gripR.y-=.244*hit;p.gripR.z+=.138*hit}
     if(hammer){p.lean+=.36*release;p.gripR.y-=.128*hit}
+  }
+  // Brake the sprint on four, then bound off the rear foot on five.
+  if(b.pickup){
+    const bound=b.step===5
+    p.hip+=(bound ? .132 : -.105)*drive
+    p.lean+=(bound ? -.133 : .149)*hit
+    p.roll+=(bound ? -.22 : .18)*drive
+    b.tip.y+=(bound ? .156 : -.141)*hit
+    if(!b.kick)b.tip.z+=.151*hit
+    if(bound){
+      at(p.posL,.23,.465,-.354,drive)
+      p.toeL.x+=.674*drive
+      if(!b.kick)at(p.posR,-.23,.387,.339,drive)
+    }else{
+      p.posL.z+=.24*drive
+      p.posL.x+=.196*drive
+      if(!b.kick)p.posR.z-=.186*drive
+    }
   }
 }
 
@@ -92,6 +110,13 @@ function ren(p,b,{at,fromShoulder}){
       p.roll+=.441*drive;p.tilt+=.52*release
       p.gripL.z-=.373*drive
     }else{
+      if(end==='launch'){
+        p.roll-=.524*drive
+        p.gripR.y+=.444*drive
+        p.gripL.z+=.312*drive
+        p.posL.y+=.272*hit
+        p.hip+=.165*hit
+      }
       p.posL.x-=.102*hit;p.posR.x+=.213*release
       p.gripL.y+=.2*release
     }
@@ -113,6 +138,25 @@ function ren(p,b,{at,fromShoulder}){
       p.posL.x+=.18*drive;p.posR.z-=.102*drive
       p.toeL.y+=.279*drive
     }
+  }
+  // Scratch outwards with one shoulder and rewind with the other.
+  if(b.pickup){
+    const orbit=b.step===4 ? 1 : -1
+    p.roll+=orbit*(.414*hit-.237*release)
+    p.turn-=orbit*(.38*prep-.28*release)
+    p.hip+=orbit*.098*drive
+    p.gripR.y+=orbit*.32*drive
+    if(b.kick){
+      p.gripL.y-=orbit*.325*drive
+      p.posR.y-=orbit*.127*hit
+      p.dz+=.121*hit
+      p.posR.x-=.42*release
+    }else{
+      p.gripL.x+=orbit*.251*release
+      p.posR.z+=orbit*.228*drive
+    }
+    p.posL.x+=orbit*.191*drive
+    p.toeL.y+=orbit*.747*drive
   }
 }
 
@@ -154,7 +198,7 @@ function giggs(p,b,{at,fromShoulder}){
   }else if(end==='remix'){
     p.roll+=.274*release;p.hip-=.201*release
     p.dz+=.122*drive;p.lean+=.23*release
-    p.gripR.x+=.19*release;p.gripR.y-=.16*hit
+    p.gripR.x+=.11*release;p.gripR.y-=.16*hit
   }else if(end==='alt'){
     p.turn+=.372*hit;p.dz+=.14*hit
     p.lean+=.218*hit;p.gripR.y-=.19*hit
@@ -167,11 +211,30 @@ function giggs(p,b,{at,fromShoulder}){
   }
   fromShoulder(p,lead ? p.gripR : p.gripL,-s,-s*.101,.151,.32,drive)
   if(air){
+    if(!end&&p.variant==='hook')p.gripL.x+=.071*drive
     at(p.posL,.253,.53,.261,drive)
-    at(p.posR,-.232,.273,-.433,drive)
+    if(!b.kick)at(p.posR,-.232,.273,-.433,drive)
   }else{
     p.posL.x+=.077*drive;p.posR.x-=.064*drive
     p.toeL.y+=.21*drive
+  }
+  // Delay the shoulder on the fourth beat. The fifth rises out of the slip.
+  if(b.pickup){
+    const rise=step===5
+    p.roll+=s*(rise ? .235 : -.214)*drive
+    p.nod+=(rise ? -.153 : .138)*drive
+    p.hip+=(rise ? .152 : -.065)*drive
+    p.lean+=(rise ? -.124 : .16)*hit
+    p.dz+=.088*hit
+    b.tip.y+=(rise ? .341 : -.117)*hit
+    b.tip.z+=.112*hit
+    if(rise){
+      p.posL.z+=.176*drive
+      if(!b.kick){p.posR.z+=.24*drive;p.posR.y+=.143*drive}
+    }else{
+      p.posL.x+=.19*drive
+      p.posL.z-=.145*drive
+    }
   }
 }
 
@@ -181,7 +244,7 @@ function narstie(p,b,{at,fromShoulder}){
   const {hit,prep,drive,release,air,end}=b
   p.hip-=.108*prep+.085*release
   p.lean+=.14*prep;p.dz+=.062*hit
-  if(p.action==='punch'||end==='remix'){
+  if(!b.kick&&end!=='launch'&&end!=='alt'){
     // The punch opener is the short pickup, the cross a whole-body shove.
     const lead=p.action==='punch'
     p.hip-=.09*drive;p.lean+=(lead ? .048 : .19)*hit
@@ -217,7 +280,9 @@ function narstie(p,b,{at,fromShoulder}){
     p.toeR.x-=.63*hit
   }else{
     const drop=end==='air'
-    p.turn*=1-.535*drive;p.waist*=1-.39*drive
+    if(p.variant!=='spin'){
+      p.turn*=1-.535*drive;p.waist*=1-.39*drive
+    }
     p.hip+=.145*drive*air
     p.posR.y-=(drop ? .374 : .46)*hit
     p.posR.z+=.155*hit
@@ -239,6 +304,24 @@ function narstie(p,b,{at,fromShoulder}){
       p.posL.z+=.136*drive;p.posL.x+=.087*drive
     }
   }
+  // Open the stance to take the weight, then throw both shoulders forward.
+  if(b.pickup){
+    const stomp=b.step===4
+    p.roll+=(stomp ? -.283 : .255)*drive
+    p.hip+=(stomp ? -.126 : .108)*drive
+    b.tip.y+=(stomp ? -.112 : .256)*hit
+    if(stomp){
+      p.posL.x+=.166*drive
+      if(!b.kick)p.posR.x-=.175*drive
+      p.gripR.y+=.28*prep
+    }else{
+      p.dz+=.113*hit
+      p.posL.y+=.169*drive
+      p.toeL.x+=.262*drive
+      p.gripL.z+=.182*drive
+      p.gripR.z+=.182*drive
+    }
+  }
 }
 
 // Blade Brown marks each triplet with a different height and straight,
@@ -251,7 +334,7 @@ function blade(p,b,{at,fromShoulder}){
     p.hip-=.088*drive;p.gripL.y+=.107*hit
     p.dx-=.07*drive;p.gripL.x+=.226*release
     fromShoulder(p,p.gripR,-1,-.138,.18,.324,drive)
-  }else if(end==='launch'||end==='alt'){
+  }else if(!b.kick){
     const rising=end==='launch'
     p.turn+=.314*drive;p.waist+=.225*hit
     p.roll+=rising ? -.146*hit : .307*drive
@@ -288,6 +371,26 @@ function blade(p,b,{at,fromShoulder}){
         p.toeL.x+=.494*drive
       }
     }
+  }
+  // Second triplet: cut across the centre, then snap back on a diagonal.
+  if(b.pickup){
+    const cut=step===4 ? 1 : -1
+    p.turn+=cut*(.24*prep-.262*release)
+    p.roll-=cut*.298*drive
+    p.dx+=cut*.093*hit
+    b.tip.x+=cut*(.163*prep-.17*release)
+    b.tip.y+=(step===4 ? -.247 : .053)*hit
+    if(b.kick&&step===5)p.dz+=.123*hit
+    if(!b.kick){
+      p.gripR.x-=.145*drive
+      p.gripL.x+=.336*prep
+    }
+    p.posL.x+=cut*.164*drive
+    p.toeL.y-=cut*.603*drive
+    if(b.kick){
+      p.gripL.y+=cut*.138*drive-.93*drive*(1-drive)
+      p.gripL.x+=.093*drive
+    }else p.posR.z+=cut*.277*drive
   }
 }
 
@@ -342,6 +445,20 @@ function dizzee(p,b,{at,fromShoulder}){
         at(p.posL,.376,.523,.21,drive)
         at(p.kneeL,.32,.82,1,drive)
       }
+    }
+  }
+  // Skip into the off beat, then land with the opposite leg coiled.
+  if(b.pickup){
+    p.hip+=(high ? .089 : -.116)*drive
+    p.roll+=(high ? -.187 : .183)*drive
+    p.nod+=(high ? -.094 : .143)*drive
+    b.tip.y+=(high ? .183 : -.196)*hit
+    if(high){
+      at(p.posL,.246,.514,-.412,drive)
+      p.toeL.x+=.5*drive
+    }else{
+      p.posL.z+=.274*drive
+      if(!b.kick)at(p.posR,-.245,.397,-.513,drive)
     }
   }
 }
@@ -401,6 +518,18 @@ function doubleE(p,b,{at,fromShoulder}){
       p.posL.y+=.071*prep
     }
   }
+  // A low call followed by a high answer with the mic hand pulled back.
+  if(b.pickup){
+    const reply=step===5
+    p.roll+=mic*(reply ? .322 : -.28)*drive
+    p.hip+=(reply ? .087 : -.15)*drive
+    b.tip.y+=(reply ? .176 : -.22)*hit
+    hand.x+=mic*(reply ? .19 : .055)*drive
+    hand.y+=(reply ? .227 : -.102)*drive
+    p.posL.x+=(reply ? -.152 : .138)*drive
+    p.posL.z+=(reply ? -.107 : .145)*drive
+    if(reply&&!b.kick)p.posR.y+=.176*drive
+  }
 }
 
 const performers=[jay,ren,giggs,narstie,blade,dizzee,doubleE]
@@ -420,5 +549,15 @@ export function comboMotion(p,air,tools){
   const drive=peak(t,k*wind,k*.93,k+.09,Math.min(1,k+settle))
   const hit=peak(t,k*.52,k,k+.034,k+hold)
   const release=peak(t,k+.014,k+.184,k+.226,k+.48)
-  performers[id](p,{prep,drive,hit,release,air,step:attack.keys.length,end:attack.finisher},tools)
+  const step=attack.keys.length,end=attack.finisher
+  const kick=p.action==='kick'
+  const tip=kick ? p.posR : p.action==='punch' ? p.gripL : p.gripR
+  const pickup=!end&&(step===4||step===5)
+  performers[id](p,{prep,drive,hit,release,air,step,end,kick,tip,pickup},tools)
+  if(end){
+    // Tuck the chin on the wind-up of the last blow. The extra extension
+    // peaks at the same instant as hit-stop, including slow-motion KOs.
+    tip.z+=.077*hit
+    p.nod+=.097*prep-.041*hit
+  }
 }

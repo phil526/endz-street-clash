@@ -80,17 +80,17 @@ function waitForSpecial(){
 }
 start()
 g.pair[0].p.x=0;g.pair[1].p.x=1.1
-const script=new Map([[0,'light'],[17,'light'],[34,'heavy'],[60,'jump'],[70,'light'],[85,'light'],[100,'heavy']])
+const script=Array.from(styles[GIGGS].launch+' '+styles[GIGGS].air,key=>key===' '?'jump':buttonFor(key))
 let combo=0,height=0
 const poses=new Set()
-for(let i=0;i<215;i++){
- if(script.has(i))input.buttons.add(script.get(i))
+for(let i=0;i<365;i++){
+ if(script[i/17])input.buttons.add(script[i/17])
  step(1)
  combo=Math.max(combo,g.pair[0].combo)
  height=Math.max(height,Math.min(...g.pair.map(f=>f.p.y)))
  for(const f of g.pair)poses.add(f.act)
 }
-assert.equal(combo,6);assert.ok(height>11)
+assert.equal(combo,12);assert.ok(height>11)
 for(const state of ['tumble','pursue','skid'])assert.ok(poses.has(state),state)
 assert.ok(g.impacts.some(e=>e.type==='crash'))
 const durations=new Set()
@@ -394,35 +394,47 @@ for(const mode of ['first round','training','timeout','nonlethal','guard']){
 }
 // Reproduce real input on both sides at fast, ordinary and relaxed tempos.
 // Track actual contacts, not just whether the attack animation started.
-for(const routes of [['launch','ground','remix'],['air','alt']]){
- const patterns=styles.flatMap(style=>routes.map(route=>style[route]))
- assert.equal(new Set(patterns).size,patterns.length)
-}
+const openings=styles.flatMap(style=>[style.launch,style.remixLaunch,style.air].map(keys=>keys.slice(0,5)))
+assert.equal(new Set(openings).size,openings.length)
+const routes=[['ground'],['remix'],['launch','air'],['launch','alt'],['remixLaunch','air'],['remixLaunch','alt']]
 for(const [id,style] of styles.entries()){
- for(const side of [0,1])for(const delay of [17,34,49])for(const route of ['ground','air','alt','remix']){
+ for(const [j,k] of [['launch','ground'],['remixLaunch','remix'],['air','alt']]){
+   const setup=style[j].slice(0,5)
+   assert.equal(style[j],setup+'J');assert.equal(style[k],setup+'K')
+   const table=j==='air'?style.book.sky:style.book.floor
+   for(let n=1;n<=5;n++){
+     const strike=table[setup.slice(0,n)]
+     assert.ok(strike.link&&!strike.finisher&&strike.push<3)
+   }
+   for(const key of [j,k])assert.ok(!table[style[key]].link&&table[style[key]].finisher)
+ }
+ for(const side of [0,1])for(const delay of [17,34,49])for(const [opener,route] of routes){
    const other=(id+1)%names.length
    const {fight,ticks,pads,cues}=match(false,side?other:id,side?id:other)
    const a=fight.pair[side],b=fight.pair[1-side]
-   const floor=route==='ground'||route==='remix'
-   const keys=floor?style[route]:style.launch+' '+style[route]
+   const floor=!route
+   const keys=style[opener]+(floor?'':' '+style[route])
    const contacts=[]
    let got=0,height=0
-   for(let i=0;i<720;i++){
+   for(let i=0;i<960;i++){
      const key=keys[i/delay]
      if(key)pads[side].buttons.add(key===' '?'jump':buttonFor(key))
      ticks(1)
      height=Math.max(height,Math.min(a.p.y,b.p.y))
      if(a.combo>got){
        got=a.combo
+       assert.equal(a.attack.keys.length,(got-1)%6+1)
+       if(got%6)assert.ok(a.attack.link&&!a.follow&&!b.falling&&!b.launch)
+       else assert.ok(a.attack.finisher)
        if(a.attack.finisher)contacts.push(a.attack.finisher)
        if(a.attack.finisher==='air')assert.ok(b.v.y<-15)
        if(a.attack.finisher==='alt')assert.ok(b.v.y>0&&Math.abs(b.v.x)>15)
      }
    }
    const description=names[id]+' '+keys+' side '+side+' delay '+delay
-   assert.deepEqual(contacts,floor?[route]:['launch',route],description)
+   assert.deepEqual(contacts,floor?[opener]:['launch',route],description)
    assert.deepEqual(cues.filter(([k])=>k==='combo'),contacts.map(r=>['combo',r,id]))
-   assert.deepEqual(adlibs(cues),id===GIGGS?[route]:[],description)
+   assert.deepEqual(adlibs(cues),id===GIGGS?[route||opener]:[],description)
    assert.equal(got,keys.replace(' ','').length,description)
    assert.equal(a.chain,'');assert.equal(a.airAttacks,0)
    assert.equal(a.p.y,0);assert.equal(b.p.y,0)
@@ -432,6 +444,27 @@ for(const [id,style] of styles.entries()){
    }
  }
 }
+// A missed, blocked or incorrect fifth strike must also discard a sixth
+// button buffered during startup. No knockback, launch or finisher cue.
+for(const [id,style] of styles.entries())for(const mode of ['miss','guard','wrong']){
+ const {fight,pads,ticks,cues}=match(false,id,(id+1)%names.length)
+ const [a,b]=fight.pair
+ const send=key=>pads[0].buttons.add(buttonFor(key))
+ for(const key of style.launch.slice(0,4)){send(key);ticks(49)}
+ assert.equal(a.combo,4)
+ if(mode==='miss')b.p.x=6
+ if(mode==='guard'){
+   // Wait out hit stun while the fifth strike is still available.
+   pads[1].guard=true;ticks(26)
+   assert.equal(b.act,'block');assert.equal(a.chain.length,4)
+ }
+ const fifth=style.launch[4]
+ send(mode==='wrong'?(fifth==='J'?'K':'J'):fifth)
+ ticks(5);send('K');ticks(90)
+ assert.equal(a.combo,mode==='wrong'?1:0,names[id]+' '+mode)
+ assert.ok(!a.chain&&!a.follow&&!a.route&&!a.queue.length&&!b.falling&&!b.launch)
+ assert.ok(!cues.some(([key])=>key==='combo'||key==='giggs'))
+}
 // Giggs can also finish in the air without a launcher. A launch itself
 // earns a line only if it ends the round. Training prevents the knockout.
 for(const mode of ['air','alt','ko','training','miss','guard']){
@@ -440,13 +473,14 @@ for(const mode of ['air','alt','ko','training','miss','guard']){
  if(mode==='air'||mode==='alt'){a.p.y=b.p.y=9;a.hover=b.hover=2}
  if(mode==='ko'||mode==='training')b.hp=18
  const tap=key=>{pads[0].buttons.add(buttonFor(key));ticks(49)}
- tap('J');tap('J')
- assert.equal(a.combo,2);assert.deepEqual(adlibs(cues),[])
+ const keys=styles[GIGGS][mode==='air'||mode==='alt'?mode:'launch']
+ for(const key of keys.slice(0,5))tap(key)
+ assert.equal(a.combo,5);assert.deepEqual(adlibs(cues),[])
  if(mode==='miss')b.p.x=5
  if(mode==='guard')pads[1].guard=true
- tap(['alt','miss','guard'].includes(mode)?'J':'K')
+ tap(keys[5])
  if(mode==='guard')assert.equal(a.connected,'blocked')
- if(mode==='miss')assert.equal(b.hp,89)
+ if(mode==='miss')assert.equal(b.hp,85)
  if(mode==='ko')assert.equal(b.hp,0)
  if(mode==='training')assert.equal(b.hp,1)
  const expected={air:['air'],alt:['alt'],ko:['launch']}
@@ -462,10 +496,11 @@ for(const mode of ['miss','guard','wait','wrong']){
  ticks(mode==='wait'?108:41)
  if(mode==='wrong'){
    assert.equal(a.chain,'J')
-   // JK now links to Giggs's new JKJJ remix. A second kick breaks it.
+   // JK starts Giggs's Remix. A second kick breaks it without a heavy finish.
    pads[0].buttons.add('heavy');ticks(41)
    assert.equal(a.chain,'JK')
    pads[0].buttons.add('heavy');ticks(54)
+   assert.ok(!b.falling&&!b.launch)
  }
  assert.equal(a.chain,'');assert.equal(a.route,'');assert.equal(a.follow,0)
 }
@@ -477,7 +512,8 @@ for(let id=0;id<names.length;id++)for(let rival=0;rival<names.length;rival++){
  g.start(id,1,true,rival)
  const run=replay(g,input),landed=new Set()
  let done=false
- for(let i=0;i<26*60&&!done;i++){
+ const limit=Math.ceil((g.demoLeft+1)*60)
+ for(let i=0;i<limit&&!done;i++){
    // Simulate a slow device during one shout. Before the slow-motion KO
    // the move's clock must keep pace with the recorded voice.
    const s=g.super,elapsed=s?.elapsed
@@ -497,7 +533,8 @@ for(const id of [2,DOUBLE_E])for(const aspect of [390/844,844/390,16/9,4/3]){
  const camera=new PerspectiveCamera(42,aspect,.055,230),view=director(camera)
  const run=replay(g,input),moves=new Set()
  let finished=false,max=0
- for(let i=0;i<26*60&&!finished;i++){
+ const limit=Math.ceil((g.demoLeft+1)*60)
+ for(let i=0;i<limit&&!finished;i++){
    finished=run(1/60)
    view.frame(g,1/60)
    assert.ok(camera.matrixWorld.elements.every(Number.isFinite))
@@ -528,7 +565,7 @@ for(const id of [2,DOUBLE_E])for(const aspect of [390/844,844/390,16/9,4/3]){
  assert.ok(finished)
  assert.equal(g.finisher?.type,finalMove(id));assert.ok(g.finisher.released)
  assert.deepEqual([...moves],['rush','fall',finalMove(id)])
- assert.ok(max>=6)
+ assert.ok(max>=12)
  g.reset();assert.equal(g.impacts.length,0);assert.equal(g.playback,null)
 }
-console.log(`Passed all ${names.length*5} fighter routes, ${names.length*3} special moves, ${names.length} victory poses, ${names.length*(names.length-1)} showcase pairings, sidesteps, counters, wall hits, Encore, movement, guards, rounds, match-winning hits, Super K.O.s, replay and camera framing.`)
+console.log(`Passed all ${names.length*routes.length} fighter routes, ${names.length*3} special moves, ${names.length} victory poses, ${names.length*(names.length-1)} showcase pairings, sidesteps, counters, wall hits, Encore, movement, guards, rounds, match-winning hits, Super K.O.s, replay and camera framing.`)

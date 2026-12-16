@@ -1,5 +1,5 @@
 import {Vector3} from 'three'
-import {styles,nextStrike,buttonFor} from './combos.js'
+import {styles,nextStrike,buttonFor,setupHits} from './combos.js'
 import {specialFor} from './moves.js'
 import {windup,rise} from './travel.js'
 import {beat,closingHit,closingSpeed} from './beats.js'
@@ -52,14 +52,19 @@ function action(f,name,dur=0){
 function clearChain(f){
  f.chain='';f.chainLeft=0;f.aiRoute=''
 }
+function breakString(f){
+ clearChain(f)
+ f.queue.length=0;f.combo=f.comboLeft=0
+}
 function commands(f,input,dt){
  for(const cmd of f.queue)cmd.ttl-=dt
  while(f.queue.length&&f.queue[0].ttl<=0)f.queue.shift()
  for(const key of input.buttons){
-   // Keep fast taps in order, including Jump followed immediately by
-   // the first air strike. Don't let a backlog play the fight for you.
-   const chase=f.act==='pursue'||f.queue.some(cmd=>cmd.key==='jump')
-   if(f.queue.length>=(chase?4:3))continue
+   // Rapid inputs can cover the chase and the whole airborne string
+   // while a slower fighter is still finishing the launcher.
+   const jump=f.queue.some(cmd=>cmd.key==='jump')
+   const chase=jump||f.act==='pursue'||f.hover>0
+   if(f.queue.length>=(jump?setupHits+2:chase?setupHits+1:4))continue
    const lifetime=chase ? .56 : f.attack ? .36 : .245
    const axis=key==='dash'?(input.dashAxis||input.axis).clone():null
    f.queue.push({key,axis,ttl:lifetime+f.queue.length*.29})
@@ -161,8 +166,9 @@ export class Battle {
          if(r<[.65,.83,.93][level]||f.hover){
            if(f.hover||r<[.32,.64,.83][level]){
              const toss=Math.random()
-             f.aiRoute=f.p.y?(toss<.69?style.air:style.alt):
-               (toss<[0,.56,.73][level]?style.launch:toss>.83?style.remix:style.ground)
+             if(f.p.y)f.aiRoute=toss<.69?style.air:style.alt
+             else if(toss<[0,.56,.73][level])f.aiRoute=toss<.2?style.remixLaunch:style.launch
+             else f.aiRoute=toss>.83?style.remix:style.ground
              i.buttons.add(buttonFor(f.aiRoute[0]))
            }else i.buttons.add(r>.55?'light':'heavy')
          }
@@ -315,11 +321,15 @@ export class Battle {
        f.p.addScaledVector(f.slide,length)
      }
      if(f.attack){
+       if(!f.connected&&f.phase>=f.attack.contact+.15){
+         f.connected='miss'
+         breakString(f)
+       }
        if(f.phase<f.attack.contact)f.p.addScaledVector(f.facing,Math.min(Math.max(0,d-1.06),dt*(f.p.y?5:3.5)))
        if(!f.connected&&f.phase>=f.attack.contact&&f.phase<f.attack.contact+.15&&d<f.attack.reach+(f.rail?.32:0)&&!b.invul&&Math.abs(f.p.y-b.p.y)<1.34){
          const slip=slips(f,b)
          if(slip||!onLine(f,b)){
-           f.connected='miss';f.exposed=.36
+           f.connected='miss';f.exposed=.36;breakString(f)
            if(slip){
              this.accent('evade',b);this.sound.play('evade',undefined,b.id)
              this.burst('evade',b.p.clone().add(V(0,1,0)),'#94faff',.92,.27,b.slide)
@@ -356,9 +366,9 @@ export class Battle {
  clash(a,b){
    const axis=dirTo(a,b)
    for(const f of [a,b]){
-     clearChain(f);action(f,'block',.19)
+     breakString(f);action(f,'block',.19)
      f.v.addScaledVector(axis,f===a?-3.3:3.3)
-     f.combo=f.comboLeft=f.exposed=f.evasion=0
+     f.exposed=f.evasion=0
    }
    this.stop=.079;this.shake=.07
    this.accent('clash',null);this.sound.play('block')
@@ -388,8 +398,9 @@ export class Battle {
      if(b.wallLock)b.wallLock=2.25
      if(accent)this.accent(accent,a)
      b.exposed=b.evasion=0
-     action(b,accent==='counter'?'counter':big?'tumble':'hit',data.stun+(accent ? .14 : 0));clearChain(b)
-     b.queue.length=0;b.combo=0;b.comboLeft=0;b.follow=0;b.labelLeft=0;b.route='';b.chased=false
+     action(b,accent==='counter'?'counter':big?'tumble':'hit',data.stun+(accent ? .14 : 0));breakString(b)
+     b.follow=0;b.labelLeft=0;b.route='';b.chased=false
+     if(data.broken)breakString(a)
      a.combo+=data.count||1;a.comboLeft=1.15
      if(data.link){
        a.chain=data.keys;a.chainAir=data.airborne;a.chainLeft=.57
@@ -427,7 +438,7 @@ export class Battle {
      }
    }else{
      action(b,'block',.115)
-     a.connected='blocked';a.combo=0;a.comboLeft=0;clearChain(a);a.queue.length=0
+     a.connected='blocked';breakString(a)
      if(!this.training&&b===this.pair[1]&&!superHit&&Math.random()<[.1,.76,1][this.level]){
        b.queue=[{key:'light',ttl:.18}];b.aiGuard=0;b.aiTime=.28
      }
@@ -439,7 +450,7 @@ export class Battle {
      if(accent)this.sound.play(accent,big?'heavy':'weak',a.id)
      else this.sound.play(guard?'block':big?'heavy':'hit')
      // Save the line for the end of a pursuit. A launcher can itself be the KO.
-     if(a.id===GIGGS&&!guard&&a.combo>=3&&data.finisher&&
+     if(a.id===GIGGS&&!guard&&a.combo>setupHits&&data.finisher&&
         (data.finisher!=='launch'||b.hp===0)){
        this.sound.play('giggs',data.finisher)
      }
