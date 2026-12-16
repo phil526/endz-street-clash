@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import {PerspectiveCamera,Vector3} from 'three'
 import {styles,buttonFor} from './src/combos.js'
-import {Battle,names,DOUBLE_E} from './src/battle.js'
+import {Battle,names,GIGGS,DOUBLE_E} from './src/battle.js'
 import {replay} from './src/demo.js'
 import {director} from './src/camera.js'
 import {eyeCut,winnerShot} from './src/beats.js'
@@ -73,7 +73,7 @@ for(const win of [false,true]){
  assert.equal(g.state,'ended');assert.equal(g.result,win)
 }
 // Feed normal controls into the game, including the CPU's input path.
-function match(training=false,player=2,rival=3){
+function match(training=false,player=GIGGS,rival=3){
  const cues=[],results=[]
  const fight=new Battle({play:(...args)=>cues.push(args)},win=>results.push(win))
  const pads=[0,1].map(()=>({buttons:new Set(),axis:new Vector3(),guard:false}))
@@ -84,6 +84,7 @@ function match(training=false,player=2,rival=3){
  fight.lastHit=fight.time
  return {fight,pads,ticks,cues,results}
 }
+const adlibs=cues=>cues.filter(([name])=>name==='giggs').map(([,route])=>route)
 const sonicMatch=side=>match(false,side?2:DOUBLE_E,side?DOUBLE_E:3)
 // The same third special button works on either side. Only D Double E
 // gets Sonic Shout. Both early pulses must leave the final hit intact.
@@ -148,6 +149,7 @@ for(const side of [0,1])for(const key of ['light','heavy','rush','fall','crossfi
  assert.equal(fight.state,'ended');assert.equal(fight.wins[side],2)
  assert.equal(fight.clock,clock);assert.equal(hero.act,'win');assert.equal(loser.act,'down')
  assert.deepEqual(results,[side===0])
+ assert.deepEqual(adlibs(cues),[]) // Even a multi-hit Super K.O. is a single input.
  assert.deepEqual(cues.filter(([k])=>['decisive','finish','ko'].includes(k)),[['decisive',f.type],['finish',f.type]])
  if(key==='fall')assert.ok(fight.impacts.some(e=>e.type==='crash'))
  fight.start(2,1,false,3);assert.equal(fight.finisher,null);assert.deepEqual(fight.wins,[0,0])
@@ -180,7 +182,7 @@ for(const route of ['launch','ground','air','alt']){
 for(const [id,style] of styles.entries()){
  for(const side of [0,1])for(const delay of [17,34,49])for(const route of ['ground','air','alt']){
    const other=(id+1)%names.length
-   const {fight,ticks,pads}=match(false,side?other:id,side?id:other)
+   const {fight,ticks,pads,cues}=match(false,side?other:id,side?id:other)
    const a=fight.pair[side],b=fight.pair[1-side]
    const keys=route==='ground'?style.ground:style.launch+' '+style[route]
    const contacts=[]
@@ -199,6 +201,7 @@ for(const [id,style] of styles.entries()){
    }
    const description=names[id]+' '+keys+' side '+side+' delay '+delay
    assert.deepEqual(contacts,route==='ground'?['ground']:['launch',route],description)
+   assert.deepEqual(adlibs(cues),id===GIGGS?[route]:[],description)
    assert.equal(got,keys.replace(' ','').length,description)
    assert.equal(a.chain,'');assert.equal(a.airAttacks,0)
    assert.equal(a.p.y,0);assert.equal(b.p.y,0)
@@ -207,6 +210,26 @@ for(const [id,style] of styles.entries()){
      assert.ok(fight.impacts.some(e=>e.type==='crash'))
    }
  }
+}
+// Giggs can also finish in the air without a launcher. A launch itself
+// earns a line only if it ends the round. Training prevents the knockout.
+for(const mode of ['air','alt','ko','training','miss','guard']){
+ const {fight,pads,ticks,cues}=match(mode==='training')
+ const [a,b]=fight.pair
+ if(mode==='air'||mode==='alt'){a.p.y=b.p.y=9;a.hover=b.hover=2}
+ if(mode==='ko'||mode==='training')b.hp=18
+ const tap=key=>{pads[0].buttons.add(buttonFor(key));ticks(49)}
+ tap('J');tap('J')
+ assert.equal(a.combo,2);assert.deepEqual(adlibs(cues),[])
+ if(mode==='miss')b.p.x=5
+ if(mode==='guard')pads[1].guard=true
+ tap(['alt','miss','guard'].includes(mode)?'J':'K')
+ if(mode==='guard')assert.equal(a.connected,'blocked')
+ if(mode==='miss')assert.equal(b.hp,89)
+ if(mode==='ko')assert.equal(b.hp,0)
+ if(mode==='training')assert.equal(b.hp,1)
+ const expected={air:['air'],alt:['alt'],ko:['launch']}
+ assert.deepEqual(adlibs(cues),expected[mode]||[],mode)
 }
 // Missing, getting blocked or waiting too long breaks a string.
 for(const mode of ['miss','guard','wait','wrong']){

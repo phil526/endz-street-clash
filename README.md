@@ -49,6 +49,10 @@ Dash into range and tap the next button as each hit lands. A block, miss or long
 | Jay | JKK | JKJ | KJJ | KJK |
 | Ren | KJK | KJJ | JKK | JKJ |
 
+**Giggs's ad-libs** play on the last hit of a clean combo for either the player or the CPU. In Training, dash into range and land **J J J** for Peckham Pressure. For the six-hit High Rise combo, land **J J K**, press **Space** to chase, then land **J J K** in the air. The launcher saves the line for the air finisher unless it knocks the opponent out. Blocked hits, misses and multi-hit specials stay silent on the vocal track.
+
+Ground and air finishes each alternate between two takes. The ad-libs use an original synthetic ElevenLabs stock voice. No song samples were used.
+
 ## Arena and rendering
 
 - The camera tracks fighters down the road, arcs around a close exchange and rises with aerial pursuit. It protects both fighters' screen space during normal play. Cinematics frame the caster, incoming attack and impact separately.
@@ -74,7 +78,7 @@ Open `dist/index.html`. The build embeds all runtime resources. No game server i
 - The street modules contain London architecture, moving spectators, transport and wet road materials. `src/damage.js` handles breakable scenery.
 - `src/specials.js`, `src/sonic.js` and `src/ink.js` draw world and screen effects. `src/knockout.js` handles the final camera shots and K.O. lettering.
 - `src/portraits.js`, `src/index.html`, `src/game.css` and `src/main.js` control fighter selection, the gallery, menus and input.
-- `src/audio.js` generates the score and sound effects and mixes in the vocal from `src/dirty.mp3`.
+- `src/audio.js` generates the score and sound effects and mixes in D Double E's shout from `src/dirty.mp3` and Giggs's four one-second ad-lib clips from `src/giggs.mp3`.
 
 The hosted download links expect ENDZ-Source.zip and ENDZ-Posters.zip alongside index.html. They are hidden when opening a local file. The source includes all eight WebP posters.
 

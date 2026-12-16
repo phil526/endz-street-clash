@@ -5,7 +5,7 @@ import {beat,closingHit,closingSpeed} from './beats.js'
 const clamp=(n,l=0,h=1)=>Math.max(l,Math.min(h,n)),V=(...args)=>new Vector3(...args)
 const ease=t=>clamp(t)**2*(3-2*clamp(t))
 
-export const DOUBLE_E=6,order=[DOUBLE_E,2,3,4,5,0,1]
+export const GIGGS=2,DOUBLE_E=6,order=[DOUBLE_E,GIGGS,3,4,5,0,1]
 export const names=['JAY','REN','GIGGS','BIG NARSTIE','BLADE BROWN','DIZZEE RASCAL','D DOUBLE E']
 export const moves={rush:'Rail Rush',fall:'Skyfall',crossfire:'Crossfire',sonic:'Sonic Shout'}
 const dirTo=(a,b)=>V(b.p.x-a.p.x,0,b.p.z-a.p.z).normalize()
@@ -299,6 +299,11 @@ export class Battle {
    if(!superHit){
      this.stop=guard?.035:big?.083:.045
      this.sound.play(guard?'block':big?'heavy':'hit')
+     // Save the line for the end of a pursuit. A launcher can itself be the KO.
+     if(a.id===GIGGS&&!guard&&a.combo>=3&&data.finisher&&
+        (data.finisher!=='launch'||b.hp===0)){
+       this.sound.play('giggs',data.finisher)
+     }
    }
    const tint=guard?'#54ebff':charged?'#ffcd0d':styles[a.id].color
    const point=b.p.clone().add(V(0,1.26,0)).addScaledVector(a.facing,-.22)

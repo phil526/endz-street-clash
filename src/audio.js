@@ -1,5 +1,5 @@
 import {closingDuration} from './beats.js'
-// Original 136 BPM score and one-shot instruments, plus a bundled vocal.
+// Original 136 BPM score, one-shot instruments and bundled fighter vocals.
 // A few pitch-shiftable samples keep the work per note low on mobile browsers.
 const RATE = 24000, TAU = 2 * Math.PI, STEP = 60 / 136 / 4, MASTER = .52;
 const pitch = semitones => 2 ** (semitones / 12);
@@ -213,6 +213,7 @@ const melody = [
 export function createAudio() {
   let ctx, master, score, duck, fx, echo, compressor, echoSend, music, finale;
   let vocal, line, pausedAt=0;
+  let adlibs, adlib, groundTake=0, airTake=0;
   let current = 'menu', enabled = true, next = 0, tick = 0, timer;
   const bank = new Map(), last = new Map();
 
@@ -278,7 +279,11 @@ export function createAudio() {
       });
       if (ctx.state !== 'running') ctx.resume().catch(() => {});
       beginScore();
-      loadVocal();
+      voiceBuffer('sonicVoice').then(buffer => {
+        vocal = buffer;
+        if (line && vocal) speak();
+      });
+      voiceBuffer('giggsVoice').then(buffer => { adlibs = buffer; });
       warmup();
     } catch {
       ctx = null;
@@ -286,16 +291,48 @@ export function createAudio() {
     }
   }
 
-  async function loadVocal() {
+  async function voiceBuffer(id) {
     try {
-      const uri = document.getElementById('sonicVoice')?.src;
+      const uri = document.getElementById(id)?.src;
       if (!uri) return;
       const bytes = Uint8Array.from(atob(uri.split(',')[1]), c => c.charCodeAt(0));
-      vocal = await ctx.decodeAudioData(bytes.buffer);
+      return await ctx.decodeAudioData(bytes.buffer);
     } catch {
-      return; // Keep the instrumental cue if this device cannot decode MP3.
+      return; // Leave the instrumental cue intact on devices without MP3 support.
     }
-    if (line) speak();
+  }
+
+  function stopAdlib() {
+    if (!adlib) return;
+    const now = ctx.currentTime;
+    adlib.bus.gain.setTargetAtTime(0,now,.006);
+    adlib.source.stop(now+.04);
+    adlib = null;
+    duck.gain.cancelScheduledValues(now);
+    duck.gain.setTargetAtTime(1,now,.05);
+  }
+
+  function giggsCombo(route,t) {
+    if (!adlibs || line || adlib || current!=='battle') return;
+    // Four one-second slots in giggs.mp3. Alternate the low Uummm and Uh
+    // on the ground, with a separate Uummm and Yeah for aerial finishes.
+    const air = route==='air' || route==='alt';
+    const slot = air ? 2 + airTake++ % 2 : groundTake++ % 2;
+    const bus = gain(1,fx), source = ctx.createBufferSource();
+    adlib = {bus,source};
+    source.buffer = adlibs;
+    source.playbackRate.value = air ? .93 : .98;
+    source.connect(gain(1.32,bus));
+    const echo = ctx.createDelay(.2);
+    echo.delayTime.value = air ? .123 : .088;
+    source.connect(echo);
+    echo.connect(gain(air ? .24 : .13,bus));
+    source.onended = () => { if (adlib?.source===source) adlib = null; };
+    // The punch comes through first, then the voice over the fading hit.
+    duck.gain.cancelScheduledValues(t);
+    duck.gain.setTargetAtTime(.28,t,.012);
+    duck.gain.setTargetAtTime(1,t+(slot===1 ? .43 : .78),.12);
+    source.start(t+.035,slot,1);
   }
 
   function speak() {
@@ -456,6 +493,7 @@ export function createAudio() {
 
   function mode(name) {
     if (name===current) return;
+    stopAdlib();
     stopLine();
     clearFinale();
     current = name;
@@ -474,6 +512,7 @@ export function createAudio() {
       beginScore();
     } else {
       // The muted master keeps the vocal in time even during a slowed KO.
+      stopAdlib();
       clearFinale();
       clearInterval(timer);
     }
@@ -569,6 +608,7 @@ export function createAudio() {
       case 'dash': if (!line) playFx('dash',.63,r); break;
       case 'land': playFx('step',.46,r); break;
       case 'hit': playFx('punch',.79,r); playFx('air',.46,.71*r,.018); break;
+      case 'giggs': giggsCombo(move,t); break;
       case 'heavy':
         dip(.095);
         playFx('punch',.89,r*.84);
@@ -577,6 +617,7 @@ export function createAudio() {
         break;
       case 'block': playFx('metal',.68,r,0,.43); playFx('punch',.29,1.17*r); break;
       case 'charge':
+        stopAdlib();
         if (move==='sonic') {
           stopLine();
           startLine(0);
@@ -628,7 +669,7 @@ export function createAudio() {
         playFx('metal',.65,.41,.08,.75);
         playFx('punch',.65,.68,.16,.43);
         break;
-      case 'round': stopLine(); playFx('air',.86,.56); playFx('metal',.67,.51,.033,.7); break;
+      case 'round': stopAdlib(); stopLine(); playFx('air',.86,.56); playFx('metal',.67,.51,.033,.7); break;
       case 'fight':
         playFx('dash',.58,.88);
         playFx('punch',.68,.9);
