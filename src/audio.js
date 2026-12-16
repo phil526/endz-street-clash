@@ -126,6 +126,78 @@ const instruments = {
     hiss(.012,.27,.9,.006,15,220,2700,.24);
     hiss(.034,.054,.39,.002,66,1800,9850);
   }],
+  // A close, dry slap followed by a lower body impact. The short tail
+  // leaves a gap between hits even in the fastest hand combinations.
+  contact: [.214, (layer, thump, hiss) => {
+    thump(0,.042,.74,85,1150,327,.0027);
+    hiss(0,.054,1.45,.00045,86,820,10100,.3);
+    hiss(.007,.049,.96,.0007,58,1540,7650,.21);
+    thump(.005,.194,1.03,22,263,81,.013);
+    thump(.011,.097,.62,34,406,151,.015);
+    layer(.014,.156,.42,.001,26,t => {
+      const p=TAU*(118*t+.84*(1-Math.exp(-98*t)));
+      return Math.sin(p+.83*Math.sin(2.13*p));
+    });
+    hiss(.015,.171,1.22,.004,23,141,2450,.11);
+    hiss(.022,.046,.98,.001,61,1240,8400,.29);
+  }],
+  weight: [.393, (layer, thump, hiss) => {
+    thump(.009,.37,.83,10.5,133,49,.039);
+    layer(.018,.265,.47,.009,14,t => {
+      const p=TAU*(54*t+1.86*(1-Math.exp(-38*t)));
+      return Math.sin(2*p)+.55*Math.sin(3.02*p)+.24*Math.sin(5*p);
+    });
+    hiss(0,.178,1.25,.002,17,240,4100,.13);
+    hiss(.047,.307,.88,.012,12,73,1160,.17);
+  }],
+  // Air whips past the listener, dipping in pitch as it recedes.
+  slip: [.302, (layer, _, hiss) => {
+    hiss(0,.237,.98,.047,8.5,360,6400,.075);
+    hiss(.031,.19,1.19,.023,14,940,11200,.17);
+    layer(.009,.29,.31,.029,8.5,t => {
+      const p=TAU*(226*t+28*(1-Math.exp(-24*t)));
+      return Math.sin(p)+.46*Math.sin(2.008*p);
+    });
+  }],
+  // A high, short ascending ring marks the instant the rival is interrupted.
+  counter: [.336, (layer, thump, hiss) => {
+    thump(0,.15,.62,29,1910,377,.006);
+    for (const f of [698,1046,1400,2093]) {
+      layer(.017,.306,.247,.002,9.9,t => Math.sin(TAU*f*(t-.006*(1-Math.exp(-69*t)))));
+    }
+    for (const at of [0,.014,.037]) hiss(at,.052,.89,.001,46,1430,9990,.32);
+  }],
+  // Two descending, gated pulses resolve a punish.
+  punish: [.293, (layer, thump, hiss) => {
+    for (const [at,f] of [[0,784],[.069,523]]) {
+      thump(at,.175,.77,18,333,74,.013);
+      hiss(at,.078,1.27,.0006,51,680,8480,.29);
+      layer(at,.206,.34,.002,17,t => {
+        const p = TAU*f*t;
+        return Math.sin(p+.91*Math.sin(1.372*p))+.47*Math.sin(2.19*p);
+      });
+    }
+  }],
+  // Masonry buckles first. Individual fragments rattle down afterwards.
+  rubble: [.59, (_, thump, hiss) => {
+    thump(0,.39,.74,7.9,172,48,.057);
+    hiss(.006,.48,1.51,.004,7,85,1970,.19);
+    for(let i=0;i<11;i++) {
+      const at=.019+i*i*.00425, gain=1/(1+.12*i);
+      thump(at,.086,.57*gain,52,1280+(i*357)%880,433+(i*317)%363,.004);
+      hiss(at,.077,.92*gain,.0006,43,790,8300,.38);
+    }
+  }],
+  encore: [.402, (layer, thump, hiss) => {
+    thump(0,.35,.8,12,151,44,.036);
+    for (const [i,f] of [174.61,349.23,523.25,1046.5].entries()) {
+      layer(i*.028,.313,.43,.006,8.8,t => {
+        const p=TAU*f*(t-.013*(1-Math.exp(-23*t)));
+        return Math.sin(p)+.45*Math.sin(2*p)+.24*Math.sin(3*p);
+      });
+    }
+    hiss(0,.217,.87,.076,6,220,1970,3.45);
+  }],
   metal: [.64, (layer, thump, hiss) => {
     thump(0,.21,.65,22,430,128,.008);
     hiss(0,.17,1.16,.002,25,600,8450,.4);
@@ -621,12 +693,28 @@ export function createAudio() {
     if (t-(last.get(name) ?? -1)<(name==='hover' ? .068 : .032)) return;
     last.set(name,t);
     const r = .92+Math.random()*.16;
+    const side = r<1 ? -.72 : .72;
     const playFx = (kind,level,rate=1,after=0,send=0,pan=0) =>
       sound(kind,t+after,level,rate,current==='battle' ? cueBus() : fx,0,pan,send);
     function dip(release) {
       duck.gain.cancelScheduledValues(t);
       duck.gain.setTargetAtTime(.36,t,.013);
       duck.gain.setTargetAtTime(1,t+release,.11);
+    }
+    function contact(heavy) {
+      const voice = line || adlib;
+      const volume = voice ? .53 : 1;
+      // Mono contact stays centred. The reflection arrives off to the side.
+      playFx('contact',volume*(heavy ? .93 : .82),r*(heavy ? .82 : 1));
+      playFx('contact',volume*(heavy ? .22 : .14),r*1.17,.023,0,side);
+      if (!voice) {
+        if (name==='counter' || name==='punish') dip(.154);
+        else if (heavy) dip(.11);
+      }
+      if (heavy) {
+        playFx('weight',volume*.7,r,.006);
+        playFx('air',volume*.38,.89*r,.042,0,-side);
+      }
     }
     switch (name) {
       case 'decisive': case 'finish': closingCue(name,move,t,id); break;
@@ -647,16 +735,29 @@ export function createAudio() {
       case 'dash': if (!line) playFx('dash',.63,r); break;
       case 'land': playFx('step',.46,r); break;
       case 'hit':
-        playFx('punch',.79,r);
-        playFx('air',.46,.71*r,.018);
+        contact(false);
         motif(id,name,move,t);
         break;
       case 'giggs': giggsCombo(move,t); break;
-      case 'heavy':
-        dip(.095);
-        playFx('punch',.89,r*.84);
-        playFx('crash',.39,r*1.41,.011);
-        playFx('metal',.28,r*1.18,.025,.53);
+      case 'heavy': contact(true); break;
+      case 'counter': case 'punish':
+        contact(move==='heavy');
+        playFx(name,line || adlib ? .25 : .55,r,.015);
+        break;
+      case 'evade':
+        if (!line && !adlib) dip(.105);
+        playFx('slip',.58,1.17*r,0,0,side);
+        playFx('slip',.44,.74*r,.053,0,-side);
+        break;
+      case 'splat':
+        if (!line && !adlib) dip(.158);
+        playFx('weight',line || adlib ? .25 : .59,.78*r);
+        playFx('rubble',line || adlib ? .28 : .68,.89*r,.008,0,side*.32);
+        playFx('rubble',.22,1.34*r,.049,0,-side);
+        break;
+      case 'encore':
+        // Sonic Shout's first syllable begins 110 ms into the charge.
+        playFx('encore',line ? .27 : .66,1);
         break;
       case 'block': playFx('metal',.68,r,0,.43); playFx('punch',.29,1.17*r); break;
       case 'charge':

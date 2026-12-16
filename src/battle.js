@@ -13,6 +13,18 @@ const specials=new Set(['rush','fall','crossfire','sonic'])
 const dirTo=(a,b)=>V(b.p.x-a.p.x,0,b.p.z-a.p.z).normalize()
 const range=(a,b)=>Math.hypot(a.p.x-b.p.x,a.p.z-b.p.z)
 const neutral=()=>({axis:V(),buttons:new Set(),guard:false})
+export const encoreReady=f=>f.hp>0&&f.hp<=25&&!f.encoreUsed
+// Local X points across the fight line, irrespective of which player is left.
+const lateral=(f,sign=1)=>V(f.facing.z*sign,0,-f.facing.x*sign)
+const sweeping=f=>f.attack?.variant==='hook'||f.attack?.variant==='spin'
+function slips(a,b){
+ return !sweeping(a)&&b.evasion>0&&Math.abs(b.slide.dot(a.facing))<.8
+}
+function onLine(a,b){
+ if(sweeping(a))return true
+ const offset=b.p.clone().sub(a.p)
+ return Math.abs(offset.dot(lateral(a)))<=.74&&offset.dot(a.facing)>=0
+}
 const bound=f=>{f.p.x=clamp(f.p.x,-18,18);f.p.z=clamp(f.p.z,-4.8,4.8)}
 // Make space for the travelling waves without pushing either fighter through
 // a wall. If one fighter is cornered, the other takes the remaining travel.
@@ -30,7 +42,8 @@ function fighter(id,side){
  return {id,p:V(side*1.93,0,0),v:V(),facing:V(-side,0,0),hp:100,power:100,combo:0,chain:'',chainAir:false,chainLeft:0,comboLeft:0,route:'',labelLeft:0,
  act:'idle',phase:0,actionTime:0,timer:0,moveTime:0,attack:null,connected:false,flash:0,invul:0,dashCD:0,step:0,
  queue:[],aiRoute:'',aiTime:.55,aiGuard:0,intent:0,superCD:8,airAttacks:0,breakTime:0,
- rail:0,launch:0,hover:0,falling:false,drift:0,follow:0,wall:false,chased:false}
+ rail:0,launch:0,hover:0,falling:false,drift:0,follow:0,wall:false,chased:false,
+ recoverable:0,encoreUsed:false,stepSide:0,evasion:0,wallLock:0,wallSource:null,exposed:0}
 }
 function action(f,name,dur=0){
  if(f.act!==name||dur){f.actionTime=0;f.phase=0}
@@ -48,13 +61,15 @@ function commands(f,input,dt){
    const chase=f.act==='pursue'||f.queue.some(cmd=>cmd.key==='jump')
    if(f.queue.length>=(chase?4:3))continue
    const lifetime=chase ? .56 : f.attack ? .36 : .245
-   f.queue.push({key,ttl:lifetime+f.queue.length*.29})
+   const axis=key==='dash'?(input.dashAxis||input.axis).clone():null
+   f.queue.push({key,axis,ttl:lifetime+f.queue.length*.29})
  }
+ input.dashAxis=null
  input.buttons.clear()
 }
 function resetAir(f){
  f.lift=f.hover=f.launch=f.follow=f.drift=0
- f.falling=f.wall=f.chased=false
+ f.falling=f.wall=f.chased=false;f.wallSource=null
 }
 export class Battle {
  constructor(sound,onEnd){
@@ -66,17 +81,54 @@ export class Battle {
  reset(){
    this.pair=[fighter(this.id,-1),fighter(this.rival,1)];this.state='intro';this.age=0;this.clock=60;this.stop=0;this.super=null
    this.finisher=null;this.playback=null;this.particles.length=0;this.shake=0;this.seq++;this.lastHit=0;this.impacts=[];this.focus=null
+   this.notice=null;this.exercise=null
    this.sound.play('round')
  }
- burst(kind,pos,color,scale=1,life=.37){
-   this.particles.push({kind,p:pos.clone(),color,scale,t:0,life,seed:Math.random()*100})
+ burst(kind,pos,color,scale=1,life=.37,dir){
+   this.particles.push({kind,p:pos.clone(),color,scale,t:0,life,seed:Math.random()*100,dir:dir?.clone()})
+ }
+ accent(type,hero){
+   this.notice={type,hero,age:0}
+   if(this.exercise&&hero===this.pair[0]&&type==='evade')this.exercise.slipped=true
+   if(this.exercise?.slipped&&hero===this.pair[0]&&type==='punish')this.exercise.punished=true
  }
  damage(type,p,dir){
    this.impacts.push({id:++this.eventId,p:p.clone().setY(0),dir:dir.clone().setY(0).normalize(),type,t:0})
  }
+ // Short, repeatable situations in Training. Reset both fighters so a
+ // previous launch, power buff or edge position cannot affect the drill.
+ exerciseStart(type){
+   if(!this.training||this.playback||this.super)return
+   const [a,b]=this.pair=[fighter(this.id,-1),fighter(this.rival,1)]
+   this.focus=this.notice=null;this.particles.length=0;this.stop=this.shake=0
+   this.exercise=type?{type,age:0,slipped:false}:null
+   if(type==='step'){a.p.x=-.6;b.p.x=.6}
+   if(type==='encore'){a.hp=25;a.power=0}
+ }
+ practice(f,other,input,dt){
+   const drill=this.exercise
+   if(!drill)return input
+   drill.age+=dt
+   if(drill.type==='step'){
+     if(!drill.swung){
+       // Align the prompt to the rival's actual contact time. Ren's
+       // spinning opener tracks a sidestep, so he demonstrates with a jab.
+       const key=styles[f.id].book.floor.K?.variant==='spin'?'light':'heavy'
+       const move=nextStrike(f,key)
+       if(drill.age<1.76-move.length*move.contact)return input
+       drill.swung=true
+       input.buttons.add(key)
+     }
+     drill.repeat=drill.age>3.5
+   }else if(other.encoreUsed){
+     drill.cooldown=(drill.cooldown||0)+dt
+     drill.repeat=drill.cooldown>1.7
+   }
+   return input
+ }
  ai(f,other,dt){
    const i=neutral()
-   if(this.training)return i
+   if(this.training)return this.practice(f,other,i,dt)
    const d=range(f,other),level=this.level,k=[.68,.36,.19][level]
    f.aiTime-=dt;f.aiGuard-=dt;f.superCD-=dt
    const style=styles[f.id]
@@ -90,11 +142,21 @@ export class Battle {
      f.aiTime=k*(.78+Math.random()*.68)
      f.intent=d>1.52?1:0
      if(f.timer<=0||f.attack?.link&&f.phase>.58){
-       if(f.power>=100&&f.superCD<=0&&r<.34&&!f.hover){
+       if(encoreReady(f)&&!f.p.y&&d<5&&r<.32){
+         i.buttons.add('crossfire');f.superCD=10
+       }else if(f.power>=100&&f.superCD<=0&&r<.34&&!f.hover){
          i.buttons.add(['rush','fall','crossfire'][Math.floor(Math.random()*3)])
          f.superCD=12
        }else if(other.attack&&d<2.35&&d>1.05&&r<[.2,.38,.62][level]&&!f.p.y){
+         if(!f.dashCD&&other.phase<other.attack.contact&&r<[0,.09,.23][level]){
+           const side=lateral(f)
+           if(side.dot(f.p)>0)side.negate()
+           i.axis.copy(side);i.buttons.add('dash');f.aiTime=.21;f.intent=0
+           return i
+         }
          f.aiGuard=.48;f.intent=0
+       }else if(other.exposed>0&&d<2.15&&level>0){
+         f.aiRoute=style.launch;i.buttons.add(buttonFor(f.aiRoute[0]))
        }else if(d<1.86&&Math.abs(other.p.y-f.p.y)<1.42){
          if(r<[.65,.83,.93][level]||f.hover){
            if(f.hover||r<[.32,.64,.83][level]){
@@ -120,6 +182,21 @@ export class Battle {
  crash(f,wall){
    const dir=f.v.clone().setY(0)
    if(dir.lengthSq()<.01)dir.copy(f.facing).negate()
+   // A grounded knockback near the kerb opens one extra string. Repeated
+   // attacks keep the wall locked until the defender has had time to recover.
+   const source=f.wallSource
+   if(wall&&source&&!f.wallLock&&f.hp>0&&this.state==='live'&&!this.super){
+     const spot=f.p.clone().setY(1.12)
+     this.damage('splat',f.p,dir)
+     this.burst('splat',spot,'#ffb729',1.46,.46,dir.normalize())
+     this.sound.play('splat',undefined,source.id)
+     this.accent('splat',source)
+     this.stop=.095;this.shake=.125
+     source.dashCD=0;source.comboLeft=1.34
+     resetAir(f);f.v.set(0,0,0);f.p.y=Math.min(.46,f.p.y)
+     f.wallLock=2.25;action(f,'splat',.88)
+     return
+   }
    this.damage('crash',f.p,dir)
    this.shake=Math.max(this.shake,wall?.12:.085)
    this.sound.play('heavy')
@@ -162,10 +239,12 @@ export class Battle {
  }
  control(f,b,input,dt){
    const d=range(f,b),axis=input.axis
-   if(d>.015&&f.act!=='tumble')f.facing.copy(dirTo(f,b))
+   // Straight attacks commit to a line. A moving target can leave that line
+   // during startup. Sweeping hooks and spins track until the contact frame.
+   if(d>.015&&f.act!=='tumble'&&(!f.attack||sweeping(f)||f.phase>f.attack.contact+.15))f.facing.copy(dirTo(f,b))
    f.flash=Math.max(0,f.flash-7.4*dt)
-   for(const key of ['chainLeft','comboLeft','invul','dashCD','step','labelLeft','breakTime','rail','follow'])f[key]=Math.max(0,f[key]-dt)
-   f.power=Math.min(100,f.power+dt*(this.training?250:2.75))
+   for(const key of ['chainLeft','comboLeft','invul','dashCD','step','labelLeft','breakTime','rail','follow','wallLock','exposed','evasion'])f[key]=Math.max(0,f[key]-dt)
+   if(this.exercise?.type!=='encore')f.power=Math.min(100,f.power+dt*(this.training?250:2.75))
    if(!f.comboLeft)f.combo=0
    if(f.chain&&!f.chainLeft)clearChain(f)
    if(!f.labelLeft)f.route=''
@@ -181,12 +260,14 @@ export class Battle {
      f.v.y=b.v.y=0;action(f,'hover')
      if(f===this.pair[1]){f.aiTime=.04;f.aiGuard=0}
    }
-   const key=f.queue[0]?.key
-   const cancel=f.attack&&f.connected===true&&f.phase>.58&&
-     (f.attack.link||f.attack.finisher==='launch'&&key==='jump')
+   const key=f.queue[0]?.key,queuedAxis=f.queue[0]?.axis
+   const direction=queuedAxis?.lengthSq()>.09?queuedAxis:axis
+   const cancel=f.attack&&f.connected===true&&(
+     f.phase>.58&&(f.attack.link||f.attack.finisher==='launch'&&key==='jump')||
+     b.act==='splat'&&key==='dash')||f.act==='sidestep'&&f.phase>.62&&(key==='light'||key==='heavy')
    if(key&&(!f.timer||cancel)&&!f.falling){
      f.queue.shift()
-     if(specials.has(key)&&f.power>=100){
+     if(specials.has(key)&&(f.power>=100||key==='crossfire'&&encoreReady(f))){
        this.cast(f,b,key);return
      }
      if(key==='jump'&&f.follow&&b.p.y>0){
@@ -194,8 +275,17 @@ export class Battle {
      }else if(key==='jump'&&!f.p.y){
        clearChain(f);f.v.y=9.2;this.sound.play('jump');this.burst('dust',f.p,'#ffedcc')
        action(f,'jump')
+     }else if(key==='dash'&&!f.dashCD&&!f.p.y&&d<4.8&&Math.abs(lateral(f).dot(direction))>.68){
+       clearChain(f)
+       f.stepSide=Math.sign(lateral(f).dot(direction))
+       f.slide=lateral(f,f.stepSide)
+       const path=f.p.clone().addScaledVector(f.slide,.74)
+       f.evasion=Math.abs(path.x)<=18&&Math.abs(path.z)<=4.8 ? .32 : 0
+       f.dashCD=.47;f.v.x=f.v.z=0
+       action(f,'sidestep',.29)
+       this.sound.play('dash');this.burst('dust',f.p,'#eee3d9',.73,.27)
      }else if(key==='dash'&&!f.dashCD){
-       clearChain(f);f.slide=axis.lengthSq()>.09?axis.clone().normalize():f.facing.clone()
+       clearChain(f);f.slide=direction.lengthSq()>.09?direction.clone().normalize():f.facing.clone()
        f.homing=f.slide.dot(f.facing)>.72&&d>2.6
        f.travel=f.homing?clamp(d-1.04,2.2,14):2.12
        f.dashCD=.56;f.invul=.135;action(f,'dash',.21+f.travel*.013)
@@ -215,7 +305,10 @@ export class Battle {
      }
    }
    if(f.timer){
-     if(f.act==='dash'){
+     if(f.act==='sidestep'){
+       const advance=ease(f.phase/.86)-ease((f.phase-dt/f.moveTime)/.86)
+       f.p.addScaledVector(f.slide,advance*1.22);bound(f)
+     }else if(f.act==='dash'){
        if(f.homing)f.slide.copy(f.facing)
        let length=dt*Math.PI*.5*f.travel/f.moveTime*Math.sin(Math.PI*f.phase)
        if(f.slide.dot(f.facing)>.65)length=Math.min(length,Math.max(d-1.03,0))
@@ -224,8 +317,24 @@ export class Battle {
      if(f.attack){
        if(f.phase<f.attack.contact)f.p.addScaledVector(f.facing,Math.min(Math.max(0,d-1.06),dt*(f.p.y?5:3.5)))
        if(!f.connected&&f.phase>=f.attack.contact&&f.phase<f.attack.contact+.15&&d<f.attack.reach+(f.rail?.32:0)&&!b.invul&&Math.abs(f.p.y-b.p.y)<1.34){
-         f.connected=true
-         this.strike(f,b,f.attack,b.act==='block')
+         const slip=slips(f,b)
+         if(slip||!onLine(f,b)){
+           f.connected='miss';f.exposed=.36
+           if(slip){
+             this.accent('evade',b);this.sound.play('evade',undefined,b.id)
+             this.burst('evade',b.p.clone().add(V(0,1,0)),'#94faff',.92,.27,b.slide)
+             this.stop=.038
+           }
+         }else if(f===this.pair[0]&&b.attack&&!b.connected&&!f.invul&&
+            b.phase<b.attack.contact&&b.phase+dt/b.moveTime>=b.attack.contact&&
+            d<b.attack.reach+(b.rail?.32:0)&&!slips(b,f)&&onLine(b,f)){
+           // Both blows arrive on this simulation step. Resolve them
+           // together so the first control slot has no priority on ties.
+           this.clash(f,b)
+         }else{
+           f.connected=true
+           this.strike(f,b,f.attack,b.act==='block')
+         }
        }
      }
    }else if(f.falling){
@@ -244,19 +353,42 @@ export class Battle {
    }
    this.physics(f,dt)
  }
+ clash(a,b){
+   const axis=dirTo(a,b)
+   for(const f of [a,b]){
+     clearChain(f);action(f,'block',.19)
+     f.v.addScaledVector(axis,f===a?-3.3:3.3)
+     f.combo=f.comboLeft=f.exposed=f.evasion=0
+   }
+   this.stop=.079;this.shake=.07
+   this.accent('clash',null);this.sound.play('block')
+   this.burst('guard',a.p.clone().lerp(b.p,.5).add(V(0,1.26,0)),'#e5faff',1.26,.31,axis)
+ }
  strike(a,b,data,guard,superHit=false){
    const big=superHit||data.push>=3,charged=a.rail>0&&!superHit
-   const dmg=guard?Math.ceil(data.dmg*.18):data.dmg+(charged?2:0)
+   const punish=b.exposed>0||b.attack&&b.connected!==true&&(b.connected==='blocked'||b.phase>=b.attack.contact)
+   const accent=guard||superHit?null:punish?'punish':b.attack&&!b.connected?'counter':null
+   const bonus=accent==='counter'?3:accent==='punish'?2:superHit&&this.super?.encore?5:0
+   const dmg=guard?Math.ceil(data.dmg*.18):data.dmg+(charged?2:0)+bonus
    this.lastHit=this.time
    const lethal=b.hp>0&&b.hp<=dmg
    const showMatch=!!this.playback
    const decisive=lethal&&(showMatch||(!this.training&&this.wins[this.pair.indexOf(a)]===1))
+   const before=b.hp
    b.hp=Math.max(this.training&&!showMatch?1:0,b.hp-dmg)
-   b.flash=guard?.26:.75
+   if(guard)b.recoverable+=before-b.hp
+   else if(!superHit&&a.recoverable>0){
+     const heal=Math.min(100-a.hp,a.recoverable,Math.ceil(data.dmg*.5))
+     a.hp+=heal;a.recoverable-=heal
+   }
+   b.flash=guard?.22:superHit?.75:.47
    b.power=Math.min(100,b.power+dmg*2.1)
    if(!superHit)a.power=Math.min(100,a.power+data.dmg*1.7)
    if(!guard){
-     action(b,big?'tumble':'hit',data.stun);clearChain(b)
+     if(b.wallLock)b.wallLock=2.25
+     if(accent)this.accent(accent,a)
+     b.exposed=b.evasion=0
+     action(b,accent==='counter'?'counter':big?'tumble':'hit',data.stun+(accent ? .14 : 0));clearChain(b)
      b.queue.length=0;b.combo=0;b.comboLeft=0;b.follow=0;b.labelLeft=0;b.route='';b.chased=false
      a.combo+=data.count||1;a.comboLeft=1.15
      if(data.link){
@@ -284,7 +416,10 @@ export class Battle {
        b.falling=true;b.drift=.76
        b.v.y=slam?styles[a.id].drop:away?2.7:superHit?8.6:6.45
        if(slam||away){a.hover=.15;a.v.y=0}
-       if(!superHit&&!slam&&!away)this.damage('kick',b.p,a.facing)
+       if(!superHit&&!slam&&!away){
+         this.damage('kick',b.p,a.facing)
+         if(!a.p.y&&!b.p.y)b.wallSource=a
+       }
        this.focus={hero:a,age:0,type:slam?'slam':'away'}
      }else if(b.p.y>.05){
        if(a.hover){b.hover=a.hover=.74;b.launch=0;b.v.y=0;b.falling=false}
@@ -300,17 +435,18 @@ export class Battle {
    b.v.addScaledVector(a.facing,data.push*(guard?.39:charged&&big?1.16:1))
    this.shake=superHit?.195:guard?.022:big?.093:.048
    if(!superHit){
-     this.stop=guard?.035:big?.083:.045
-     this.sound.play(guard?'block':big?'heavy':'hit')
+     this.stop=(guard?.035:big?.083:.045)+(accent ? .046 : 0)
+     if(accent)this.sound.play(accent,big?'heavy':'weak',a.id)
+     else this.sound.play(guard?'block':big?'heavy':'hit')
      // Save the line for the end of a pursuit. A launcher can itself be the KO.
      if(a.id===GIGGS&&!guard&&a.combo>=3&&data.finisher&&
         (data.finisher!=='launch'||b.hp===0)){
        this.sound.play('giggs',data.finisher)
      }
    }
-   const tint=guard?'#54ebff':charged?'#ffcd0d':styles[a.id].color
+   const tint=guard?'#54ebff':accent==='counter'?'#ff3c37':accent==='punish'?'#ffaa25':charged?'#ffcd0d':styles[a.id].color
    const point=b.p.clone().add(V(0,1.26,0)).addScaledVector(a.facing,-.22)
-   this.burst(guard?'guard':'hit',point,tint,superHit?1.6:big?1.32:1,.32)
+   this.burst(guard?'guard':accent||'hit',point,tint,superHit?1.6:accent?1.42:big?1.32:1,accent ? .39 : .32,a.facing)
    if(decisive){
      const type=superHit?this.super.type:'normal'
      this.finisher=closingHit(a,b,type,point)
@@ -335,14 +471,18 @@ export class Battle {
    a.flash=b.flash=0;a.combo=b.combo=0
    const guard=b.act==='block'
    const to=b.p.clone().addScaledVector(dir,a.id===0?-.79:a.id===3?-1.06:-1.15)
-   this.super={type,move,t:0,elapsed:0,f:a,target:b,a:a.p,b:b.p.clone(),dir,side:V(-dir.z,0,dir.x),
+   const encore=(type==='crossfire'||type==='sonic')&&encoreReady(a)
+   this.notice=null
+   this.super={type,move,encore,t:0,elapsed:0,f:a,target:b,a:a.p,b:b.p.clone(),dir,side:V(-dir.z,0,dir.x),
       color:move.color,from:a.p.clone(),to,guard,struck:false}
    if(type!=='rush')makeSpace(this.super)
    for(const f of [a,b]){
      resetAir(f);clearChain(f);f.v.set(0,0,0);f.queue.length=0;f.labelLeft=0;f.route=''
+     f.exposed=f.evasion=0
      action(f,f.p.y?'hover':'idle')
    }
    a.power=0;this.sound.play('charge',type,a.id)
+   if(encore){a.encoreUsed=true;this.sound.play('encore',undefined,a.id)}
  }
  animateSuper(dt,input){
    const s=this.super,{f:a,target:b,type}=s,prev=s.t
@@ -457,8 +597,12 @@ export class Battle {
      if(!dt)return
    }
    if(this.stop>0){this.stop-=dt;return}
+   // Stretch only a confirmed dodge. A brief half-speed beat leaves time
+   // to release the stick and buffer the reply before the rival recovers.
+   if(this.state==='live'&&this.notice?.type==='evade'&&this.notice.age<.115)dt*=.5
    this.shake*=Math.exp(-dt*10)
    this.time+=dt;this.age+=dt
+   if(this.notice&&(this.notice.age+=dt)>.79)this.notice=null
    if(this.focus&&(this.focus.age+=dt)>1.34)this.focus=null
    this.impacts=this.impacts.filter(p=>(p.t+=dt)<6)
    this.particles=this.particles.filter(p=>(p.t+=dt)<p.life)
@@ -478,7 +622,10 @@ export class Battle {
      if(this.super)this.animateSuper(dt,input)
      else{
        if(!this.training)this.clock=Math.max(0,this.clock-dt)
-       else if(!this.playback&&this.time-this.lastHit>1.35)b.hp=Math.min(100,b.hp+dt*125)
+       else if(!this.playback&&this.time-this.lastHit>1.35){
+         b.hp=Math.min(100,b.hp+dt*125)
+         b.recoverable=Math.min(100-b.hp,b.recoverable)
+       }
        this.control(a,b,input,dt)
        if(!this.super&&b.hp>0)this.control(b,a,this.playback||this.ai(b,a,dt),dt)
        const gap=range(a,b)
@@ -487,6 +634,7 @@ export class Battle {
          if(!dir.lengthSq())dir.x=1
          a.p.addScaledVector(dir,-spread);b.p.addScaledVector(dir,spread);bound(a);bound(b)
        }
+       if(this.exercise?.repeat)this.exerciseStart(this.exercise.type)
      }
      if(!this.finisher&&!this.super&&(a.hp<=0||b.hp<=0||!this.clock))this.finish()
    }

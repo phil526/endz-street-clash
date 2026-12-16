@@ -1,23 +1,25 @@
 import {styles} from './combos.js'
+import {kits} from './moves.js'
 
 // The display follows confirmed hits, so a blocked or missed input will
 // never advance a drill. The selected drill has no effect on combat.
-const targets=['air','alt','ground','remix']
+const targets=['air','alt','ground','remix','step','encore']
 export function trainingGuide(el){
- let style,index,caps,ground,air
+ let style,signature,index,caps,ground,air,mode
  function show(){
    const target=targets[index]
+   mode=target==='step'||target==='encore'?target:null
    air=target==='air'||target==='alt'?style[target]:''
-   ground=air?style.launch:style[target]
+   ground=mode==='step'?'DJ':mode==='encore'?'O':air?style.launch:style[target]
    const group=(name,keys)=>{
      const items=Array.from(keys,key=>{
-       const touch={J:'Punch',K:'Kick',' ':'Jump'}[key]
-       return '<i><span>'+(key===' '?'Space':key)+'</span><em>'+touch+'</em></i>'
+       const touch={J:'Punch',K:'Kick',' ':'Jump',D:'↑ or ↓ + Dash',O:signature}[key]
+       return '<i><span>'+({' ':'Space',D:'↑ or ↓ + Shift'}[key]||key)+'</span><em>'+touch+'</em></i>'
      })
      return '<span class="drillPart"><b>'+name+'</b>'+items.join('')+'</span>'
    }
    el.style.setProperty('--accent',style.color)
-   el.innerHTML=group(air?'Launch':target==='remix'?style.remixName:'Knockback',ground)+
+   el.innerHTML=group(mode==='step'?'Sidestep':mode==='encore'?'Encore · 25 HP':air?'Launch':target==='remix'?style.remixName:'Knockback',ground)+
      (air?group('Chase',' ')+group(target==='alt'?'Air knockback':'Slam',air):'')+
      '<span class="drillNext"><strong>C</strong> '+(index+1)+'/'+targets.length+' <svg><use href="#chev"/></svg></span>'
    delete el.dataset.done;el.classList.remove('complete')
@@ -26,18 +28,28 @@ export function trainingGuide(el){
  function start(id){
    el.hidden=id===null
    if(el.hidden)return
-   style=styles[id];index=0;show()
+   style=styles[id];signature=kits[id].crossfire.short;index=0;show()
  }
- function cycle(){
+ function cycle(game){
+   if(game.super)return
+   const previous=mode
    index=(index+1)%targets.length;show()
+   if(mode||previous)game.exerciseStart(mode)
  }
- function update(f){
+ function update(f,game){
    const target=targets[index]
-   const connected=f.attack?.keys&&f.connected!=='blocked'
+   const connected=f.attack?.keys&&(!f.connected||f.connected===true)
    const current=connected?f.attack.keys.slice(0,f.connected?undefined:-1):f.chain
    const airborne=connected?f.attack.airborne:f.chainAir
    let count=0
-   if(f.route===target&&(!air||f.chased))count=caps.length
+   if(mode==='step'){
+     const drill=game.exercise
+     count=drill.punished?2:drill.slipped?1:0
+     const title=count===2?'Punish!':count&&game.pair[1].exposed?'Strike!':drill.age<1.48?'Sidestep':drill.age<1.77?'Step now!':'Try again'
+     const elTitle=el.querySelector('b')
+     if(elTitle.textContent!==title)elTitle.textContent=title
+   }else if(mode==='encore')count=f.encoreUsed?1:0
+   else if(f.route===target&&(!air||f.chased))count=caps.length
    else if(air&&f.chased)count=ground.length+1+(airborne&&air.startsWith(current)?current.length:0)
    else if(air&&f.follow)count=ground.length
    else if(!airborne&&ground.startsWith(current))count=current.length

@@ -4,6 +4,7 @@ import {eyeCut} from './beats.js'
 import {specialFor} from './moves.js'
 import {names} from './battle.js'
 import {styles} from './combos.js'
+import {startCard,feedback,encoreTitle} from './ringside.js'
 const TAU=2*Math.PI,clamp=x=>Math.min(1,Math.max(x,0)),rng=i=>{let n=Math.sin(97*i+22.53)*41382.32;return n-Math.floor(n)}
 export function createInk(canvas,camera,art){
  const c=canvas.getContext('2d'),vec=new Vector3()
@@ -203,6 +204,7 @@ export function createInk(canvas,camera,art){
    }
    for(let p of g.particles){
      if(g.finisher?.special&&p.kind!=='dust')continue
+     if(!g.super&&p.kind!=='dust'&&p.kind!=='dash')continue
      impact(p)
    }
    if(g.finisher){
@@ -210,10 +212,12 @@ export function createInk(canvas,camera,art){
      drawFinish(c,f,specialFor(f.hero.id,f.type)?.name,project)
      if(g.finisher.type==='sonic')shout(3.42+g.finisher.elapsed)
    }
-   else if(g.super)cinematic(g.super)
+   else if(g.super){cinematic(g.super);encoreTitle(c,g.super,w,h)}
    else if(g.pair.some(f=>f.act==='dash'||f.act==='pursue'))speed(g.time,'#ffd526',.39)
    else if(g.focus&&g.focus.age<.4)speed(g.time,'#fff6df',.44*(1-g.focus.age/.4))
    else if(g.state==='outro'&&g.age<.36)speed(g.time,'#ffce05',clamp(1-3*g.age))
+   startCard(c,g,w,h)
+   feedback(c,g,w,h)
    if(g.state==='outro'&&g.winner>=0)winner(g)
  }
 }

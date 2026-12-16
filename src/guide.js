@@ -35,6 +35,7 @@ export function showGuide(id){
   panel.querySelector('h3').textContent=names[id]
   panel.querySelector('header b').textContent=kits[id].pose
   document.getElementById('boost').textContent=kits[id].rush.name
+  document.getElementById('lastMove').textContent=kits[id].crossfire.name
   for(const row of document.querySelectorAll('#help [data-special]')){
     const move=kits[id][row.dataset.special]
     row.querySelector('.touchWord').textContent=move.short

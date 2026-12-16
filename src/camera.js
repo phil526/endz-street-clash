@@ -19,31 +19,35 @@ export function director(camera){
    const aspect=camera.aspect,cut=g.seq!==seq||portrait!==(aspect<1)
    seq=g.seq;portrait=aspect<1
    const pov=portrait?Math.min(2.04,1.04/aspect):1
-   const vfov=portrait?53:40+air*3,tan=Math.tan(vfov*Math.PI/360)
+   // Near the ground keep a legible side view. A longer lens compresses
+   // depth so both silhouettes stay the same size during a close exchange.
+   const duel=(1-air)*(1-ease(.3,3,spreadY))*(1-ease(4.3,7.5,len))
+   const intro=g.state==='intro'?1-ease(0,g.training?.68:1.4,g.age):0
+   const cue=g.notice,accent=cue&&!g.super&&!g.finisher?1-ease(.02,.34,cue.age):0
+   const vfov=portrait?53:40+air*3-duel*5,tan=Math.tan(vfov*Math.PI/360)
    const focus=g.focus,launch=focus?.type==='up'||focus?.type==='slam'
    const fly=launch?Math.sin(Math.PI*focus.age/1.34):0
-   const long=ease(3.45,7.7,len)*(1-ease(1.1,4.9,spreadY))
+   const long=ease(4.3,8.6,len)*(1-ease(1.1,4.9,spreadY))
    chase=cut?0:mix(chase,long,1-Math.exp(-dt*(long>chase?9:16)))
-   const bias=.378+.213*Math.sin(g.time*.76)+.108*Math.sin(g.time*.39)+air*.21
+   const bias=mix(.38+air*.21,.094+.087*Math.sin(g.time*.66)+intro*.49,duel)
    let axis=Math.atan2(dir.z,dir.x)
    if(cut)yaw=axis+.64
    while(axis-yaw>Math.PI/2)axis-=Math.PI
    while(axis-yaw<-Math.PI/2)axis+=Math.PI
    const sign=dir.dot(right)<0?-1:1
    const goal=axis+mix(bias,1.22*sign,chase)
-   yaw=mix(yaw,goal,1-Math.exp(-dt*5.4))
+   yaw=mix(yaw,goal,1-Math.exp(-dt*(5.4+duel*3.8)))
    right.set(Math.cos(yaw),0,Math.sin(yaw))
    const back=V(-right.z,0,right.x)
    if(cut)centre.copy(mid)
    centre.lerp(mid,1-Math.exp(-dt*(launch?25:21)))
-   const tilt=.14+.066*Math.sin(g.time*.95)+.16*air+.127*ease(1,6,spreadY)
+   const tilt=mix(.14+.16*air+.127*ease(1,6,spreadY),.082+.018*Math.sin(g.time*.95)-.048*accent,duel)
    const spanX=Math.abs(delta.dot(right))*.5+.85
    const spanZ=Math.abs(delta.dot(back))*.5
-   const wanted=Math.max(spanX/(tan*aspect),(1.42+spreadY*.56)/tan)+spanZ*.81
+   const wanted=Math.max(spanX/(tan*aspect),(1.42+spreadY*.56-duel*.035)/tan)+spanZ*.81
    dist=cut?wanted:mix(dist,wanted,1-Math.exp(-(dist<wanted?21:7.8)*dt))
-   const intro=g.state==='intro'?1-ease(0,g.training?.68:1.4,g.age):0
-   const r=Math.max(dist,wanted*.93)+intro*1.28
-   normal.copy(centre).addScaledVector(back,r*Math.cos(tilt));normal.y+=r*Math.sin(tilt)-intro*.94
+   const r=Math.max(dist,wanted*.93)+intro*.93
+   normal.copy(centre).addScaledVector(back,r*Math.cos(tilt));normal.y+=r*Math.sin(tilt)-intro*.86
    aim.copy(centre)
    let fov=vfov,roll=0
    if(chase>.001){
@@ -57,6 +61,8 @@ export function director(camera){
      fov=mix(vfov,portrait?54:48,chase)
    }
    if(launch)roll=(focus.type==='slam'?-.08:.068)*fly
+   else if(accent)roll=accent*(cue.hero===g.pair[0]?-.032:.032)
+   else if(intro)roll=.054*intro
    // Solve for the minimum pullback and vertical offset that keeps both
    // heads below the HUD and both sets of feet in frame, even during a slam.
    zoom=mix(zoom,g.stop>0?2.55:0,1-Math.exp(-26*dt))
@@ -65,7 +71,7 @@ export function director(camera){
    const away=normal.clone().sub(aim).normalize()
    const horizontal=V(away.z,0,-away.x).normalize()
    const vertical=V().crossVectors(away,horizontal)
-   const top=portrait?.69:.626,bottom=.79
+   const top=portrait?.69:.626,bottom=.803
    let lo=-Infinity,hi=Infinity,extra=0
    for(const p of [a,b])for(let height of [-.18,2.09]){
      const off=p.clone().sub(normal);off.y+=height
@@ -169,6 +175,10 @@ export function director(camera){
        origin.lerp(normal,out);aim.lerp(freeAim,out)
        fov=mix(fov,freeFov,out);roll*=1-out
      }
+   }
+   if(s?.encore&&s.t<1.15){
+     const pull=.14*(1-ease(.21,1.15,s.t))
+     origin.lerp(aim,pull);roll+=pull*.44
    }
    origin.z=clamp(origin.z,-12,12);origin.x=clamp(origin.x,-27,27);origin.y=Math.max(origin.y,.29)
    // Track both ends of an attack. Keep the silhouettes in

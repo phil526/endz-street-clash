@@ -72,15 +72,15 @@ export function streetLight(scene,sky){
        power*=t>1.95?1.08:.78
      }
    }else{
-     const spark=g.particles.findLast(p=>p.kind==='guard'||p.kind==='hit')
+     const spark=g.particles.findLast(p=>p.kind!=='dust'&&p.kind!=='dash'&&p.kind!=='evade')
      const active=g.pair.find(f=>f.rail>0)
      if(g.state==='outro'&&g.winner>=0){
        const winner=g.pair[g.winner]
        hue=styles[winner.id].color;lamp.copy(winner.p).addScaledVector(winner.facing,-.72)
        lamp.y+=1.42;power=.32;dim=.27;scale=.57
      }else if(spark){
-       hue=spark.color;lamp.copy(spark.p);power=.76*(1-spark.t/spark.life)**2
-       dim=power*.28
+       hue=spark.color;lamp.copy(spark.p);power=.45*(1-spark.t/spark.life)**2
+       dim=power*(spark.kind==='hit'||spark.kind==='guard'?.36:1.18)
      }else if(active){
        hue=styles[active.id].color;power=.19+.055*Math.sin(g.time*12)
        lamp.copy(active.p).addScaledVector(active.facing,.5);lamp.y+=1.32;scale=1.1
@@ -184,11 +184,13 @@ export function film(renderer,software){
    },
    render(scene,camera,g,light){
      const s=g.super,cast=s?.t||0
-     const accel=g.pair.some(f=>f.act==='dash'||f.act==='pursue')
+     const accel=g.pair.some(f=>f.act==='dash'||f.act==='pursue'||f.act==='sidestep')
      const speed=accel?.076:cast>1.91&&cast<2.2?.078:cast>1.15&&cast<1.4?.044:g.stop>0?.033:Math.min(.038,g.shake*.46)
      const f=g.finisher
      uniforms.freeze.value=f?1-T.MathUtils.smoothstep(f.elapsed,.045,.184):0
-     uniforms.drama.value=f?1-T.MathUtils.smoothstep(f.elapsed,f.titleAt,f.titleAt+.81):0
+     const accent=g.notice?.age??1
+     uniforms.drama.value=f?1-T.MathUtils.smoothstep(f.elapsed,f.titleAt,f.titleAt+.81):
+       s?.encore ? .69*(1-T.MathUtils.smoothstep(cast,1.2,2.52)) : .55*(1-T.MathUtils.smoothstep(accent,.03,.33))
      uniforms.accent.value.setHex(s?.color||0xffc206)
      const shutter=.07*(1-T.MathUtils.smoothstep(f ? f.elapsed-f.titleAt : 0,0,.18))
      uniforms.motion.value=f?.released ? shutter : f?.special ? .014 : speed

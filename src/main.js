@@ -4,7 +4,7 @@ import {styles} from './combos.js'
 import {trainingGuide} from './practice.js'
 import {Vector3} from 'three'
 import {createArena} from './arena.js'
-import {Battle,names,order,DOUBLE_E} from './battle.js'
+import {Battle,names,order,DOUBLE_E,encoreReady} from './battle.js'
 import {kits} from './moves.js'
 import {createAudio} from './audio.js'
 import {makeArt} from './portraits.js'
@@ -33,7 +33,7 @@ let demo=null,poster=0,arena,state='menu',before='menu',cursor=0,level=1,side=0,
 const nextFrame=()=>new Promise(ok=>requestAnimationFrame(ok))
 const ready=Promise.all([...document.images].map(i=>i.decode().catch(()=>null))).then(()=>{artReady=true;select()})
 function clear(){
- held.clear();input.buttons.clear();input.axis.set(0,0,0);input.guard=false
+ held.clear();input.buttons.clear();input.axis.set(0,0,0);input.guard=false;input.dashAxis=null
  touched.clear();stickReset();all('[data-key]').forEach(el=>el.classList.remove('held'))
 }
 function highlight(n,noise=false){
@@ -117,15 +117,27 @@ function hudStart(){
    button.setAttribute('aria-label',kit[key].name)
  }
  $('#hint .specialKeys').innerHTML=specialKeys(kit)
- $('#status').innerHTML=pair.map((id,i)=>'<div class="vitals '+(i?'right':'')+'"><div class="photo"><canvas></canvas></div><div class="label"><b>'+names[id]+'<small>'+(i?'CPU':'1P')+'</small></b><b class="hp">100</b></div><div class="health gauge"><i class="delayed"></i><i></i></div><div class="energy gauge"><i></i></div><div class="wins"><i></i><i></i></div></div>').join('')
+ $('#status').innerHTML=pair.map((id,i)=>`
+   <div class="vitals ${i?'right':''}">
+     <div class="photo"><canvas></canvas></div>
+     <div class="label"><b>${names[id]}<small>${i?'CPU':'1P'}</small></b><b class="hp">100</b></div>
+     <div class="health gauge"><i class="delayed"></i><i class="recoverable"></i><i class="life"></i></div>
+     <div class="energy gauge"><i></i><svg><use href="#bolt"/></svg></div>
+     <div class="wins"><i></i><i></i></div>
+     <div class="buffs">
+       <div class="rail hidden" id="rail${i}"><svg><use href="#bolt"/></svg>Amped<i></i></div>
+       <div class="encore">Encore${i?'':' <kbd>O</kbd>'}</div>
+     </div>
+   </div>`).join('')
  all('.photo canvas').forEach((c,i)=>art.paint(c,pair[i],true))
 }
 function put(el,val){if(el.textContent!==val)el.textContent=val}
-function callout(v){
+function callout(v,drawnOnCanvas){
  const e=$('#callout')
  if(e.textContent!==v){
    put(e,v)
-   if(v)e.animate([{scale:'1.55',opacity:.15},{scale:'.95',offset:.65},{scale:'1',opacity:1}],{duration:180})
+   e.style.visibility=drawnOnCanvas?'hidden':''
+   if(v&&!drawnOnCanvas)e.animate([{scale:'1.55',opacity:.15},{scale:'.95',offset:.65},{scale:'1',opacity:1}],{duration:180})
  }
 }
 function hud(){
@@ -135,18 +147,23 @@ function hud(){
  stage.classList.toggle('defend',!demo&&!game.finisher&&game.super?.target===game.pair[0])
  put($('#clock strong'),demo?String(Math.ceil(game.demoLeft)).padStart(2,'0'):training?'∞':String(Math.ceil(game.clock)).padStart(2,'0'))
  put($('#clock small'),demo?'DEMO':training?'TRAINING':'ROUND '+game.round)
+ $('#clock').classList.toggle('urgent',!training&&!demo&&game.clock<=10)
  let msg=''
  if(s==='intro')msg=demo?'BRIXTON':training?'TRAINING':'ROUND '+game.round
  else if(s==='live'&&game.age<.56&&!game.super)msg='FIGHT!'
  else if(s==='outro'&&game.age<1.8&&!victory)msg=game.winner===-1?'DRAW':game.clock===0?'TIME!':'K.O.!'
- callout(game.finisher?'':msg)
- if(training&&!demo)drill.update(game.pair[0])
+ callout(game.finisher?'':msg,s==='intro'||s==='live')
+ if(training&&!demo)drill.update(game.pair[0],game)
  all('.vitals').forEach((v,i)=>{
    const f=game.pair[i]
+   const encore=encoreReady(f)
+   v.classList.toggle('ready',encore)
+   if(!i)$('#hud').classList.toggle('encoreReady',encore)
    const rail=document.getElementById('rail'+i)
    rail.classList.toggle('hidden',f.rail<=0);rail.style.setProperty('--left',f.rail/6)
    put(v.querySelector('.hp'),String(Math.ceil(f.hp)))
-   for(const hp of v.querySelectorAll('.health i'))hp.style.transform='scaleX('+f.hp/100+')'
+   v.querySelector('.health').style.setProperty('--life',f.hp/100)
+   v.querySelector('.recoverable').style.transform='scaleX('+Math.min(1,(f.hp+f.recoverable)/100)+')'
    v.querySelector('.energy i').style.transform='scaleX('+f.power/100+')'
    v.querySelector('.energy').classList.toggle('full',f.power>=100)
    v.querySelectorAll('.wins i').forEach((x,n)=>x.classList.toggle('won',game.wins[i]>n))
@@ -160,7 +177,7 @@ function hud(){
      if(num)e.animate([{scale:'1.32'},{scale:'1'}],{duration:150})
    }
  })
- $('#powers').style.opacity=game.pair[0].power>=100?'1':'.43'
+ $('#powers').classList.toggle('charged',game.pair[0].power>=100)
 }
 let last=0
 async function start(show=false){
@@ -215,7 +232,7 @@ function go(key,id){
    case 'view':view(id);break
    case 'fullscreen':full();break
    case 'help':before=state;showGuide(pair[0]);screen('help');break
-   case 'drill':drill.cycle();break
+   case 'drill':drill.cycle(game);break
    case 'back':screen(state==='help'?before:'menu');break
    case 'quit':screen('menu');break
    case 'pick':case 'practice':case 'repick':
@@ -275,7 +292,7 @@ document.addEventListener('keydown',e=>{
    if(demo)return
    held.add(k)
    const action=controls[k]
-   if(action&&action!=='guard')input.buttons.add(action)
+   if(action&&action!=='guard')tap(action)
  }else if(state==='choose'){
    if(k==='ArrowLeft'||k==='KeyA'||k==='ArrowRight'||k==='KeyD'){
      const d=k==='ArrowLeft'||k==='KeyA'?-1:1
@@ -295,6 +312,15 @@ document.addEventListener('keydown',e=>{
 })
 document.addEventListener('keyup',e=>held.delete(e.code))
 const stick=$('#stick')
+// On a slow display a quick stick flick can end before the next frame.
+// Remember its direction at the exact instant the dash button goes down.
+function tap(key){
+ if(key==='dash'&&arena){
+   controlsFrame()
+   input.dashAxis=input.axis.clone()
+ }
+ input.buttons.add(key)
+}
 function stickReset(){joy={x:0,y:0};stick.firstChild.style.transform=''}
 function drag(e){
  const b=stick.getBoundingClientRect(),x=e.clientX-b.left-b.width/2,y=e.clientY-b.top-b.width/2
@@ -309,7 +335,7 @@ for(const b of all('button[data-key]')){
  const key=b.dataset.key
  b.onpointerdown=e=>{
    e.preventDefault();b.setPointerCapture(e.pointerId);touched.add(key);b.classList.add('held')
-   if(key!=='guard')input.buttons.add(key)
+   if(key!=='guard')tap(key)
  }
  b.onlostpointercapture=()=>{touched.delete(key);b.classList.remove('held')}
 }

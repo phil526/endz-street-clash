@@ -2,6 +2,7 @@ import {musicFx} from './music_fx.js'
 import {createRushFX} from './rush_fx.js'
 import {kits} from './moves.js'
 import {styles} from './combos.js'
+import {encoreReady} from './battle.js'
 import {sonicWaves} from './sonic.js'
 // World-space energy effects. One streamed batch for all streaks, arcs and flares.
 // Colours are authored in sRGB and converted on output for the bloom pass.
@@ -517,13 +518,35 @@ export function createSpecials(T,scene) {
       let end=start.clone().addScaledVector(unit,.46);
       beam(start,end,j%2?c:snow,0,.038,0,a*.98);
     }
-    if(f.connected&&u>=f.attack.contact){
+    if((f.connected===true||f.connected==='blocked')&&u>=f.attack.contact){
       let age=clamp((u-f.attack.contact)/.31);
       let pos=f.p.clone().addScaledVector(dir,.85).addScaledVector(UP,lift?1.54:1.28);
       ring(pos,(.18+.58*age)*(heavy?1.32:1),f.connected==='blocked'?cyan:c,
         heavy?.084:.066,(1-age)*a,0,tau,side,UP);
       if(live&&finisher&&f.connected===true&&age<1)
         comboImpact(f.id,finisher,pos,dir,side,c,age,(1-age*age)*a);
+    }
+  }
+  // The comeback cue is a loose red equaliser at the shoes with embers
+  // lifting off each beat. Keep the hands easy to read during wind-up.
+  function encore(f,time,charge=0){
+    const red=[1,.054,.17],hot=[1,.55,.17],p=f.p;
+    const rate=time*7.54,beat=.5+.5*cos(rate);
+    if(p.y<.1)spill(p,red,1.37+beat*.26,.18+.15*beat+charge*.35);
+    for(let j=0;j<40;j++){
+      const a=j*tau/40+time*.71,r=.48+.053*cos(rate+6*a)+.55*charge;
+      const off=V(r*cos(a),.041,r*sin(a)).add(p);
+      const y=.027+.17*(.5+.5*sin(a*3+rate))**3+.074*rnd(j);
+      beam(off,off.clone().addScaledVector(UP,y*(1+charge*3)),j%3?red:hot,.034,.019,.83,.39);
+    }
+    for(let j=0;j<26;j++){
+      const q=(time*(.82+.59*rnd(j))+rnd(141+j))%1;
+      const a=j*2.4+q*1.83,r=.36+.21*rnd(6+j)+.2*charge;
+      const tail=p.clone().add(V(cos(a)*r,.07+q*1.86,sin(a)*r));
+      const head=tail.clone().add(V(-.043*sin(a),.04+.12*rnd(j),.043*cos(a)));
+      const bright=sin(q*Math.PI);
+      beam(tail,head,red,0,.019,.08,.94*bright);
+      orb(head,j%4?red:hot,.038+.025*charge,bright*.93);
     }
   }
   function regular(g,actors){
@@ -546,6 +569,7 @@ export function createSpecials(T,scene) {
       }
       memory.phase=f.phase;memory.time=g.time;
       if(powered)chargedHands(f,rig,g.time);
+      if(encoreReady(f)&&!g.finisher)encore(f,g.time);
       if(f.attack){
         const live=g.state==='live';
         const color=live&&!powered?strikeColors[f.id]:c;
@@ -759,6 +783,7 @@ export function createSpecials(T,scene) {
   }
   function special(s){
     let {a,b,dir,type,t}=s;
+    if(s.encore&&t<1.12)encore(s.f,s.elapsed,.2+.8*smooth(t));
     if(type!==lastType||t<prev){locked=false;}
     lastType=type;prev=t;
     if(type==='sonic'){

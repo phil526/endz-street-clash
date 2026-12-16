@@ -1,4 +1,5 @@
 import {comboMotion} from './combo_motion.js'
+import {ready,shuffle,shuffleWeight,strideLength,sidestep,splat,counter} from './footwork.js'
 import {stagePose} from './stage_pose.js'
 
 // Pose refinements in fighter-local metres (+Z forward). The existing IK solver
@@ -43,7 +44,7 @@ function fromShoulder(p,hand,s,x,y,z,w=1) {
 // Keep its outgoing pose and blend only during anticipation, before contact.
 const transitions={run:.106,idle:.105,jump:.076,dash:.052,block:.044,
   punch:.062,cross:.068,kick:.083,uppercut:.088,hit:.035,tumble:.052,
-  skid:.069,pursue:.083,hover:.118,down:.136,win:.18}
+  sidestep:.046,splat:.064,counter:.042,skid:.069,pursue:.083,hover:.118,down:.136,win:.18}
 function track(p) {
   const {root,action,time,t}=p
   let h=histories.get(root)
@@ -54,12 +55,12 @@ function track(p) {
     histories.set(root,h)
   }
   const dt=time-h.time
-  const repeat=t<h.t-.16 && (['hit','tumble','punch','cross','uppercut','kick'].includes(action))
+  const repeat=t<h.t-.16 && (['hit','tumble','counter','splat','punch','cross','uppercut','kick'].includes(action))
   if(h.last.posL && (action!==h.action || p.variant!==h.variant || repeat)) {
     save(h.source,h.last)
     h.changed=time-min(dt,.03)
     h.blend=transitions[action]??.079
-    if(action==='hit')h.kickback*=-1
+    if(action==='hit'||action==='counter')h.kickback*=-1
   }
   if(dt>0) {
     const dx=pos.x-h.pos.x,dz=pos.z-h.pos.z,d=Math.hypot(dx,dz)
@@ -72,7 +73,10 @@ function track(p) {
         h.forward=mix(h.forward,(dz*cos(yaw)+dx*sin(yaw))/d,gain)
       }
       // Lock the stride to ground travel, independent of frame rate.
-      if(action==='run')h.phase=(h.phase+(d>.0003 ? min(d/2.19,dt*2.68) : dt*2.15))%1
+      if(action==='run'){
+        const stride=mix(2.19,strideLength*root.scale.x,shuffleWeight(h.forward))
+        h.phase=(h.phase+(d>.0003 ? min(d/stride,dt*3.65) : dt*2.15))%1
+      }
     }
   }
   h.time=time;h.action=action;h.variant=p.variant;h.t=t;h.pos.copy(pos)
@@ -550,18 +554,16 @@ export function animateRig(p) {
   const h=track(p)
   const {action,time,t}=p,air=ramp(0,.38,p.root.position.y)
   switch(action) {
-    case 'idle':{
-      if(p.c?.stance!==4)break
-      // Double bounces on the beat, tapping the air with a loose lead hand.
-      const beat=sin(time*14.24),sway=sin(time*7.12)
-      p.hip-=.022+.021*beat;p.lean-=.068;p.nod+=.046*beat
-      p.roll+=.067*sway;p.turn+=.085*sway
-      p.gripL.y-=.194+.042*beat;p.gripL.z+=.125+.044*sway
-      p.gripR.y+=.006-.02*beat;p.gripR.z+=.029
-      p.elbowL.x+=.239
+    case 'idle':ready(p);break
+    case 'run':{
+      const weight=shuffleWeight(h.forward)
+      if(weight<1)run(p,h)
+      if(weight>0)shuffle(p,h,weight)
       break
     }
-    case 'run':run(p,h);break
+    case 'sidestep':sidestep(p);break
+    case 'counter':counter(p,h.kickback,air);break
+    case 'splat':splat(p);break
     case 'dash':dash(p,h);break
     case 'jump':case 'air':jump(p);break
     case 'punch':case 'cross':case 'kick':case 'uppercut':
@@ -586,7 +588,7 @@ export function animateRig(p) {
   }
   stagePose(p)
   if(h.blend>0 && time-h.changed<h.blend) {
-    const snap=action==='hit' ? .64 : action==='tumble' ? .59 : 0
+    const snap=action==='counter' ? .74 : action==='hit' ? .64 : action==='tumble'||action==='splat' ? .59 : 0
     const fade=(1-snap)*(1-ramp(0,h.blend,time-h.changed))
     blend(p,h.source,fade)
   }

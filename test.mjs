@@ -87,6 +87,85 @@ function match(training=false,player=GIGGS,rival=3){
  fight.lastHit=fight.time
  return {fight,pads,ticks,cues,results}
 }
+// Both slots get the same dodge, counter, wall and comeback opportunities.
+for(const side of [0,1]){
+ for(const scenario of ['slip','pinned','spin','counter','chip','clash']){
+   const rival=scenario==='spin'?1:3
+   const {fight,pads,ticks}=match(true,side?rival:GIGGS,side?GIGGS:rival)
+   const a=fight.pair[side],b=fight.pair[1-side],pad=pads[side],cpu=pads[1-side]
+   if(scenario==='counter'){
+     cpu.buttons.add('heavy');ticks(3);pad.buttons.add('light');ticks(33)
+     assert.equal(fight.notice.type,'counter');assert.equal(b.hp,92)
+   }else if(scenario==='clash'){
+     for(const input of pads)input.buttons.add('light')
+     ticks(35)
+     assert.equal(fight.notice.type,'clash')
+     assert.equal(a.hp+b.hp,200)
+   }else if(scenario==='chip'){
+     pad.guard=true;ticks(2);cpu.buttons.add('light');ticks(75)
+     assert.equal(a.recoverable,100-a.hp);assert.ok(a.recoverable>0)
+     pad.guard=false;pad.buttons.add('light');ticks(48)
+     assert.equal(a.hp,100);assert.equal(a.recoverable,0)
+   }else{
+     if(scenario==='pinned')a.p.z=b.p.z=4.8
+     cpu.buttons.add('heavy');ticks(10)
+     pad.axis.z=1;pad.buttons.add('dash');ticks(1);pad.axis.z=0
+     ticks(22);pad.buttons.add('light');ticks(58)
+     if(scenario==='slip'){
+       assert.equal(a.hp,100);assert.equal(b.hp,93)
+       assert.equal(fight.notice.type,'punish')
+     }else assert.ok(a.hp<100)
+   }
+ }
+ for(const axis of ['x','z'])for(const sign of [-1,1]){
+   const {fight,pads,ticks,cues}=match(false,side?3:GIGGS,side?GIGGS:3)
+   const a=fight.pair[side],b=fight.pair[1-side]
+   a.p.set(0,0,0);b.p.set(0,0,0)
+   b.p[axis]=sign*(axis==='x'?17:3.8);a.p[axis]=b.p[axis]-sign*1.1
+   const press=key=>pads[side].buttons.add(key)
+   press('heavy');ticks(56)
+   assert.equal(b.act,'splat');assert.equal(a.dashCD,0)
+   const hp=b.hp
+   press('dash');ticks(28);press('heavy');ticks(130)
+   assert.ok(b.hp<hp)
+   assert.equal(cues.filter(([k])=>k==='splat').length,1)
+ }
+ for(const id of kits.keys())for(const guard of [false,true]){
+   const rival=(id+1)%kits.length
+   const {fight,pads,ticks,cues}=match(false,side?rival:id,side?id:rival)
+   const a=fight.pair[side],b=fight.pair[1-side]
+   a.power=0;a.hp=26;pads[1-side].guard=guard
+   pads[side].buttons.add('crossfire');ticks(2);assert.equal(fight.super,null)
+   a.hp=25;pads[side].buttons.add('crossfire');ticks(1)
+   assert.ok(fight.super.encore&&a.encoreUsed)
+   ticks(640)
+   const dmg=kits[id].crossfire.dmg
+   assert.equal(b.hp,100-(guard?Math.ceil(.18*dmg):dmg+5))
+   a.power=0;pads[side].buttons.add('crossfire');ticks(2)
+   assert.equal(fight.super,null);assert.equal(cues.filter(([e])=>e==='encore').length,1)
+   fight.reset();assert.equal(fight.pair[side].encoreUsed,false)
+ }
+}
+// The fifth drill cues the player at the same instant for every opponent.
+for(const rival of kits.keys()){
+ const {fight,pads,ticks}=match(true,(rival+1)%kits.length,rival)
+ delete fight.ai
+ fight.exerciseStart('step');ticks(195)
+ // Stick flick ended before the next animation frame. Use the direction
+ // recorded on button-down even with a neutral stick on that frame.
+ pads[0].dashAxis=new Vector3(0,0,-1);pads[0].buttons.add('dash');ticks(1)
+ assert.equal(fight.pair[0].act,'sidestep')
+ assert.equal(pads[0].dashAxis,null)
+ ticks(22);pads[0].buttons.add('light');ticks(66)
+ assert.ok(fight.exercise.slipped&&fight.exercise.punished)
+ ticks(188);assert.equal(fight.exercise.slipped,false)
+ fight.exerciseStart('encore');ticks(45)
+ assert.equal(fight.pair[0].power,0)
+ pads[0].buttons.add('crossfire');ticks(1)
+ assert.ok(fight.super.encore);ticks(820)
+ assert.equal(fight.pair[0].encoreUsed,false)
+ fight.exerciseStart(null);assert.equal(fight.pair[0].hp,100)
+}
 const adlibs=cues=>cues.filter(([name])=>name==='giggs').map(([,route])=>route)
 // Exercise the rendered joints too. The combat simulation alone can't
 // detect a kick that retracts early or an invalid animation transform.
@@ -108,6 +187,10 @@ for(const [id,{book}] of styles.entries()){
    assert.ok(limb.getWorldPosition(new Vector3()).z>.8,names[id]+' '+attack.keys)
  }
  rig.root.position.y=0
+ for(const phase of [.12,.35,.68,.97]){
+   for(const variant of [-1,1])sample('sidestep',phase,{variant})
+   for(const pose of ['counter','splat','idle'])sample(pose,phase)
+ }
  for(const [type,action] of [['rush','special'],['fall','skyfall'],id===DOUBLE_E?['sonic','sonic']:['crossfire','crossfire']]){
    const move=specialFor(id,type)
    for(const t of [.35,1.1,...move.beats,1.95,2.55])sample(action,t/2.65,null,{type,t,move})
@@ -396,4 +479,4 @@ for(const id of [2,DOUBLE_E])for(const aspect of [390/844,844/390,16/9,4/3]){
  assert.ok(max>=6)
  g.reset();assert.equal(g.impacts.length,0);assert.equal(g.playback,null)
 }
-console.log(`Passed all ${names.length*5} fighter routes, ${names.length*3} special moves, ${names.length} victory poses, ${names.length*(names.length-1)} showcase pairings, movement, guards, rounds, match-winning hits, Super K.O.s, replay and camera framing.`)
+console.log(`Passed all ${names.length*5} fighter routes, ${names.length*3} special moves, ${names.length} victory poses, ${names.length*(names.length-1)} showcase pairings, sidesteps, counters, wall hits, Encore, movement, guards, rounds, match-winning hits, Super K.O.s, replay and camera framing.`)

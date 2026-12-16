@@ -92,11 +92,9 @@
 <section id="hud" class="screen" hidden aria-label="Fight">
 <div id="status"></div>
 <div id="clock"><strong>60</strong><small>ROUND 1</small></div>
-<div class="rail hidden" id="rail0"><svg><use href="#bolt"/></svg>Amped<i></i></div>
-<div class="rail hidden" id="rail1"><svg><use href="#bolt"/></svg>Amped<i></i></div>
 <div id="combo"></div>
 <div id="rivalCombo"></div>
-<button id="drill" data-go="drill" title="Next training combo (C)" aria-label="Next training combo" hidden></button>
+<button id="drill" data-go="drill" title="Next training drill (C)" aria-label="Next training drill" hidden></button>
 <div id="hint" tabindex="0" aria-label="Keyboard controls"><span><kbd>WASD</kbd> Move</span> <span><kbd>Space</kbd> Jump</span> <span><kbd>Shift</kbd> Dash</span> <span><kbd>J</kbd> Punch</span> <span><kbd>K</kbd> Kick</span> <span><kbd>L</kbd> Guard</span> <span class="specialKeys"></span></div>
 <div id="touch">
 <div id="stick"><div></div></div>
@@ -153,14 +151,14 @@
       <div><kbd>Punch</kbd> Light hit</div>
       <div><kbd>Kick</kbd> Heavy hit</div>
     </div>
-    <p><span class="keyWord">Move with WASD or the arrows. Dash into range.</span><span class="touchWord">Tap the combo in Training to switch drills.</span> Tap the next attack as each hit lands.</p>
+    <p>Up close, <span class="keyWord">press W or S + Shift</span><span class="touchWord">hold up or down + Dash</span> to sidestep. Clean punches and kicks restore pale HP.</p>
     <h3>Specials <svg><use href="#bolt"/></svg><small>Full blue bar</small></h3>
     <div class="supers">
       <div data-special="rush"><kbd class="keyWord">U</kbd><kbd class="touchWord"></kbd><b></b><span></span></div>
       <div data-special="fall"><kbd class="keyWord">I</kbd><kbd class="touchWord"></kbd><b></b><span></span></div>
       <div data-special="crossfire"><kbd class="keyWord">O</kbd><kbd class="touchWord"></kbd><b id="specialName"></b><span id="specialTip"></span></div>
     </div>
-    <p>Trade hits to refill. <b id="boost"></b> boosts damage for 6s.</p>
+    <p><b id="boost"></b> boosts damage for 6s. At 25 HP or less, use <b id="lastMove"></b> with any meter for one Encore per round.</p>
   </article>
 </div>
 </section>

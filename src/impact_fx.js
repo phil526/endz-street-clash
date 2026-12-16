@@ -1,0 +1,276 @@
+// World-space contact sparks. All trajectories sample the simulation clock:
+// on a freeze frame the camera can still orbit the same suspended fragments.
+const {sin,cos,PI}=Math,TAU=PI*2
+const clamp=x=>Math.max(0,Math.min(1,x))
+const smooth=x=>clamp(x)**2*(3-2*clamp(x))
+const kinds=new Set(['hit','guard','punish','counter','splat','evade'])
+
+export function createImpactFX(T,scene){
+ const V=()=>new T.Vector3(),up=V().set(0,1,0)
+ const fire=new T.Color(0xff6413),sun=new T.Color(0xffc133),ice=new T.Color(0x75eeff)
+ const hot=new T.Color(0xfff7cf),ember=new T.Color(0xff3524),tint=new T.Color()
+ // One draw call. A strip's axial falloff makes a bright filament inside
+ // a soft coloured envelope. Applying it on both axes gives the tip glint.
+ const cap=2048,step=10
+ const buf=new T.InterleavedBuffer(new Float32Array(cap*4*step),step).setUsage(T.DynamicDrawUsage)
+ const geo=new T.BufferGeometry(),indices=new Uint16Array(cap*6)
+ for(let j=0;j<cap;j++){
+   const n=j*4
+   indices.set([n,n+1,n+2,n+2,n+1,n+3],j*6)
+ }
+ geo.setIndex(new T.BufferAttribute(indices,1))
+ geo.setAttribute('position',new T.InterleavedBufferAttribute(buf,3,0))
+ geo.setAttribute('light',new T.InterleavedBufferAttribute(buf,4,3))
+ geo.setAttribute('shape',new T.InterleavedBufferAttribute(buf,3,7))
+ const material=new T.ShaderMaterial({
+   transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
+   blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,
+   vertexShader:`
+     attribute vec4 light;
+     attribute vec3 shape;
+     varying vec4 glow;
+     varying vec3 profile;
+     void main(){
+       glow=light;profile=shape;
+       gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+     }`,
+   fragmentShader:`
+     varying vec4 glow;
+     varying vec3 profile;
+     void main(){
+       float r=length(profile.xy);
+       float aa=clamp(fwidth(r)*.49,.026,.34);
+       float centre=1.-smoothstep(.12-aa,.12+aa,r);
+       float halo=1.-smoothstep(.015,1.,r);
+       vec3 hue=mix(glow.rgb,vec3(1.,.98,.90),profile.z*centre);
+       // Keep the hot centre additive but preserve the colour of the
+       // outer filament even over a brightly lit wall or the hit flash.
+       float body=1.-smoothstep(.16-aa,.34+aa,r);
+       float gain=glow.a*max(body,.82*halo*halo);
+       gl_FragColor=vec4(hue*gain,gain*(.81-.47*centre));
+       #include <colorspace_fragment>
+     }`
+ })
+ const sparks=new T.Mesh(geo,material)
+ sparks.visible=false;sparks.frustumCulled=false;sparks.renderOrder=47;scene.add(sparks)
+ const data=buf.array
+ const side=V(),dir=V(),centre=V(),toward=V(),axis=V(),view=V(),normal=V()
+ const a=V(),b=V(),c=V(),head=V(),tail=V(),edge=V(),hub=V(),fork=V()
+ let cursor=0,age,scale,travel,fade,seed
+ // Repeatable stream for an event. Do not use frame-dependent randomness.
+ function random(){
+   seed=(Math.imul(seed,1664525)+1013904223)>>>0
+   return seed/4294967296
+ }
+ function vertex(p,s,w,col,opacity,u,v,heat){
+   data[cursor++]=p.x+s.x*w;data[cursor++]=p.y+s.y*w;data[cursor++]=p.z+s.z*w
+   data[cursor++]=col.r;data[cursor++]=col.g;data[cursor++]=col.b;data[cursor++]=opacity
+   data[cursor++]=u;data[cursor++]=v;data[cursor++]=heat
+ }
+ // Perspective-correct strip: the normal is perpendicular to the line and
+ // to both view rays. Depth testing lets limbs pass between trails.
+ function streak(p,q,w,v,col,alpha,beta=alpha,heat=.92){
+   if(cursor>=data.length||Math.max(alpha,beta)<.008)return
+   normal.subVectors(q,p).cross(axis.subVectors(view,p)).normalize()
+   vertex(p,normal,-w,col,alpha,-1,0,heat);vertex(p,normal,w,col,alpha,1,0,heat)
+   vertex(q,normal,-v,col,beta,-1,0,heat);vertex(q,normal,v,col,beta,1,0,heat)
+ }
+ function local(out,p,x,y,z){
+   return out.copy(p).addScaledVector(dir,x*scale).addScaledVector(up,y*scale).addScaledVector(side,z*scale)
+ }
+ function flare(p,r,col,alpha,heat=.82){
+   if(cursor>=data.length||alpha<.008)return
+   normal.crossVectors(toward,up).normalize()
+   axis.crossVectors(normal,toward)
+   for(let t=-1;t<=1;t+=2){
+     edge.copy(p).addScaledVector(axis,r*t)
+     vertex(edge,normal,-r,col,alpha,-1,t,heat);vertex(edge,normal,r,col,alpha,1,t,heat)
+   }
+ }
+ function cross(p,r,col,alpha,angle){
+   flare(p,r*.41,col,alpha)
+   for(let j=0;j<4;j++){
+     const turn=angle+j*PI/2,l=j%2?r*.51:r
+     edge.copy(p).addScaledVector(dir,cos(turn)*l).addScaledVector(up,sin(turn)*l)
+     streak(p,edge,r*.083,0,col,alpha,0)
+   }
+ }
+
+ // Three speeds of sparks leave the point of contact. Their tails sample
+ // the same ballistic curve as the heads, a short time earlier.
+ function spray(count,guard,splat){
+   for(let i=0;i<count;i++){
+     const big=i%7===0,dust=i%3===1
+     const theta=random()*TAU,depth=(random()-.5)*1.42
+     const x=splat?-.26-random()*.66:(cos(theta)+.35)*(guard?-1:1)
+     const y=sin(theta)+.15,z=splat?cos(theta):depth
+     const speed=(.62+random()*1.31)*(guard?.53:1)
+     const t=.154+random()*.21+age*(1.24-age*.45)
+     const length=Math.min(.95*t,(big?.223:dust?.047:.128)*(.52+random()))*(1-age*.59)
+     const drop=(.2+random()*.69)*age**2
+     const f=fade*(.72+.28*random()),w=(big?.061:dust?.025:.044)*(.59+.61*random())*scale
+     local(head,centre,x*t*speed,y*t*speed-drop,z*t*speed)
+     local(tail,centre,x*(t-length)*speed,y*(t-length)*speed-drop*(1-length*1.6),z*(t-length)*speed)
+     const col=guard?(i%2?ice:tint):i%4===0?tint:i%4===1?fire:sun
+     streak(tail,head,w*.069,w,col,.46*f,f)
+     if(!dust)flare(head,w*(big?1.28:.9),i%3?col:hot,f)
+   }
+ }
+
+ // A curved launch streak tapers at the root then breaks into a pin of
+ // light. The forked tips fan out in front of the recoiling fighter.
+ function lashes(count,punish,guard){
+   const k=1-smooth((age-.08)/.65)
+   if(k<.01)return
+   for(let j=0;j<count;j++){
+     const sign=j%2?-1:1
+     const backward=guard||(punish?j%4>=2:j%4===1)
+     const right=backward?-1:1
+     const bend=sign*(.21+.58*random()),z=.42*random()-.07
+     const twist=.67+random()*.73,reach=(.76+random()*.91)*(guard?.62:1)
+     const col=guard?ice:punish&&j%2?sun:j%3?tint:fire
+     let w=0,energy=0
+     for(let i=0;i<=10;i++){
+       const u=i/10,d=(.68+travel*.94)*reach*(.026+u*.92+age*.49)
+       const h=punish?-sign*(.82-.047*j):bend
+       local(b,centre,right*d,h*d*(punish?1.08:1.43-1.03*u*twist),z*d*sin(PI*.88*u))
+       const width=(j<2?.149:.081)*sin(PI*u)*scale
+       const amp=k*(.31+.67*sin(PI*u))
+       if(i)streak(a,b,w,width,col,energy,amp,.86)
+       a.copy(b);w=width;energy=amp
+     }
+   }
+ }
+
+ // Broken, angled pressure fronts. A radial offset and a slow change in
+ // pitch keep the bands spatially separate as they spin away from contact.
+ function disc(radius,slope,phase,length,width,col,amp,pan=0){
+   if(amp<.01)return
+   const n=Math.ceil(length*8)
+   let w=0
+   for(let i=0;i<=n;i++){
+     const u=i/n,d=phase+u*length,r=radius*(1+.047*sin(u*PI))
+     local(b,centre,pan+r*cos(d)*sin(slope),r*sin(d),r*cos(d)*cos(slope))
+     const size=width*scale*sin(u*PI)
+     if(i)streak(a,b,w,size,col,amp,amp,.83)
+     w=size;a.copy(b)
+   }
+ }
+ function shield(){
+   const r=.47+.39*travel
+   for(let i=0;i<3;i++){
+     const d=i*TAU/3+age*3.4
+     disc(r,.04,d,2.08,.099,ice,fade)
+     disc(r*.89,.04,d+.42,1.12,.048,tint,fade,-.034)
+   }
+   for(let i=0;i<12;i++){
+     const d=i*TAU/12+age*.84,x=cos(d),y=sin(d)
+     local(a,centre,.02,r*y,r*x)
+     local(b,centre,-.047,r*1.13*y,r*1.13*x)
+     streak(a,b,.038,.018,ice,fade,0)
+   }
+ }
+ function fracture(count,splat,punish){
+   const amp=1-smooth((age-.12)/.71)
+   if(amp<.01)return
+   const pulse=sin(age*33)*.08
+   for(let j=0;j<count;j++){
+     const theta=j*2.399+random()*.46
+     const radius=(.54+random()*.63)*(.64+1.23*travel)
+     const x=splat?-.23:cos(theta),y=sin(theta),z=splat?cos(theta):.45-random()*.74
+     const col=splat?fire:punish?sun:j%2?tint:ember
+     a.copy(centre)
+     for(let i=1;i<=10;i++){
+       const u=i/10,k=u*radius,off=(random()-.5)*.23+pulse*sin(theta+i)
+       local(b,centre,x*k+off*y,y*k+off*(splat?z:-x),z*k-.52*off)
+       const w=scale*(.02+.039*(1-u))
+       streak(a,b,w,w*.9,col,amp,amp*(1-.68*u))
+       if(i===4||i===7){
+         local(fork,a,x*.17+y*.16,y*.17-(splat?z:x)*.16,z*.21)
+         local(c,fork,x*.09,y*.16,z*.11)
+         streak(a,fork,w*.71,w*.45,col,amp*.73)
+         streak(fork,c,w*.45,0,col,amp*.73,0)
+       }
+       a.copy(b)
+     }
+     if(j%3===0)cross(a,scale*.113,col,amp,theta)
+   }
+ }
+ function pressure(counter,punish,splat){
+   const r=.46+travel*.89,amp=1-smooth((age-.05)/.61)
+   const spin=age*5.32+random()*PI
+   const col=punish?sun:splat?fire:counter?ember:tint
+   for(let i=0;i<2;i++){
+     const d=spin+i*PI
+     disc(r,splat?-.11:.24,d,punish?.96:2.57,.107,col,amp)
+     if(!punish)disc(r*1.071,splat?0:.19,d+.68,1.96,.04,hot,amp,.02)
+     if(counter||punish||splat){
+       const angle=splat?.16:punish?-.86:-.37
+       disc(r*1.17,angle,-spin+i*PI,2.48,.076,tint,amp,-.088)
+     }
+   }
+   if(counter||splat||punish)fracture(splat?13:counter?8:5,splat,punish)
+ }
+ function slip(){
+   // The supplied direction is the actual sidestep, often nearly end-on
+   // to the camera. Bow the wake outwards and trail it along that line.
+   const start=.46+.98*age
+   for(let j=0;j<6;j++){
+     const h=.16*j-.38,sign=j%2===0?1:-1
+     let w=0
+     for(let i=0;i<=18;i++){
+       const u=i/18
+       const arc=sin(u*2.08+.7*j+.43)
+       local(b,centre,start-u*1.53,h+arc*.16,sign*(.31+.48*sin(PI*u)))
+       const width=(j%3===0?.093:.058)*sin(u*PI)
+       if(i)streak(a,b,w,width,j%2?ice:tint,fade*.69)
+       a.copy(b);w=width
+     }
+   }
+ }
+ function contact(event,camera){
+   const {kind,p}=event
+   const guard=kind==='guard',splat=kind==='splat',counter=kind==='counter',punish=kind==='punish'
+   const heavy=counter||punish||splat||event.scale>1.15
+   seed=Math.floor((event.seed||0)*240871)
+   tint.set(event.color)
+   age=clamp(event.t/event.life)
+   fade=1-smooth((age-.06)/.94)
+   travel=age*(2-age)
+   scale=Math.min(1.52,event.scale||1)
+   toward.subVectors(view,p).normalize()
+   if(event.dir)dir.copy(event.dir).setY(0)
+   else dir.setFromMatrixColumn(camera.matrixWorld,0).setY(0)
+   if(dir.lengthSq()<1e-6)dir.set(1,0,0)
+   dir.normalize()
+   side.set(-dir.z,0,dir.x)
+   centre.copy(p)
+   if(kind==='evade'){slip();return}
+   hub.copy(centre).addScaledVector(toward,.21)
+   const core=guard?ice:counter?ember:splat?fire:punish?sun:tint
+   const energy=(1-age)**3
+   cross(hub,scale*(guard?.49:.84),core,energy,random()*.68-.34)
+   flare(hub,scale*.48,core,energy*.43,.4)
+   if(guard)shield()
+   else if(heavy)pressure(counter,punish,splat)
+   // Separate random streams keep trajectories stable as the disc fades.
+   seed=Math.floor((event.seed||0)*789123)
+   spray(guard?37:heavy?117:77,guard,splat)
+   if(!splat)lashes(guard?3:punish?6:heavy?7:4,punish,guard)
+ }
+
+ return function update(g,camera){
+   sparks.visible=false
+   if(g.super||g.finisher?.special||!g.particles.length)return
+   cursor=0
+   view.copy(camera.position)
+   for(let i=g.particles.length-1;i>=0&&cursor<data.length;i--){
+     const event=g.particles[i]
+     if(kinds.has(event.kind)&&event.t<event.life)contact(event,camera)
+   }
+   if(!cursor)return
+   sparks.visible=true
+   geo.setDrawRange(0,cursor/(4*step)*6)
+   buf.clearUpdateRanges();buf.addUpdateRange(0,cursor);buf.needsUpdate=true
+ }
+}

@@ -1,6 +1,6 @@
 # ENDZ — Street Clash
 
-A single-player 3D anime fighter on a fictionalised Brixton high street. Fight a CPU opponent on three difficulty levels or practise against a stationary rival in Training. The first fighter to win two 60-second rounds takes the match.
+A single-player 3D anime fighter on a fictionalised Brixton high street. Fight a CPU opponent on three difficulty levels or practise combos, sidesteps and comebacks in Training. The first fighter to win two 60-second rounds takes the match.
 
 ## Play
 
@@ -16,6 +16,7 @@ On Fighter Select, choose a portrait for the highlighted side. Select the large 
 | --- | --- |
 | WASD or arrows | Move relative to the camera |
 | Shift | Dash in a chosen direction, or release movement and tap Shift to chase a distant rival |
+| W or S + Shift | Sidestep at close range. On a phone, push up or down on the stick and tap Dash |
 | Space | Jump or pursue a launched rival |
 | J | Punch |
 | K | Kick |
@@ -27,11 +28,26 @@ On Fighter Select, choose a portrait for the highlighted side. Select the large 
 | Esc or P | Pause or resume |
 | M or F | Toggle sound or fullscreen |
 
-Each special spends a full blue bar. Every round starts fully charged. Land hits or take damage to recover energy. Training restores the bar quickly. The Amped gauge counts down during regular combat. On touchscreens, use the matching on-screen controls.
+Every round starts with a full blue bar. Specials normally spend the whole bar. Land hits or take damage to recover energy. Training restores the bar quickly except during the Encore drill. The Amped gauge counts down during regular combat. On touchscreens, use the matching on-screen controls.
 
 **Sonic Shout** sends two waves towards the opponent on “Ooooh, ooooh” and launches them on the last syllable of “dirt-t-t-y!” The final blast deals 31 damage, reduced to 6 on guard. The move works on the ground and in the air. The captions follow the same timing with sound on or off. The line uses an original synthetic performance made with an ElevenLabs stock voice. D Double E did not record the audio.
 
 The match-winning hit triggers slow motion for either fighter. Regular strikes get a 1.1-second close-up before the K.O. Super finishes stretch the impact to 1.8 seconds with a camera move, shockwaves and a musical sting unique to each special. Earlier round wins, timeouts and Training keep their usual timing.
+
+## Close combat and Encore
+
+**Sidestep and punish.** Up close, hold **W** or **S** and tap **Shift** as the rival starts a straight attack. A successful dodge slows the action for a beat. Tap **J** as you slip past to punish the miss. Leave room to move at the edge of the street. A hook or spinning kick can follow a sidestep.
+
+| What you see | What happened |
+| --- | --- |
+| Counter Hit | You interrupted the wind-up of a regular attack for 3 extra damage. |
+| Punish | You caught a recovering opponent after a miss or block for 2 extra damage. |
+| Clash | Two regular attacks landed on the same simulation step. Both fighters recoil without taking damage. |
+| Wall Hit | A grounded knockback sent the rival into a street barrier. Dash straight in to extend the combo. A second wall stun needs a break in the pressure. |
+| Pale health | You lost health while guarding. Land clean punches or kicks to recover up to half the base damage of each hit, rounded up. |
+| Encore | At 25 HP or below, the red cue unlocks one enhanced **O** per round. The move uses whatever energy you have, even at zero. An unguarded Encore deals 5 extra damage. Blocking it still uses up the chance. |
+
+In **Training**, press **C** four times or tap the drill strip four times to practise the sidestep. Watch for **Step now!**, then dodge and punch. The rival repeats the attack until you switch drills. Press **C** once more to try Encore with 25 HP and an empty bar. Both situations reset automatically.
 
 ## Specials and victory poses
 
@@ -51,7 +67,7 @@ Giggs stomps a gold skyline across the road. Big Narstie's clap sends three shoc
 
 ## Fighter combos
 
-Open **Moves** in Fighter Select or **Controls & combos** while paused. Tap a fighter's name or use the left and right arrows to browse. In **Training**, the strip lights up on each landed hit and turns green when you complete the drill. Tap the strip or press **C** to cycle through air slam, air knockback, ground knockback and Remix. Each Remix is a new ground string with a different opening or second strike.
+Open **Moves** in Fighter Select or **Controls & combos** while paused. Tap a fighter's name or use the left and right arrows to browse. In **Training**, the strip lights up on each landed hit and turns green when you complete the drill. Tap the strip or press **C** to cycle through air slam, air knockback, ground knockback, Remix, sidestep and Encore. Each Remix is a ground string with a different opening or second strike.
 
 Dash into range and tap the next button as each hit lands. A block, miss or long pause breaks the string. To take a combo into the air, land the launcher, press **Space** to chase and tap either air string. On touchscreens, use **Punch** for J, **Kick** for K and **Jump** for Space.
 
@@ -92,6 +108,7 @@ Open `dist/index.html`. The build embeds all runtime resources. No game server i
 - Character geometry lives in `src/fighters.js`, `src/fighter_crew.js`, `src/fighter_detail.js` and `src/double_e.js`. Poses, shading and secondary motion are in `src/motion.js` and `src/fighter_ink.js`. Combo choreography is in `src/combo_motion.js`.
 - `src/moves.js` defines the 21 specials and their contact times. `src/travel.js` positions both fighters and `src/stage_pose.js` animates the attacks and victory gestures.
 - `src/arena.js` connects the scene to the camera, lighting and post-processing in `src/camera.js`, `src/shadow.js` and `src/film.js`.
+- `src/footwork.js` adds evasions and stance changes. `src/impact_fx.js` renders the contact sparks, `src/boundary.js` draws the reactive street barriers and `src/ringside.js` handles round introductions and combat feedback.
 - The street modules contain London architecture, moving spectators, transport and wet road materials. `src/damage.js` handles breakable scenery.
 - `src/specials.js`, `src/rush_fx.js`, `src/music_fx.js`, `src/sonic.js` and `src/ink.js` draw world and screen effects. `src/knockout.js` handles the final camera shots and K.O. lettering.
 - `src/portraits.js`, `src/index.html`, `src/game.css` and `src/main.js` control fighter selection, the gallery, menus and input.

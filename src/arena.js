@@ -7,6 +7,8 @@ import {createFighter} from './fighters.js'
 import {buildStreet} from './street.js'
 import {createSpecials} from './specials.js'
 import {createInk} from './ink.js'
+import {createImpactFX} from './impact_fx.js'
+import {createBoundary} from './boundary.js'
 
 const clamp=T.MathUtils.clamp
 function skyline(scene,image){
@@ -31,6 +33,7 @@ export function createArena(el,overlay,art){
  const light=streetLight(scene,sky),post=film(renderer,software)
  const damage=createDamage(T,scene),{frame,right}=director(camera)
  const powers=createSpecials(T,scene),ink=createInk(overlay,camera,art)
+ const impacts=createImpactFX(T,scene),boundary=createBoundary(T,scene)
  const actors=new Map(),shadows=[makeShade(scene),makeShade(scene)]
  let size=0,quality=software?.54:1,frames=0,totalTime=0
  function resize(){
@@ -73,7 +76,7 @@ export function createArena(el,overlay,art){
        if(q<1){act=s.guard?'block':'hit';phase=q}
      }
      const attack=act===f.act?f.attack:null
-     rig.pose(act,phase,g.time+.28*f.id,attack?.variant,attack,cast)
+     rig.pose(act,phase,g.time+.28*f.id,act==='sidestep'?f.stepSide:attack?.variant,attack,cast)
      rig.setFlash(f.flash)
      shadows[i](f,rig)
      return rig
@@ -84,6 +87,8 @@ export function createArena(el,overlay,art){
    damage(g,g.finisher?Math.max(0,g.time-previousTime):dt)
    previousTime=g.time
    powers(s,g,rigs)
+   boundary(g,camera)
+   impacts(g,camera)
    post.render(scene,camera,g,light(g,rigs))
    ink(g,actors)
    if(dt>.001&&dt<.1&&quality>.6){
