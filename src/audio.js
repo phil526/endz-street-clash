@@ -314,8 +314,8 @@ export function createAudio() {
 
   function giggsCombo(route,t) {
     if (!adlibs || line || adlib || current!=='battle') return;
-    // Four one-second slots in giggs.mp3. Alternate the low Uummm and Uh
-    // on the ground, with a separate Uummm and Yeah for aerial finishes.
+    // Four one-second slots in giggs.mp3. Each pair alternates Mmm and Uh,
+    // with separate performances for ground and aerial finishes.
     const air = route==='air' || route==='alt';
     const slot = air ? 2 + airTake++ % 2 : groundTake++ % 2;
     const bus = gain(1,fx), source = ctx.createBufferSource();
@@ -331,7 +331,7 @@ export function createAudio() {
     // The punch comes through first, then the voice over the fading hit.
     duck.gain.cancelScheduledValues(t);
     duck.gain.setTargetAtTime(.28,t,.012);
-    duck.gain.setTargetAtTime(1,t+(slot===1 ? .43 : .78),.12);
+    duck.gain.setTargetAtTime(1,t+(slot%2 ? .43 : .78),.12);
     source.start(t+.035,slot,1);
   }
 

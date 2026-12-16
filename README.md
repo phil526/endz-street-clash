@@ -51,7 +51,7 @@ Dash into range and tap the next button as each hit lands. A block, miss or long
 
 **Giggs's ad-libs** play on the last hit of a clean combo for either the player or the CPU. In Training, dash into range and land **J J J** for Peckham Pressure. For the six-hit High Rise combo, land **J J K**, press **Space** to chase, then land **J J K** in the air. The launcher saves the line for the air finisher unless it knocks the opponent out. Blocked hits, misses and multi-hit specials stay silent on the vocal track.
 
-Ground and air finishes each alternate between two takes. The ad-libs use an original synthetic ElevenLabs stock voice. No song samples were used.
+Ground and air finishes each alternate between **“Mmm”** and **“Uh!”** with separate takes for each pair. The ad-libs use an original synthetic ElevenLabs stock voice. No song samples were used.
 
 ## Arena and rendering
 
