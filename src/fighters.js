@@ -500,7 +500,7 @@ export function createFighter(T, id=0) {
     return end;
   }
 
-  function pose(action='idle',phase=0,time=0,variant){
+  function pose(action='idle',phase=0,time=0,variant,attack,special){
     const t=clamp(phase),beat=sin(time*5+id*2.2),bob=sin(time*10+id*4.4);
     let hip=.91+bob*.013,lean=.138+.025*beat,roll=-.047,turn=-.635+.055*beat,
       waist=-.49,look=0,nod=.048,dx=0,dz=.018*beat,tilt=0;
@@ -677,7 +677,7 @@ export function createFighter(T, id=0) {
       if(action!=='kick')at(posR,-.183,.295,-.423,airborne);
       toeL.x+=.376*airborne;toeR.x+=.41*airborne;
     }
-    ;({hip,lean,roll,turn,waist,look,nod,dx,dz,tilt}=animateRig({root,id,c,build,action,variant,t,time,hip,lean,roll,turn,waist,look,nod,dx,dz,tilt,posL,posR,gripL,gripR,toeL,toeR,elbowL,elbowR,kneeL,kneeR}))
+    ;({hip,lean,roll,turn,waist,look,nod,dx,dz,tilt}=animateRig({root,id,c,build,action,variant,attack,special,t,time,hip,lean,roll,turn,waist,look,nod,dx,dz,tilt,posL,posR,gripL,gripR,toeL,toeR,elbowL,elbowR,kneeL,kneeR}))
     pelvis.position.set(dx,hip,dz);pelvis.rotation.set(tilt,waist,0,'YXZ');
     chest.position.copy(pelvis.position);chest.rotation.set(lean,turn,roll,'ZXY');
     const recoil=(action==='punch'||action==='cross'||action==='uppercut'||action==='kick'||action==='special')?sin(t*5*pi)*sin(pi*t):0;
@@ -714,8 +714,8 @@ export function createFighter(T, id=0) {
       }
     }
   }
-  function animate(action,phase,time,variant){
-    pose(action,phase,time,variant);
+  function animate(action,phase,time,variant,attack,special){
+    pose(action,phase,time,variant,attack,special);
     update(action,phase,time);
   }
   animate('idle',0,0);

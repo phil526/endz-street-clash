@@ -1,4 +1,4 @@
-import {lastShot} from './knockout.js'
+import {lastShot,winnerCamera} from './knockout.js'
 import * as T from 'three'
 const V=(...p)=>new T.Vector3(...p),mix=T.MathUtils.lerp,clamp=T.MathUtils.clamp
 const ease=(a,b,x)=>T.MathUtils.smoothstep(x,a,b)
@@ -79,7 +79,11 @@ export function director(camera){
    aim.addScaledVector(vertical,shift)
    normal.addScaledVector(vertical,shift).addScaledVector(away,extra)
    const s=g.super,origin=normal.clone(),freeAim=aim.clone(),freeFov=fov
-   if(g.finisher){
+   const victory=!g.finisher&&g.state==='outro'&&g.winner>=0&&g.age>=.65
+   if(victory){
+     const lens=winnerCamera(g.pair[g.winner],origin,aim,aspect,g.age-.65)
+     fov=lens[0];roll=lens[1]
+   }else if(g.finisher){
      const lens=lastShot(g.finisher,origin,aim,aspect,right)
      fov=lens[0];roll=lens[1]
    }else if(s?.type==='sonic'){
@@ -111,7 +115,7 @@ export function director(camera){
        fov=mix(portrait?61:51,freeFov,out);roll=(.086-.27*k)*(1-out)
      }
    }else if(s){
-     const {t,a:hero,b:victim,type,dir}=s
+     const {t,a:hero,target,type,dir}=s,id=s.f.id,victim=target.p
      const side=V(-dir.z,0,dir.x),fall=type==='fall',cross=type==='crossfire'
      let out=0
      if(t<1.15){
@@ -120,39 +124,43 @@ export function director(camera){
        const ang=fall?.83-q*1.19:cross?-.68+q*.83:-.99+q*1.36
        const lens=fall?3.12+.86*q:cross?4.34-1.29*q:3.43-1.05*q
        aim.copy(hero);aim.y+=fall?1.17+.17*q:cross?1.04:1.14+.21*q
-       origin.copy(hero).add(yawed(dir,side,ang,lens*pov))
+       const bias=[-.11,.19,.33,-.23,.13,-.31,.16][id]
+       origin.copy(hero).add(yawed(dir,side,ang+bias,lens*Math.sqrt(pov)))
        origin.y+=fall?.48+.38*Math.sin(q*3):cross?1.66-1.1*q:.56+.58*q
        roll=fall?-.11+.13*q:cross?.064-.08*q:.163-.2*q
        fov=portrait?52:fall?45:cross?44:46
      }else if(t<1.95){
        const k=(t-1.15)/.8
-       if(fall){
-         aim.copy(victim);aim.y+=1+16*(1.95-t)
-         origin.copy(aim).add(yawed(dir,side,.58-1.29*k,(5.55+2.9*k*k)*pov))
-         origin.y=Math.max(.73,aim.y-3.24+7.55*k*k)
-         fov=55+k*9;roll=.19-.355*k
-       }else if(cross){
-         aim.copy(victim);aim.y+=.92
-         origin.copy(aim).add(V(.3,(26-6.7*k)*pov,4.3-4*k))
-         fov=58;roll=.37-.78*k
+       const width=hero.distanceTo(victim)
+       if(fall||cross){
+         // Follow the direction of the track. A low street-level angle reads
+         // a floor wave and a high arc gives the spinning discs room to move.
+         const sweep=[.38,-.79,.22,-.21,.67,-.54,.43][id]
+         const theta=1.59+sweep*(k-.48)+(fall?.21:-.16)
+         const high=[.44,1.23,-.31,.12,.89,.52,.33][id]
+         const lens=((fall?2.81:2.56)+width*.72-.24*k)*pov
+         aim.copy(hero).lerp(victim,.48);aim.y+=fall?1.24:1.36
+         origin.copy(aim).add(yawed(dir,side,theta,lens))
+         origin.y+=high+(fall?1.26-1.88*k:.63*k-.2)
+         fov=portrait?58:fall?50:48;roll=sweep*(.15-.28*k)
        }else{
-         aim.copy(hero).lerp(victim,.5);aim.y+=1.09
-         const width=hero.distanceTo(victim)
-         origin.copy(aim).addScaledVector(side,(3.33+width*.61-k*.96)*pov).addScaledVector(dir,-1.42+2*k)
-         origin.y+=.32-.7*k
-         roll=.175-.31*k;fov=48
+         aim.copy(hero).lerp(victim,.5);aim.y+=1.1
+         const angle=1.92-.46*k+[.05,.21,-.22,.26,-.17,.09,-.13][id]
+         origin.copy(aim).add(yawed(dir,side,angle,(3.11+width*.64-k*.69)*Math.sqrt(pov)))
+         origin.y+=.38-.72*k
+         roll=.105-.21*k;fov=portrait?54:46
        }
      }else{
        const k=clamp((t-1.95)/.7,0,1)
-       if(fall){
-         aim.copy(victim);aim.y+=3.25+1.85*k
-         const x=victim.x>0?-1:1
-         origin.copy(aim).add(V(x*(14.5+3*k)*pov,6.4+5.4*k,3.8-3.1*k))
-         fov=57;roll=-.055+.09*k;out=ease(.57,1,k)
-       }else if(cross){
-         aim.copy(victim);aim.y+=1.46
-         origin.copy(aim).addScaledVector(side,(9.7+4*k)*pov).addScaledVector(dir,-5)
-         origin.y+=13.1-9.3*k;fov=60;roll=-.23+.35*k;out=ease(.5,1,k)
+       if(fall||cross){
+         const spread=hero.distanceTo(victim)
+         aim.copy(hero).lerp(victim,fall?.55:.51);aim.y+=1.19
+         const scale=fall?Math.sqrt(pov):pov
+         const lens=(2.74+spread*(fall?.93:.68))*scale
+         const angle=fall?1.75+.39*k:1.49+.89*k
+         origin.copy(aim).add(yawed(dir,side,angle,lens))
+         origin.y+=fall?.22+2.65*k:.64+2.87*k
+         fov=portrait?59:fall?55:52;roll=.072-.18*k;out=ease(.43,1,k)
        }else{
          aim.copy(hero).lerp(s.target.p,.44);aim.y+=1.14
          origin.copy(hero).addScaledVector(dir,-3.7*pov).addScaledVector(side,2.2*pov)
@@ -163,11 +171,12 @@ export function director(camera){
      }
    }
    origin.z=clamp(origin.z,-12,12);origin.x=clamp(origin.x,-27,27);origin.y=Math.max(origin.y,.29)
-   // The sonic waves travel through both fighters. Keep their silhouettes in
+   // Track both ends of an attack. Keep the silhouettes in
    // the same shot even when the street edge limits the normal camera dolly.
-   if(s?.type==='sonic'&&s.t>=.43){
+   if(s&&s.t>=(s.type==='sonic'?.43:1.15)){
      const axis=origin.clone().sub(aim).normalize()
-     const across=V(axis.z,0,-axis.x).normalize(),up=V().crossVectors(axis,across)
+     const across=V(axis.z,0,-axis.x).normalize().applyAxisAngle(axis,roll)
+     const up=V().crossVectors(axis,across)
      const tan=Math.tan(fov*Math.PI/360)
      let pull=0
      for(const p of [a,b])for(const height of [.1,1.98]){
@@ -184,7 +193,7 @@ export function director(camera){
    camera.lookAt(aim);camera.rotateZ(roll);camera.updateMatrixWorld()
    // At the pavement the camera stops behind the last visible foreground
    // object. Widen its lens for large height differences on narrow screens.
-   if(!s&&!g.finisher){
+   if(!s&&!g.finisher&&!victory){
      let slope=0
      for(const p of [a,b])for(let h of [-.04,2.02]){
        const edge=p.clone();edge.y+=h

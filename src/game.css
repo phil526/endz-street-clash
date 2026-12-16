@@ -115,7 +115,8 @@ h2,#loading strong{font:calc(5.3 * var(--u))/1 Anton;text-transform:uppercase;le
 .rail i{position:absolute;left:9%;right:12%;bottom:.25em;height:.24em;background:#564556}
 .rail i:after{content:'';position:absolute;inset:0;transform-origin:left;transform:scaleX(var(--left,1));background:linear-gradient(90deg,#ff7600,#ffff34)}
 #rail1 i:after{transform-origin:right}
-#hint{position:absolute;bottom:2.1%;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:1.35em;text-transform:uppercase;white-space:nowrap;font-size:min(1.15em,1.58vw);letter-spacing:.025em;padding:.63em 2em;background:#0a0916eb;clip-path:polygon(2% 0,100% 0,98% 100%,0 100%);pointer-events:auto}
+#hint{position:absolute;bottom:2.1%;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:1.1em;text-transform:uppercase;white-space:nowrap;font-size:min(1.15em,1.18vw);letter-spacing:.025em;padding:.63em 2em;background:#0a0916eb;clip-path:polygon(2% 0,100% 0,98% 100%,0 100%);pointer-events:auto}
+#hint .specialKeys{display:flex;gap:1.1em}
 #hint kbd{margin-right:.17em;color:var(--ink);background:#fff;box-shadow:0 .13em #898998;border:0}
 #hint span:last-child kbd{background:#6de9ff;box-shadow:0 .13em #0c8ae2}
 #stage:not(.cinema) #hud:has(#callout:empty) #hint:not(:hover,:focus){opacity:0;transition:opacity .3s ease 4s}
@@ -142,7 +143,7 @@ h2,#loading strong{font:calc(5.3 * var(--u))/1 Anton;text-transform:uppercase;le
   #touch button{border:1.5px solid #fffe;background:#0c0a18ab;width:4.1em;height:4.1em;border-radius:100%}
   #buttons button:nth-child(4),#buttons button:nth-child(5){background:var(--gold);color:#090914}
   #powers{bottom:54%}
-  #powers button{width:4.85em;height:2.4em;transform:skew(-9deg);border-radius:0;color:#acefff}
+  #powers button{width:5.7em;height:2.4em;transform:skew(-9deg);border-radius:0;color:#acefff}
   #touch button.held{transform:scale(.9);background:#fff;color:var(--ink)}
   #stage[data-state=game] #utility{font-size:max(13px,1.55vw)}
 }
@@ -198,7 +199,7 @@ h2,#loading strong{font:calc(5.3 * var(--u))/1 Anton;text-transform:uppercase;le
   #stick{bottom:16%}
 }
 #choose{background:linear-gradient(125deg,#03071ee0,#121020d4 47%,#070518e8),repeating-linear-gradient(105deg,transparent 0 5px,#08081e38 5px 7px);backdrop-filter:blur(5px)}
-#choose h2{font-size:calc(4 * var(--u));top:4.6%}
+#choose h2{font-size:calc(4 * var(--u));top:4.6%;width:max-content;margin-inline:auto}
 #matchup{position:absolute;top:17.5%;bottom:47%;width:calc(68 * var(--u));left:50%;transform:translateX(-50%);display:flex;align-items:stretch;justify-content:space-between}
 #matchup>span{position:absolute;z-index:1;top:40%;left:50%;transform:translate(-50%,-50%) rotate(-8deg);font:calc(8 * var(--u)) Brush;text-shadow:.06em .12em var(--ink);paint-order:stroke fill;-webkit-text-stroke:.11em var(--ink);pointer-events:none}
 .pickSide{position:relative;width:49%;--team:var(--gold);transform:skew(-8deg);border:.15em solid #fbfaff;box-shadow:.37em .4em 0 #070612;overflow:hidden;background:#090916}
@@ -211,6 +212,14 @@ h2,#loading strong{font:calc(5.3 * var(--u))/1 Anton;text-transform:uppercase;le
 .pickSide.active{border-color:var(--team);outline:.13em solid var(--team)}
 .pickSide.active div,.pickSide.active small{background:var(--team);color:var(--ink)}
 .pickSide.cpu.active div,.pickSide.cpu.active small{color:white}
+.genre{
+ display:flex;align-items:center;gap:.4em;background:#080817ed;position:absolute;left:0;bottom:100%;
+ padding:.37em 1.05em .38em .98em;font-size:.51em;letter-spacing:.055em;color:#fff;
+ clip-path:polygon(0 0,94% 0,100% 100%,0 100%)
+}
+.genre svg{width:1.65em;color:var(--accent)}
+.genre em{font-style:normal}
+.cpu .genre{left:auto;right:0;clip-path:polygon(6% 0,100% 0,100% 100%,0 100%)}
 #roster{position:absolute;left:50%;top:57%;height:15.3%;display:flex;gap:.35em;transform:translateX(-50%) skew(-7deg)}
 #roster button{position:relative;aspect-ratio:1;flex-shrink:0;height:100%;border:.09em solid #eeeeff95;background:#0b0a13;overflow:hidden;box-shadow:.25em .3em 0 #02051a}
 #roster canvas{width:100%;height:100%;transform:skew(7deg) scale(1.13)}
@@ -221,15 +230,21 @@ h2,#loading strong{font:calc(5.3 * var(--u))/1 Anton;text-transform:uppercase;le
 #roster button[data-player="1"]:after{content:'CPU';color:#fff}
 #roster button:focus-visible,#roster button:hover{outline:.16em solid #fff}
 #signature{
- position:absolute;left:50%;top:77.8%;transform:translate(-50%,-50%) skew(-8deg);padding:.34em 1em;
- display:flex;align-items:center;gap:.36em;color:#65faff;background:#0a0916eb;
+ position:absolute;left:50%;top:77.8%;transform:translate(-50%,-50%) skew(-8deg);padding:.42em .8em;
+ gap:.45em;color:white;background:#0a0916ed;
  font:calc(1.36 * var(--u))/1 Heavy;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap
 }
-#signature kbd{margin-left:.33em;color:var(--ink);background:#65faff;box-shadow:0 .12em #2386b4;font:.94em Heavy;border:0}
-#signature kbd:last-child{display:none}
-@media(pointer:coarse),(max-width:780px){
- #signature kbd:first-of-type{display:none}
- #signature kbd:last-child{display:inline-flex}
+#signature b,#signature svg{color:var(--gold)}
+#signature b{font-weight:400}
+#signature>span{display:flex;align-items:center}
+#signature span span{display:flex;gap:.42em;align-items:center;padding:0 .79em;border-right:1px solid #ffffff48}
+#signature span span:last-child{border:0}
+#signature kbd{color:var(--ink);background:var(--accent);font:.94em Heavy;border:0;box-shadow:none}
+#signature:focus-visible,#signature:hover{outline:.09em solid var(--accent)}
+@media(pointer:coarse){
+ #signature kbd{display:none}
+ #signature span span{padding:.22em .76em}
+ #signature span span:first-child{border-left:1px solid #ffffff48}
 }
 #fightSetup{flex-direction:row;top:auto;bottom:9%;gap:calc(2.1 * var(--u))}
 #fightSetup .bar{width:calc(22 * var(--u));height:calc(4.25 * var(--u));margin:0}
@@ -238,13 +253,16 @@ h2,#loading strong{font:calc(5.3 * var(--u))/1 Anton;text-transform:uppercase;le
   #matchup{width:86vw}#roster{height:min(9.6vw,15vh)}
 }
 @media(orientation:portrait){
-  #choose h2{top:12%}
+  #choose h2{top:13%}
   #matchup{width:90%;top:23%;height:22%}
   .pickSide div{font-size:min(3.9vw,2.9vh);padding:.41em .15em;gap:.27em;justify-content:center}
+  .genre{font-size:.73em;padding:.31em .95em}
   #roster{--tile:min(17.5vw,10vh);top:47.6%;width:calc(4 * var(--tile) + 6vw);height:auto;justify-content:center;flex-wrap:wrap;gap:1.1vh 1.7vw}
   #roster button{width:var(--tile);height:var(--tile)}
   #roster button:after{font-size:min(3vw,2vh)}
-  #signature{top:71.3%;font-size:min(3.6vw,1.55vh)}
+  #signature{top:71.8%;font-size:min(3.1vw,1.65vh)}
+  #signature span span{padding-inline:.5em}
+  #signature kbd{min-width:1.25em;padding:0 .16em}
   #fightSetup{flex-direction:column;bottom:9%;gap:3vh}
   #fightSetup .bar{width:58vw;height:6vh;font-size:5.6vw}
   .difficulty{font-size:min(4vw,3vh)}
@@ -315,7 +333,7 @@ h2,#loading strong{font:calc(5.3 * var(--u))/1 Anton;text-transform:uppercase;le
 
 /* Fighter-specific controls. The guide shares its input strings with combat. */
 #help{
-  --size:min(1.73vw,2.85vh);
+  --size:min(1.76vw,2.7vh);
   font-size:var(--size);padding:0;background:radial-gradient(ellipse at 45% 40%,#0f102787,#090717b8);
 }
 #help>h2{font-size:2.52em;margin-bottom:.63em}
@@ -345,6 +363,11 @@ h2,#loading strong{font:calc(5.3 * var(--u))/1 Anton;text-transform:uppercase;le
   font:2.04em/1 Anton;letter-spacing:.015em;transform:skew(-10deg) rotate(-3deg);
   paint-order:stroke fill;-webkit-text-stroke:.15em #080816;text-shadow:.04em .1em #080816,.035em .17em var(--accent)
 }
+#help .moveList header p{
+  margin-top:.68em;letter-spacing:.035em;font:.87em/1 Barlow;text-transform:uppercase;
+  paint-order:stroke fill;-webkit-text-stroke:.28em #090816
+}
+#help .moveList header b{font:1.04em Heavy;color:var(--accent);margin-left:.24em}
 #help .moveList header button{
   transform:skew(-8deg);border:1px solid #fffb;background:#0a0816e8;width:2.14em;height:2.25em
 }
@@ -362,7 +385,7 @@ h2,#loading strong{font:calc(5.3 * var(--u))/1 Anton;text-transform:uppercase;le
 @media(hover:hover){
   #help .moveList button:hover{background:#fff;color:var(--ink)}
 }
-#help .routes{padding:1.17em 1.6em 1.5em}
+#help .routes{padding:1.2em 1.55em}
 #help .routes h4{
   display:flex;align-items:center;gap:.68em;margin:0 0 .69em;text-transform:uppercase;
   font:1.14em/1 Heavy;color:var(--accent);letter-spacing:.045em
@@ -378,6 +401,8 @@ h2,#loading strong{font:calc(5.3 * var(--u))/1 Anton;text-transform:uppercase;le
   font-size:1.1em
 }
 #help [data-route]{display:flex;gap:.58em}
+#help .remix{display:flex;gap:.46em;color:var(--accent);align-items:center}
+#help .remix b{font:.9em/1 Heavy;color:white;text-transform:uppercase;transform:skewX(-8deg)}
 #help kbd{
   border:0;border-radius:.16em;background:#fcfaff;color:var(--ink);box-shadow:0 .13em #9492a8;
   font:.94em/1 Heavy;min-width:1.88em;height:1.66em;padding:0 .49em
@@ -403,40 +428,55 @@ h2,#loading strong{font:calc(5.3 * var(--u))/1 Anton;text-transform:uppercase;le
 #help .bindings div:nth-child(odd) kbd{min-width:3.7em}
 #help .reference p{color:#cecfdf;line-height:1.28;font-size:1em}
 #help .reference h3:nth-of-type(2){margin-top:1.13em;color:#70e9ff}
-#help .supers{margin:1.07em 0}
+#help .supers{display:grid;grid-template-columns:auto auto 1fr;align-items:center;gap:.56em .5em;margin:.94em 0}
+#help .supers>div{display:contents}
+#help .supers b{font:1.02em/1 Heavy}
+#help .supers span{font-size:.92em;line-height:1.12;color:#d5d5e8}
 #help .supers kbd{background:#70e9ff;box-shadow:0 .13em #178acb}
-#help .touchWord{display:none}
+#help #boost{font-weight:400;color:#70e9ff}
+#help .touchWord,#help .touchBasics{display:none}
 @media(pointer:coarse){
-  #help .keyWord{display:none}
+  #help .keyWord,#help .bindings{display:none}
   #help .touchWord{display:inline}
+  #help kbd.touchWord{display:inline-flex}
+  #help .touchBasics{display:grid;grid-template-columns:1fr 1fr;gap:.74em;margin:1.3em 0}
+  #help .touchBasics div{display:flex;align-items:center;gap:.46em}
+  #help .touchBasics kbd{width:4.1em}
+  #help .touchBasics div:nth-last-child(-n+2) kbd{background:var(--gold);box-shadow:0 .13em #c1840d}
   #help [data-route] kbd{font-size:.85em;padding:.04em .58em}
+  #help [data-route=remix]{gap:.31em}
+  #help [data-route=remix] kbd{padding-inline:.4em}
+  #help .remix{display:grid;gap:.1em;line-height:1}
+  #help .remix b{font-size:.8em}
 }
-@media(max-aspect-ratio: 11/10){
-  #help{--size:min(3.28vw,1.77vh);padding-top:1.15vh}
+@media(max-aspect-ratio: 9/10){
+  #help{--size:min(3.28vw,1.58vh);padding-top:3vh}
   #help>h2{font-size:2.18em}
   #help>.back{top:3.5%;left:3.8%}
-  #help .manual{width:28.7em;grid-template-columns:100%}
+  #help .manual{width:min(94vw,32em);grid-template-columns:100%}
   #help .reference{padding:1.15em 1.6em;border:0;border-top:1px solid #ffffff24}
   #help .bindings{grid-template-columns:1.4fr 1fr 1fr;gap:.59em .78em;margin:.9em 0}
   #help .bindings div{gap:.41em}
   #help .bindings div:nth-child(odd) kbd{min-width:1.88em}
+  #help .touchBasics{margin:.92em 0;gap:.59em .4em}
   #help .reference h3:nth-of-type(2){margin-top:.75em}
   #help .supers{margin:.71em 0}
   #help .routes{padding-block:1em 1.1em}
   #help .moveList nav button{padding-block:.91em}
 }
 @media(min-aspect-ratio:3/2) and (max-height:500px){
-  #help{--size:min(1.79vw,3.31vh)}
+  #help{--size:min(1.79vw,2.95vh);padding-top:2vh}
   #help .manual{width:min(90vw,64em)}
   #help>h2{font-size:2.08em;margin-bottom:.57em}
-  #help .moveList header{height:4em}
+  #help .moveList header{height:4.42em}
+  #help .moveList header p{margin-top:.5em}
   #help .moveList header:after{transform:skew(-24deg)}
   #help .moveList nav button{font-size:.91em;padding-block:.6em}
   #help .routes{padding-block:.89em}
   #help .routes h4{margin-bottom:.45em}
   #help .routes p{margin-block:.83em}
   #help .reference{padding-block:1.1em}
-  #help .bindings{margin-block:.92em;row-gap:.62em}
+  #help .bindings{margin-block:.83em;row-gap:.59em}
   #help .supers{margin-block:.79em}
 }
 
@@ -467,7 +507,7 @@ h2,#loading strong{font:calc(5.3 * var(--u))/1 Anton;text-transform:uppercase;le
  #drill i{font-size:.9em}
 }
 @media(orientation:portrait){
- #drill{top:auto;bottom:27%;font-size:min(2.87vw,1.84vh)}
+ #drill{top:auto;bottom:max(27%,calc(5% + 26vw));font-size:min(2.87vw,1.84vh)}
  #drill .drillPart{display:block;text-align:left;padding:.47em .5em}
  #drill .drillPart b{display:block;margin-bottom:.28em}
  #drill i{display:inline-block;font-size:.94em;padding:.35em .25em;min-width:max-content}

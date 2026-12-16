@@ -1,4 +1,5 @@
-import {names,order,DOUBLE_E,moves} from './battle.js'
+import {names,order} from './battle.js'
+import {kits} from './moves.js'
 import {styles} from './combos.js'
 import {makeArt} from './portraits.js'
 
@@ -29,12 +30,17 @@ export function showGuide(id){
   const [ground,air]=panel.querySelectorAll('h4 span')
   ground.textContent=style.name
   air.textContent=style.airName
+  panel.querySelector('.remix b').textContent=style.remixName
   panel.style.setProperty('--accent',style.color)
   panel.querySelector('h3').textContent=names[id]
-  document.getElementById('specialName').textContent=id===DOUBLE_E?moves.sonic:moves.crossfire
-  document.getElementById('specialTip').textContent=id===DOUBLE_E?
-    '“Ooooh, ooooh, dirt-t-t-y!” The last syllable launches your rival.':
-    'Rail Rush boosts your strikes for six seconds.'
+  panel.querySelector('header b').textContent=kits[id].pose
+  document.getElementById('boost').textContent=kits[id].rush.name
+  for(const row of document.querySelectorAll('#help [data-special]')){
+    const move=kits[id][row.dataset.special]
+    row.querySelector('.touchWord').textContent=move.short
+    row.querySelector('b').textContent=move.name
+    row.querySelector('span').textContent=move.tip
+  }
   order.forEach((fighter,i)=>nav.children[i].setAttribute('aria-pressed',fighter===id))
   for(const row of panel.querySelectorAll('[data-route]')){
     const keys=style[row.dataset.route]

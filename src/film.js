@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {styles} from './combos.js'
 
 // The street atlases contain painted sunlight. Preserve that surface treatment
 // while adding a moving key light to walls, kerbs and shopfronts during attacks.
@@ -62,20 +63,26 @@ export function streetLight(scene,sky){
      }else if(t<1.15||type==='rush'&&t<1.86){
        lamp.copy(a).addScaledVector(dir,.56);lamp.y+=1.3
      }else{
-       lamp.copy(b)
-       lamp.y+=type==='fall'?1.3+Math.max(0,(1.95-t)*16):1
-       scale=type==='fall'?.088:type==='crossfire'?.106:.25
-       if(type==='fall')hue=0xff520c
-       power*=1.17
+       if(type==='fall'){
+         lamp.copy(s.target.p);lamp.y+=.43
+       }else{
+         lamp.copy(a).lerp(b,T.MathUtils.smoothstep(t,1.15,1.85));lamp.y+=1.12
+       }
+       scale=type==='fall'?.23:type==='crossfire'?.26:.38
+       power*=t>1.95?1.08:.78
      }
    }else{
      const spark=g.particles.findLast(p=>p.kind==='guard'||p.kind==='hit')
      const active=g.pair.find(f=>f.rail>0)
-     if(spark){
+     if(g.state==='outro'&&g.winner>=0){
+       const winner=g.pair[g.winner]
+       hue=styles[winner.id].color;lamp.copy(winner.p).addScaledVector(winner.facing,-.72)
+       lamp.y+=1.42;power=.32;dim=.27;scale=.57
+     }else if(spark){
        hue=spark.color;lamp.copy(spark.p);power=.76*(1-spark.t/spark.life)**2
        dim=power*.28
      }else if(active){
-       hue=0xffad10;power=.19+.055*Math.sin(g.time*12)
+       hue=styles[active.id].color;power=.19+.055*Math.sin(g.time*12)
        lamp.copy(active.p).addScaledVector(active.facing,.5);lamp.y+=1.32;scale=1.1
      }
    }

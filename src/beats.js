@@ -16,7 +16,8 @@ export function beat(move,seconds){
  return 2.65
 }
 export function eyeCut(s){
- const [from,duration]=s.type==='sonic'?[2.17,.47]:s.type==='rush'?[1.64,.4]:s.type==='fall'?[.52,.53]:[2.05,.56]
+ // Clear the eye cut before the first contact so the full string reads.
+ const [from,duration]=s.type==='sonic'?[2.17,.47]:s.type==='rush'?[.48,.39]:s.type==='fall'?[.52,.53]:[.64,.46]
  return (s.elapsed-from)/duration
 }
 

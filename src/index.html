@@ -25,6 +25,7 @@
 <symbol id="training" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/><circle cx="12" cy="12" r="2" fill="currentColor"/></symbol>
 <symbol id="pin" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" stroke="none" d="M12 23S3 13.8 3 9a9 9 0 0 1 18 0c0 4.8-9 14-9 14Zm0-18a4 4 0 1 0 .01 8A4 4 0 0 0 12 5"/></symbol>
 <symbol id="bolt" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M11 1h10l-8 9h7L3 24l6-11H3Z"/></symbol>
+<symbol id="wave" viewBox="0 0 30 20"><path stroke-width="2.7" d="M3 9v2m4-6v10m4-7v4m4-10v16m4-13v10m4-8v6m4-4v2"/></symbol>
 </defs></svg>
 <picture>
 <source media="(max-aspect-ratio: 3/5)" srcset="ASSET[faceoff-phone.webp]">
@@ -74,15 +75,15 @@
 </section>
 <section class="screen" id="choose" hidden aria-label="Character select">
 <button class="back" data-go="back"><svg><use href="#arrow"/></svg> BACK</button>
-<button class="back moves" data-go="help" title="Browse combos (C)"><svg><use href="#pad"/></svg> COMBOS</button>
+<button class="back moves" data-go="help" title="Combos and specials (C)"><svg><use href="#pad"/></svg> MOVES</button>
 <h2>Fighter Select</h2>
 <div id="matchup">
-  <button class="pickSide" data-go="side" data-id="0"><canvas></canvas><div><small>1P</small> <b></b></div></button>
+  <button class="pickSide" data-go="side" data-id="0"><canvas></canvas><div><small>1P</small> <b></b><span class="genre"><svg><use href="#wave"/></svg><em></em></span></div></button>
   <span>VS</span>
-  <button class="pickSide cpu" data-go="side" data-id="1"><canvas></canvas><div><small>CPU</small> <b></b></div></button>
+  <button class="pickSide cpu" data-go="side" data-id="1"><canvas></canvas><div><small>CPU</small> <b></b><span class="genre"><svg><use href="#wave"/></svg><em></em></span></div></button>
 </div>
 <div id="roster"></div>
-<div id="signature" hidden><svg><use href="#bolt"/></svg> Sonic Shout <kbd>O</kbd><kbd>Tap Sonic</kbd></div>
+<button id="signature" data-go="help" title="View combos and specials (C)"><svg><use href="#bolt"/></svg><b>1P</b><span></span><svg><use href="#chev"/></svg></button>
 <div id="fightSetup">
 <div class="difficulty"><button data-go="level" data-id="0">Easy</button><button data-go="level" data-id="1">Normal</button><button data-go="level" data-id="2">Hard</button></div>
 <button class="bar primary" data-go="start"><b>START FIGHT</b><svg><use href="#chev"/></svg></button>
@@ -91,8 +92,8 @@
 <section id="hud" class="screen" hidden aria-label="Fight">
 <div id="status"></div>
 <div id="clock"><strong>60</strong><small>ROUND 1</small></div>
-<div class="rail hidden" id="rail0"><svg><use href="#bolt"/></svg>Rail Charge<i></i></div>
-<div class="rail hidden" id="rail1"><svg><use href="#bolt"/></svg>Rail Charge<i></i></div>
+<div class="rail hidden" id="rail0"><svg><use href="#bolt"/></svg>Amped<i></i></div>
+<div class="rail hidden" id="rail1"><svg><use href="#bolt"/></svg>Amped<i></i></div>
 <div id="combo"></div>
 <div id="rivalCombo"></div>
 <button id="drill" data-go="drill" title="Next training combo (C)" aria-label="Next training combo" hidden></button>
@@ -100,7 +101,7 @@
 <div id="touch">
 <div id="stick"><div></div></div>
 <div id="buttons"><button data-key="dash">Dash</button><button data-key="jump">Jump</button><button data-key="guard">Guard</button><button data-key="light">Punch</button><button data-key="heavy">Kick</button></div>
-<div id="powers"><button data-key="rush">Rush</button><button data-key="fall">Skyfall</button><button data-key="crossfire">Cross</button></div>
+<div id="powers"><button data-key="rush"></button><button data-key="fall"></button><button data-key="crossfire"></button></div>
 </div>
 <div id="callout"></div>
 </section>
@@ -117,7 +118,7 @@
     <header>
       <canvas width="768" height="202" aria-hidden="true"></canvas>
       <button aria-label="Previous fighter" title="Previous fighter (Left)"><svg><use href="#arrow"/></svg></button>
-      <h3 aria-live="polite"></h3>
+      <div aria-live="polite"><h3></h3><p>Win pose <b></b></p></div>
       <button aria-label="Next fighter" title="Next fighter (Right)"><svg><use href="#arrow"/></svg></button>
     </header>
     <nav aria-label="Fighter combos"></nav>
@@ -125,6 +126,7 @@
       <h4>Ground <span></span></h4>
       <div>Launch <span data-route="launch"></span></div>
       <div>Knockback <span data-route="ground"></span></div>
+      <div><span class="remix">Remix <b></b></span><span data-route="remix"></span></div>
       <p><svg><use href="#chev"/></svg> After a launch, press <kbd><span class="keyWord">Space</span><span class="touchWord">Jump</span></kbd> to chase.</p>
       <h4>Air <span></span></h4>
       <div>Slam <span data-route="air"></span></div>
@@ -143,14 +145,22 @@
       <div><kbd>Esc</kbd> <strong>Pause</strong></div>
       <div title="Next combo in Training"><kbd>C</kbd> <strong>Next drill</strong></div>
     </div>
-    <p><span class="keyWord">Move with WASD or the arrows.</span><span class="touchWord">Move with the stick.</span> Dash into range. Tap the next attack as each hit lands. Guard to reduce damage.</p>
-    <h3>Specials <svg><use href="#bolt"/></svg></h3>
-    <div class="supers">
-      <span><kbd>U</kbd> Rail Rush</span>
-      <span><kbd>I</kbd> Skyfall</span>
-      <span><kbd>O</kbd> <span id="specialName"></span></span>
+    <div class="touchBasics">
+      <div><kbd>Stick</kbd> Move</div>
+      <div><kbd>Dash</kbd> Close in</div>
+      <div><kbd>Guard</kbd> Hold to block</div>
+      <div><kbd>Jump</kbd> Leap</div>
+      <div><kbd>Punch</kbd> Light hit</div>
+      <div><kbd>Kick</kbd> Heavy hit</div>
     </div>
-    <p>Each special needs a full blue bar. Trade hits to refill it. <span id="specialTip"></span></p>
+    <p><span class="keyWord">Move with WASD or the arrows. Dash into range.</span><span class="touchWord">Tap the combo in Training to switch drills.</span> Tap the next attack as each hit lands.</p>
+    <h3>Specials <svg><use href="#bolt"/></svg><small>Full blue bar</small></h3>
+    <div class="supers">
+      <div data-special="rush"><kbd class="keyWord">U</kbd><kbd class="touchWord"></kbd><b></b><span></span></div>
+      <div data-special="fall"><kbd class="keyWord">I</kbd><kbd class="touchWord"></kbd><b></b><span></span></div>
+      <div data-special="crossfire"><kbd class="keyWord">O</kbd><kbd class="touchWord"></kbd><b id="specialName"></b><span id="specialTip"></span></div>
+    </div>
+    <p>Trade hits to refill. <b id="boost"></b> boosts damage for 6s.</p>
   </article>
 </div>
 </section>

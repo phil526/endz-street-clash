@@ -1,4 +1,5 @@
 import {closingDuration} from './beats.js'
+import {fighterCue,patches} from './music_cues.js'
 // Original 136 BPM score, one-shot instruments and bundled fighter vocals.
 // A few pitch-shiftable samples keep the work per note low on mobile browsers.
 const RATE = 24000, TAU = 2 * Math.PI, STEP = 60 / 136 / 4, MASTER = .52;
@@ -41,6 +42,7 @@ function makeSample(ctx, name) {
 }
 
 const instruments = {
+  ...patches,
   kick: [.39, (_, thump, hiss) => {
     thump(0,.38,1.3,13,174,48,.018);
     thump(0,.06,.42,96,890,100,.003);
@@ -214,6 +216,7 @@ export function createAudio() {
   let ctx, master, score, duck, fx, echo, compressor, echoSend, music, finale;
   let vocal, line, pausedAt=0;
   let adlibs, adlib, groundTake=0, airTake=0;
+  let cues, charging=false;
   let current = 'menu', enabled = true, next = 0, tick = 0, timer;
   const bank = new Map(), last = new Map();
 
@@ -387,10 +390,35 @@ export function createAudio() {
     if (s?.type!=='sonic') {
       stopLine();
       pausedAt = 0;
+      // On resume, rejoin the wind-up on its next note instead of replaying it.
+      if (!s) charging=false;
+      else if (!charging && !s.struck && enabled && ctx && !document.hidden) {
+        motif(s.f.id,'charge',s.type,ctx.currentTime+.004,s.elapsed);
+      }
     } else if (!line && enabled && ctx && !document.hidden) {
       // Slow-mo can hold the simulation on the last syllable after it has played.
       startLine(s.struck ? Math.max(s.elapsed,pausedAt) : s.elapsed);
     }
+  }
+
+  function clearCues() {
+    charging=false;
+    if (!cues) return;
+    cues.gain.setTargetAtTime(0,ctx.currentTime,.007);
+    cues=null;
+  }
+
+  function cueBus() {
+    if (!cues) cues=gain(1,fx);
+    return cues;
+  }
+
+  function motif(id,name,move,t,offset=0) {
+    if (id===undefined || current!=='battle' || move==='sonic') return;
+    if (name==='charge') charging=true;
+    fighterCue(id,name,move,(inst,at,level,rate,length,pan)=>{
+      if (at>=offset) sound(inst,t+at-offset,level,rate,cueBus(),length,pan);
+    });
   }
 
   // Cut the tail of a sample if a shorter note was requested.
@@ -493,6 +521,7 @@ export function createAudio() {
 
   function mode(name) {
     if (name===current) return;
+    clearCues();
     stopAdlib();
     stopLine();
     clearFinale();
@@ -512,6 +541,7 @@ export function createAudio() {
       beginScore();
     } else {
       // The muted master keeps the vocal in time even during a slowed KO.
+      clearCues();
       stopAdlib();
       clearFinale();
       clearInterval(timer);
@@ -528,7 +558,7 @@ export function createAudio() {
     music.gain.setTargetAtTime(1,t,.055);
   }
 
-  function closingCue(name, move, t) {
+  function closingCue(name, move, t, id) {
     if (current==='pause') return;
     const special=move==='fall'||move==='rush'||move==='crossfire'||move==='sonic';
     const span=closingDuration(special);
@@ -559,7 +589,11 @@ export function createAudio() {
     cue('metal',.43,.54,.012);
     cue('punch',.56,.7,.081);
     cue('bass',.44,1,.113);
-    if (special) {
+    // Leave the resolving melody to the winner's individual pose.
+    if (id!==undefined && move!=='sonic') {
+      cue('fanfare',.25,1,.067,-.4);
+      cue('fanfare',.2,pitch(7),.099,.4);
+    } else if (special) {
       const notes=move==='rush' ? [0,7,12,19] : move==='fall' ? [-12,0,7,12] :
         move==='sonic' ? [0,3,7,15] : [0,12,19,24];
       for (const [i,n] of notes.entries()) {
@@ -581,21 +615,26 @@ export function createAudio() {
     music.gain.setTargetAtTime(1,t+(special ? 1.12 : .7),.31);
   }
 
-  function play(name, move) {
+  function play(name, move, id) {
     if (!enabled || !ctx || document.hidden) return;
     const t = ctx.currentTime+.004;
     if (t-(last.get(name) ?? -1)<(name==='hover' ? .068 : .032)) return;
     last.set(name,t);
     const r = .92+Math.random()*.16;
     const playFx = (kind,level,rate=1,after=0,send=0,pan=0) =>
-      sound(kind,t+after,level,rate,fx,0,pan,send);
+      sound(kind,t+after,level,rate,current==='battle' ? cueBus() : fx,0,pan,send);
     function dip(release) {
       duck.gain.cancelScheduledValues(t);
       duck.gain.setTargetAtTime(.36,t,.013);
       duck.gain.setTargetAtTime(1,t+release,.11);
     }
     switch (name) {
-      case 'decisive': case 'finish': closingCue(name,move,t); break;
+      case 'decisive': case 'finish': closingCue(name,move,t,id); break;
+      case 'victory':
+        if (!adlib) dip(1.06);
+        motif(id,name,move,t);
+        break;
+      case 'combo': motif(id,name,move,t); break;
       case 'hover': playFx('rim',.15,1.51); break;
       case 'select':
         playFx('rim',.26,1.14);
@@ -607,7 +646,11 @@ export function createAudio() {
       case 'jump': playFx('step',.24,r); playFx('air',.54,r*.79); break;
       case 'dash': if (!line) playFx('dash',.63,r); break;
       case 'land': playFx('step',.46,r); break;
-      case 'hit': playFx('punch',.79,r); playFx('air',.46,.71*r,.018); break;
+      case 'hit':
+        playFx('punch',.79,r);
+        playFx('air',.46,.71*r,.018);
+        motif(id,name,move,t);
+        break;
       case 'giggs': giggsCombo(move,t); break;
       case 'heavy':
         dip(.095);
@@ -618,24 +661,18 @@ export function createAudio() {
       case 'block': playFx('metal',.68,r,0,.43); playFx('punch',.29,1.17*r); break;
       case 'charge':
         stopAdlib();
+        clearCues();
         if (move==='sonic') {
           stopLine();
           startLine(0);
           break;
         }
-        dip(.65);
-        playFx('dash',.51,.75);
-        if (move==='rush') {
-          playFx('rise',.65,1.38,.23,.4);
-          for (let i=0;i<4;i++) playFx('air',.84,1+i*.26,.12+i*.133,.3,i%2 ? .65 : -.65);
-        } else if (move==='fall') {
-          playFx('rise',.66,.95,0,.34);
-          playFx('growl',.55,.84,.045);
-          playFx('metal',.45,.33,.083,.49);
-        } else if (move==='crossfire') {
-          playFx('rise',.48,1.66,.34,.32);
-          for (let i=0;i<6;i++) playFx('pluck',.39,pitch(i*3),.05+.116*i,.65,i%2 ? .8 : -.8);
-        } else playFx('rise',.84,1,0,.51);
+        dip(move==='rush'?1.29:1.85);
+        playFx('dash',.46,.75);
+        motif(id,name,move,t);
+        if (move==='rush') playFx('swell',.219,1.16);
+        else if (move==='fall') playFx('rise',.205,.86);
+        else playFx('growl',.36,.74);
         break;
       case 'blast':
         if (move==='sonic') {
@@ -647,29 +684,31 @@ export function createAudio() {
           sound('crash',t+.25,.43,.94,bus);
           break;
         }
-        dip(.48);
+        dip(.59);
         playFx('punch',.72,1.12);
+        motif(id,name,move,t);
         if (move==='rush') {
-          playFx('crash',.6,1.23,.009,.49);
-          for (let i=1;i<=3;i++) playFx('punch',.66,1.56-i*.24,.083*i,.21,i%2 ? .58 : -.58);
+          playFx('crash',.56,1.26,.009,.34);
         } else if (move==='crossfire') {
-          playFx('crash',.83,1.18,.015,.34);
-          playFx('metal',.61,1.04,.023,.61,-.85);
-          playFx('metal',.61,.71,.105,.63,.85);
-          playFx('crash',.55,.87,.205,.25);
+          playFx('crash',.68,1.18,.015,.24);
+          playFx('metal',.37,1.04,.023,.27,-.85);
+          playFx('metal',.31,.71,.105,.29,.85);
         } else {
-          playFx('crash',1,move==='fall' ? .81 : r,.009,.57);
-          playFx('metal',.56,.58,.05,.68);
-          if (move==='fall') playFx('crash',.53,.61,.23,.26);
+          playFx('crash',.67,.81,.009,.28);
+          playFx('metal',.39,.58,.05,.38);
         }
         break;
       case 'ko':
-        dip(.59);
+        if (!adlib) dip(1.06);
         playFx('crash',.85,.69);
         playFx('metal',.65,.41,.08,.75);
         playFx('punch',.65,.68,.16,.43);
         break;
-      case 'round': stopAdlib(); stopLine(); playFx('air',.86,.56); playFx('metal',.67,.51,.033,.7); break;
+      case 'round':
+        clearCues();
+        stopAdlib(); stopLine();
+        playFx('air',.86,.56); playFx('metal',.67,.51,.033,.7);
+        break;
       case 'fight':
         playFx('dash',.58,.88);
         playFx('punch',.68,.9);

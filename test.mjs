@@ -1,11 +1,14 @@
 // Run with npm test. No browser or audio device required.
 import assert from 'node:assert/strict'
-import {PerspectiveCamera,Vector3} from 'three'
+import * as THREE from 'three'
+import {createFighter} from './src/fighters.js'
 import {styles,buttonFor} from './src/combos.js'
+import {kits,specialFor} from './src/moves.js'
 import {Battle,names,GIGGS,DOUBLE_E} from './src/battle.js'
 import {replay} from './src/demo.js'
 import {director} from './src/camera.js'
 import {eyeCut,winnerShot} from './src/beats.js'
+const {PerspectiveCamera,Vector3}=THREE
 const g=new Battle({play(){}},win=>{g.result=win})
 const input={buttons:new Set(),axis:new Vector3(),guard:false}
 function step(n){for(let j=0;j<n;j++)g.tick(1/60,input)}
@@ -43,7 +46,7 @@ for(const action of ['rush','fall','crossfire']){
  start();input.buttons.add(action);step(2);assert.equal(g.super.type,action)
  const {ticks,cut}=waitForSpecial()
  durations.add(ticks)
- assert.ok(action==='fall'?cut<1.15:cut>1.7)
+ assert.ok(cut>0&&cut<1.15)
  assert.ok(g.pair[1].hp<=72)
  assert.ok(g.impacts.some(e=>e.type===action))
  if(action==='rush'){
@@ -85,6 +88,86 @@ function match(training=false,player=GIGGS,rival=3){
  return {fight,pads,ticks,cues,results}
 }
 const adlibs=cues=>cues.filter(([name])=>name==='giggs').map(([,route])=>route)
+// Exercise the rendered joints too. The combat simulation alone can't
+// detect a kick that retracts early or an invalid animation transform.
+const celebrations=[]
+for(const [id,{book}] of styles.entries()){
+ const rig=createFighter(THREE,id)
+ let time=0
+ function sample(action,phase,attack=null,special=null){
+   rig.pose(action,phase,time+=.5,attack?.variant,attack,special)
+   rig.root.updateMatrixWorld()
+   for(const part of [rig.handL,rig.handR,rig.head,rig.footL,rig.footR]){
+     assert.ok(part.matrixWorld.elements.every(Number.isFinite),names[id]+' '+action)
+   }
+ }
+ for(const attack of [...Object.values(book.floor),...Object.values(book.sky)]){
+   rig.root.position.y=attack.airborne?3:0
+   sample(attack.act,attack.contact,attack)
+   const limb=attack.act==='punch'?rig.handL:attack.act==='kick'?rig.footR:rig.handR
+   assert.ok(limb.getWorldPosition(new Vector3()).z>.8,names[id]+' '+attack.keys)
+ }
+ rig.root.position.y=0
+ for(const [type,action] of [['rush','special'],['fall','skyfall'],id===DOUBLE_E?['sonic','sonic']:['crossfire','crossfire']]){
+   const move=specialFor(id,type)
+   for(const t of [.35,1.1,...move.beats,1.95,2.55])sample(action,t/2.65,null,{type,t,move})
+ }
+ sample('win',1)
+ const hands=[rig.handL,rig.handR].map(h=>h.getWorldPosition(new Vector3()))
+ for(const pair of celebrations)assert.ok(hands.some((h,i)=>h.distanceTo(pair[i])>.1),names[id])
+ celebrations.push(hands)
+}
+// Verify that a button resolves to the current fighter's own special in
+// both slots, with the right cue, hit count, impact frame and damage.
+assert.equal(kits.length,names.length)
+assert.equal(new Set(kits.map(k=>k.pose)).size,names.length)
+const titles=new Set()
+for(const [id,kit] of kits.entries())for(const key of ['rush','fall','crossfire']){
+ const move=kit[key],type=id===DOUBLE_E&&key==='crossfire'?'sonic':key
+ assert.equal(specialFor(id,type),move)
+ assert.ok(!titles.has(move.name));titles.add(move.name)
+ assert.ok(move.beats.every((x,i)=>x>(move.beats[i-1]||0)&&x<1.95))
+ for(const side of [0,1])for(const mode of ['clean','blocked','ko']){
+   const other=(id+1)%names.length
+   const {fight,pads,ticks,cues}=match(false,side?other:id,side?id:other)
+   const a=fight.pair[side],b=fight.pair[1-side],guard=mode==='blocked'
+   if(guard){pads[1-side].guard=true;ticks(1)}
+   if(mode==='ko'){b.hp=1;fight.wins[side]=1}
+   if(mode==='clean'&&side===1){
+     a.p.set(-3,9,3);b.p.set(5,10,-3)
+     a.hover=b.hover=1
+   }
+   pads[side].buttons.add(key);ticks(1)
+   const s=fight.super
+   assert.equal(s.move,move);assert.equal(s.type,type)
+   assert.equal(s.f,a);assert.equal(a.power,0)
+   const camera=new PerspectiveCamera(42,side?390/844:16/9,.055,230)
+   const lens=director(camera)
+   let contacts=0,last,hitCount=0
+   for(let i=0;i<850&&fight.super;i++){
+     ticks(1)
+     if(!s.struck)assert.equal(b.hp,mode==='ko'?1:100)
+     if(s.contact!==last){last=s.contact;contacts++}
+     if(s.struck)hitCount=Math.max(hitCount,a.combo)
+     for(const {p} of fight.pair)assert.ok(Math.abs(p.x)<=18&&Math.abs(p.z)<=4.8&&p.y>=0)
+     if(i%4===0){
+       lens.frame(fight,1/30)
+       assert.ok(camera.matrixWorld.elements.every(Number.isFinite))
+     }
+   }
+   assert.equal(contacts,move.beats.length,move.name)
+   assert.equal(fight.super,null)
+   assert.equal(hitCount,guard?0:move.hits)
+   assert.equal(b.hp,mode==='ko'?0:100-(guard?Math.ceil(move.dmg*.18):move.dmg))
+   assert.equal(cues.filter(([e,x,i])=>e==='blast'&&x===type&&i===id).length,1)
+   assert.deepEqual(adlibs(cues),[])
+   if(mode==='ko'){
+     ticks(200)
+     assert.equal(a.act,'win')
+     assert.deepEqual(cues.filter(([e])=>e==='victory'),[['victory','win',id]])
+   }
+ }
+}
 const sonicMatch=side=>match(false,side?2:DOUBLE_E,side?DOUBLE_E:3)
 // The same third special button works on either side. Only D Double E
 // gets Sonic Shout. Both early pulses must leave the final hit intact.
@@ -120,7 +203,7 @@ for(const side of [0,1])for(const mode of ['close','guard','wall','range']){
  until(4.49)
  assert.equal(fight.super,null);assert.equal(fight.state,'live')
  assert.equal(fight.impacts.filter(e=>e.type==='sonic').length,1)
- assert.deepEqual(cues.filter(([name])=>name==='charge'||name==='blast'),[['charge','sonic'],['blast','sonic']])
+ assert.deepEqual(cues.filter(([name])=>name==='charge'||name==='blast'),[['charge','sonic',DOUBLE_E],['blast','sonic',DOUBLE_E]])
 }
 for(const side of [0,1])for(const key of ['light','heavy','rush','fall','crossfire','sonic']){
  const {fight,pads,ticks,cues,results}=key==='sonic'?sonicMatch(side):match()
@@ -150,7 +233,7 @@ for(const side of [0,1])for(const key of ['light','heavy','rush','fall','crossfi
  assert.equal(fight.clock,clock);assert.equal(hero.act,'win');assert.equal(loser.act,'down')
  assert.deepEqual(results,[side===0])
  assert.deepEqual(adlibs(cues),[]) // Even a multi-hit Super K.O. is a single input.
- assert.deepEqual(cues.filter(([k])=>['decisive','finish','ko'].includes(k)),[['decisive',f.type],['finish',f.type]])
+ assert.deepEqual(cues.filter(([k])=>['decisive','finish','ko','victory'].includes(k)),[['decisive',f.type,hero.id],['finish',f.type,hero.id],['victory','win',hero.id]])
  if(key==='fall')assert.ok(fight.impacts.some(e=>e.type==='crash'))
  fight.start(2,1,false,3);assert.equal(fight.finisher,null);assert.deepEqual(fight.wins,[0,0])
 }
@@ -176,15 +259,17 @@ for(const mode of ['first round','training','timeout','nonlethal','guard']){
 }
 // Reproduce real input on both sides at fast, ordinary and relaxed tempos.
 // Track actual contacts, not just whether the attack animation started.
-for(const route of ['launch','ground','air','alt']){
- assert.equal(new Set(styles.map(s=>s[route])).size,names.length)
+for(const routes of [['launch','ground','remix'],['air','alt']]){
+ const patterns=styles.flatMap(style=>routes.map(route=>style[route]))
+ assert.equal(new Set(patterns).size,patterns.length)
 }
 for(const [id,style] of styles.entries()){
- for(const side of [0,1])for(const delay of [17,34,49])for(const route of ['ground','air','alt']){
+ for(const side of [0,1])for(const delay of [17,34,49])for(const route of ['ground','air','alt','remix']){
    const other=(id+1)%names.length
    const {fight,ticks,pads,cues}=match(false,side?other:id,side?id:other)
    const a=fight.pair[side],b=fight.pair[1-side]
-   const keys=route==='ground'?style.ground:style.launch+' '+style[route]
+   const floor=route==='ground'||route==='remix'
+   const keys=floor?style[route]:style.launch+' '+style[route]
    const contacts=[]
    let got=0,height=0
    for(let i=0;i<720;i++){
@@ -200,12 +285,13 @@ for(const [id,style] of styles.entries()){
      }
    }
    const description=names[id]+' '+keys+' side '+side+' delay '+delay
-   assert.deepEqual(contacts,route==='ground'?['ground']:['launch',route],description)
+   assert.deepEqual(contacts,floor?[route]:['launch',route],description)
+   assert.deepEqual(cues.filter(([k])=>k==='combo'),contacts.map(r=>['combo',r,id]))
    assert.deepEqual(adlibs(cues),id===GIGGS?[route]:[],description)
    assert.equal(got,keys.replace(' ','').length,description)
    assert.equal(a.chain,'');assert.equal(a.airAttacks,0)
    assert.equal(a.p.y,0);assert.equal(b.p.y,0)
-   if(route!=='ground'){
+   if(!floor){
      assert.ok(height>11)
      assert.ok(fight.impacts.some(e=>e.type==='crash'))
    }
@@ -241,6 +327,9 @@ for(const mode of ['miss','guard','wait','wrong']){
  ticks(mode==='wait'?108:41)
  if(mode==='wrong'){
    assert.equal(a.chain,'J')
+   // JK now links to Giggs's new JKJJ remix. A second kick breaks it.
+   pads[0].buttons.add('heavy');ticks(41)
+   assert.equal(a.chain,'JK')
    pads[0].buttons.add('heavy');ticks(54)
  }
  assert.equal(a.chain,'');assert.equal(a.route,'');assert.equal(a.follow,0)
@@ -307,4 +396,4 @@ for(const id of [2,DOUBLE_E])for(const aspect of [390/844,844/390,16/9,4/3]){
  assert.ok(max>=6)
  g.reset();assert.equal(g.impacts.length,0);assert.equal(g.playback,null)
 }
-console.log(`Passed all ${names.length*4} fighter routes, ${names.length*(names.length-1)} showcase pairings, movement, specials, guards, rounds, match-winning hits, Super K.O.s, replay and camera framing.`)
+console.log(`Passed all ${names.length*5} fighter routes, ${names.length*3} special moves, ${names.length} victory poses, ${names.length*(names.length-1)} showcase pairings, movement, guards, rounds, match-winning hits, Super K.O.s, replay and camera framing.`)

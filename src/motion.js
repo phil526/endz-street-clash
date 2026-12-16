@@ -1,3 +1,6 @@
+import {comboMotion} from './combo_motion.js'
+import {stagePose} from './stage_pose.js'
+
 // Pose refinements in fighter-local metres (+Z forward). The existing IK solver
 // handles ground contact and keeps shoulders, wrists, hips and ankles attached.
 const histories = new WeakMap()
@@ -541,6 +544,8 @@ function flight(p) {
   p.gripR.set(-.223*p.build-.132*blast,1.406-.376*blast-.194*tuck-.036*bob,.204-.468*blast)
 }
 
+const tools={peak,at,fromShoulder}
+
 export function animateRig(p) {
   const h=track(p)
   const {action,time,t}=p,air=ramp(0,.38,p.root.position.y)
@@ -559,7 +564,8 @@ export function animateRig(p) {
     case 'run':run(p,h);break
     case 'dash':dash(p,h);break
     case 'jump':case 'air':jump(p);break
-    case 'punch':case 'cross':case 'kick':case 'uppercut':strike(p,air);break
+    case 'punch':case 'cross':case 'kick':case 'uppercut':
+      strike(p,air);comboMotion(p,air,tools);break
     case 'hit':recoil(p,h,air);break
     case 'tumble':tumble(p);break
     case 'skid':skid(p);break
@@ -578,6 +584,7 @@ export function animateRig(p) {
     p.hip-=.194*absorb;p.lean+=.297*absorb;p.nod-=.182*absorb
     p.gripL.y-=.209*absorb;p.gripR.y-=.242*absorb
   }
+  stagePose(p)
   if(h.blend>0 && time-h.changed<h.blend) {
     const snap=action==='hit' ? .64 : action==='tumble' ? .59 : 0
     const fade=(1-snap)*(1-ramp(0,h.blend,time-h.changed))

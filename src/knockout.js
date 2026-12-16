@@ -1,12 +1,26 @@
 import {Vector3,MathUtils} from 'three'
+import {styles} from './combos.js'
 import {winnerShot} from './beats.js'
 
 const ease=(lo,hi,x)=>MathUtils.smoothstep(x,lo,hi)
 const V=(...xyz)=>new Vector3(...xyz)
 const TAU=Math.PI*2
 const rnd=n=>{const x=Math.sin(11.47*n+21.29)*1847.84;return x-Math.floor(x)}
-const accents={normal:'#ffda0a',rush:'#ffcc06',fall:'#ff6415',crossfire:'#ff2897',sonic:'#1af3ff'}
 const trim={normal:'#ff3e36',rush:'#ff5317',fall:'#ffed68',crossfire:'#26efff',sonic:'#ffcd29'}
+
+// Start moving while the knockout lettering clears, then settle just off
+// the performer's centre line. Leave enough height for an arm raised high.
+const victoryAngles=[.38,-.26,.21,-.2,.39,-.32,.17]
+export function winnerCamera(hero,origin,aim,aspect,age){
+ const {p,facing:dir,id}=hero,k=ease(0,1.27,age)
+ const a=victoryAngles[id]+(id%2?-1:1)*.31*(1-k)
+ const side=V(-dir.z,0,dir.x)
+ const distance=(3.42-.41*k+(id===3||id===5?.19:0))*Math.max(1,.69/aspect)
+ aim.copy(p);aim.y+=1.07
+ origin.copy(p).addScaledVector(dir,distance*Math.cos(a)).addScaledVector(side,distance*Math.sin(a))
+ origin.y+=.57+.24*k
+ return [aspect<1?50:44,(id%2?-1:1)*(.069-.057*k)]
+}
 
 // Dolly on real time so the camera can move past a suspended strike.
 export function lastShot(f,origin,aim,aspect,right){
@@ -14,15 +28,7 @@ export function lastShot(f,origin,aim,aspect,right){
  const p=hero.p,q=loser.p,portrait=aspect<1
  const fit=portrait?Math.min(2.45,.99/aspect):1
  const k=ease(0,titleAt+.26,t),release=t-titleAt
- if(winnerShot(f)){
-   // Cut underneath the departing ink sweep, then settle on the winner.
-   const a=.65-.41*ease(.84,2.06,release)
-   const side=V(-dir.z,0,dir.x),distance=(3.13-.33*ease(.84,2.18,release))*Math.max(1,.72/aspect)
-   aim.copy(p);aim.y+=1.14
-   origin.copy(p).addScaledVector(dir,distance*Math.cos(a)).addScaledVector(side,distance*Math.sin(a))
-   origin.y+=.76
-   return [portrait?51:44,-.048+.041*ease(.84,2,release)]
- }
+ if(winnerShot(f))return winnerCamera(hero,origin,aim,aspect,release-.84)
  if(type==='fall'){
    const sign=point.x>0?-1:1
    aim.copy(point);aim.y+=1.55+3.6*k
@@ -30,10 +36,12 @@ export function lastShot(f,origin,aim,aspect,right){
    return [56+5*k,-.12+.20*k]
  }
  if(type==='crossfire'){
-   const angle=.12+1.05*k
-   aim.copy(point)
-   origin.copy(aim).add(V(Math.sin(angle)*12*fit,16-9*k,Math.cos(angle)*8*fit))
-   return [59+6*k,-.29+.44*k]
+   const angle=1.35+.92*k,side=V(-dir.z,0,dir.x)
+   const lens=(2.85+p.distanceTo(q)*.71)*fit
+   aim.copy(p).lerp(q,.54);aim.y+=1.27
+   origin.copy(aim).addScaledVector(side,lens*Math.sin(angle)).addScaledVector(dir,lens*Math.cos(angle))
+   origin.y+=.64+2.54*k
+   return [portrait?58:50,.094-.213*k]
  }
  const rush=type==='rush'
  if(type==='sonic'){
@@ -61,7 +69,7 @@ export function lastShot(f,origin,aim,aspect,right){
 // and lettering keep their proportions on both wide and portrait displays.
 export function drawFinish(c,f,move,project){
  const {type,special,point,elapsed:t,titleAt}=f
- const w=c.canvas.width,h=c.canvas.height,u=Math.min(w,h),col=accents[type],rim=trim[type]
+ const w=c.canvas.width,h=c.canvas.height,u=Math.min(w,h),col=styles[f.hero.id].color,rim=trim[type]
  const time=t-titleAt
  const [x,y]=project(point)
  const black='#09081a'

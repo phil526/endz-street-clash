@@ -1,7 +1,9 @@
 import {Vector3} from 'three'
 import {drawFinish} from './knockout.js'
 import {eyeCut} from './beats.js'
-import {moves,DOUBLE_E} from './battle.js'
+import {specialFor} from './moves.js'
+import {names} from './battle.js'
+import {styles} from './combos.js'
 const TAU=2*Math.PI,clamp=x=>Math.min(1,Math.max(x,0)),rng=i=>{let n=Math.sin(97*i+22.53)*41382.32;return n-Math.floor(n)}
 export function createInk(canvas,camera,art){
  const c=canvas.getContext('2d'),vec=new Vector3()
@@ -95,7 +97,7 @@ export function createInk(canvas,camera,art){
    c.restore()
  }
  function cinematic(s){
-   const {t,type,f:a}=s,sonic=type==='sonic',col=sonic?'#1df6fa':type==='crossfire'?'#ea43ff':type==='rush'?'#ffdf00':'#ff8f17'
+   const {t,type,f:a}=s,sonic=type==='sonic',col='#'+s.color.toString(16).padStart(6,'0')
    if(t<1.15&&!sonic){
      const fade=clamp(t*6)*clamp((1.15-t)*12)
      c.save()
@@ -111,7 +113,8 @@ export function createInk(canvas,camera,art){
        c.transform(1,0,-.2,1,0,0)
        c.textAlign='center';c.textBaseline='middle';c.font=fs+'px Anton'
        c.strokeStyle='#060417';c.lineJoin='round';c.lineWidth=.11*fs
-       const word=moves[type].toUpperCase()
+       const word=s.move.name.toUpperCase()
+       c.scale(Math.min(1,w*.86/c.measureText(word).width),1)
        c.strokeText(word,0,0);c.fillStyle=col;c.fillText(word,0,fs*.044)
        const grad=c.createLinearGradient(0,-fs*.4,0,fs*.46)
        grad.addColorStop(0,'#fff');grad.addColorStop(.49,'#fff');grad.addColorStop(1,col)
@@ -144,6 +147,42 @@ export function createInk(canvas,camera,art){
      }
 
  }
+ function winner(g){
+   const id=g.pair[g.winner].id,accent=styles[id].color
+   const age=g.finisher?g.finisher.elapsed-g.finisher.titleAt-1:g.age-.65
+   if(age<0)return
+   const enter=1-(1-clamp(age/.23))**3,phone=w<h
+   const dark='#09081b'
+   c.save()
+   c.translate(w*(phone?.1:.047)-w*(1-enter),h*(phone?.804:.81))
+   c.rotate(-.063)
+   const scale=Math.min(u/550,w/675)
+   c.scale(scale,scale)
+   c.transform(1,0,-.12,1,0,0)
+   const title=names[id]
+   c.font='56px Anton';c.textAlign='left';c.textBaseline='middle'
+   const width=Math.max(160,c.measureText(title).width+31)
+   // Ink brush nameplate and a pulsing spectrum, clear of the winning gesture.
+   for(let j=0;j<18;j++){
+     const y=rng(j)*66-33
+     poly(j%4?dark:accent,-170,y-7,width+rng(j+3)*63,y,-60,y+9)
+   }
+   poly(dark,-210,-36,width+5,-36,width-1,32,-210,36)
+   poly(accent,-210,39,width+37,34,width-11,43,-210,45)
+   c.fillStyle=accent;c.fillText(title,3,5)
+   c.fillStyle='#fff';c.fillText(title,1,1)
+   const label=g.finisher?'MATCH WINNER':'ROUND '+g.round+' WINNER'
+   c.font='22px Heavy'
+   const tab=c.measureText(label).width+20
+   poly(accent,-210,-67,tab,-67,tab,-37,-210,-37)
+   c.fillStyle=dark;c.fillText(label,3,-51)
+   for(let i=0;i<12;i++){
+     const bar=4+((Math.sin(18*age+i*.82+id)+1)*8+9*rng(i+id))*enter
+     c.fillStyle=dark;c.fillRect(tab+6+i*7,-38,7,-bar-4)
+     c.fillStyle=accent;c.fillRect(tab+7+i*7,-39,4,-bar)
+   }
+   c.restore()
+ }
  return function draw(g,actors){
    w=canvas.width;h=canvas.height;u=Math.min(w,h)
    c.clearRect(0,0,w,h)
@@ -158,7 +197,7 @@ export function createInk(canvas,camera,art){
      c.rotate(Math.atan2(y-y0,x-x0));const l=Math.hypot(x-x0,y-y0)
      for(let i=0;i<5;i++){
        let off=(i-2)*u*.014
-       poly(i%2?'#fff':f.id===DOUBLE_E?'#1df6fa':f.id?'#fe3a4f':'#ffdb05',-.07*l,off,-l*(.5+.25*rng(i)),off-.045*l,-.4*l,off+.01*u)
+       poly(i%2?'#fff':styles[f.id].color,-.07*l,off,-l*(.5+.25*rng(i)),off-.045*l,-.4*l,off+.01*u)
      }
      c.restore()
    }
@@ -167,12 +206,14 @@ export function createInk(canvas,camera,art){
      impact(p)
    }
    if(g.finisher){
-     drawFinish(c,g.finisher,moves[g.finisher.type],project)
+     const f=g.finisher
+     drawFinish(c,f,specialFor(f.hero.id,f.type)?.name,project)
      if(g.finisher.type==='sonic')shout(3.42+g.finisher.elapsed)
    }
    else if(g.super)cinematic(g.super)
    else if(g.pair.some(f=>f.act==='dash'||f.act==='pursue'))speed(g.time,'#ffd526',.39)
    else if(g.focus&&g.focus.age<.4)speed(g.time,'#fff6df',.44*(1-g.focus.age/.4))
    else if(g.state==='outro'&&g.age<.36)speed(g.time,'#ffce05',clamp(1-3*g.age))
+   if(g.state==='outro'&&g.winner>=0)winner(g)
  }
 }

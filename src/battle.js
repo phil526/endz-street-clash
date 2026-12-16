@@ -1,5 +1,7 @@
 import {Vector3} from 'three'
 import {styles,nextStrike,buttonFor} from './combos.js'
+import {specialFor} from './moves.js'
+import {windup,rise} from './travel.js'
 import {beat,closingHit,closingSpeed} from './beats.js'
 
 const clamp=(n,l=0,h=1)=>Math.max(l,Math.min(h,n)),V=(...args)=>new Vector3(...args)
@@ -7,18 +9,18 @@ const ease=t=>clamp(t)**2*(3-2*clamp(t))
 
 export const GIGGS=2,DOUBLE_E=6,order=[DOUBLE_E,GIGGS,3,4,5,0,1]
 export const names=['JAY','REN','GIGGS','BIG NARSTIE','BLADE BROWN','DIZZEE RASCAL','D DOUBLE E']
-export const moves={rush:'Rail Rush',fall:'Skyfall',crossfire:'Crossfire',sonic:'Sonic Shout'}
+const specials=new Set(['rush','fall','crossfire','sonic'])
 const dirTo=(a,b)=>V(b.p.x-a.p.x,0,b.p.z-a.p.z).normalize()
 const range=(a,b)=>Math.hypot(a.p.x-b.p.x,a.p.z-b.p.z)
 const neutral=()=>({axis:V(),buttons:new Set(),guard:false})
 const bound=f=>{f.p.x=clamp(f.p.x,-18,18);f.p.z=clamp(f.p.z,-4.8,4.8)}
 // Make space for the travelling waves without pushing either fighter through
 // a wall. If one fighter is cornered, the other takes the remaining travel.
-function sonicSpacing(s){
+function makeSpace(s){
  const room=(p,dir)=>Math.max(0,Math.min(
    dir.x?(18*Math.sign(dir.x)-p.x)/dir.x:Infinity,
    dir.z?(4.8*Math.sign(dir.z)-p.z)/dir.z:Infinity))
- const need=Math.max(0,3.7-range(s.f,s.target))
+ const need=Math.max(0,(s.type==='fall'?3.1:3.7)-range(s.f,s.target))
  const back=room(s.a,s.dir.clone().negate()),forward=room(s.b,s.dir)
  s.stepBack=Math.min(back,Math.max(need*.55,need-forward))
  s.pushBack=Math.min(forward,need-s.stepBack)
@@ -98,7 +100,7 @@ export class Battle {
            if(f.hover||r<[.32,.64,.83][level]){
              const toss=Math.random()
              f.aiRoute=f.p.y?(toss<.69?style.air:style.alt):
-               (toss<[0,.56,.73][level]?style.launch:style.ground)
+               (toss<[0,.56,.73][level]?style.launch:toss>.83?style.remix:style.ground)
              i.buttons.add(buttonFor(f.aiRoute[0]))
            }else i.buttons.add(r>.55?'light':'heavy')
          }
@@ -184,7 +186,7 @@ export class Battle {
      (f.attack.link||f.attack.finisher==='launch'&&key==='jump')
    if(key&&(!f.timer||cancel)&&!f.falling){
      f.queue.shift()
-     if(moves[key]&&f.power>=100){
+     if(specials.has(key)&&f.power>=100){
        this.cast(f,b,key);return
      }
      if(key==='jump'&&f.follow&&b.p.y>0){
@@ -243,7 +245,7 @@ export class Battle {
    this.physics(f,dt)
  }
  strike(a,b,data,guard,superHit=false){
-   const big=data.push>=3,charged=a.rail>0&&!superHit
+   const big=superHit||data.push>=3,charged=a.rail>0&&!superHit
    const dmg=guard?Math.ceil(data.dmg*.18):data.dmg+(charged?2:0)
    this.lastHit=this.time
    const lethal=b.hp>0&&b.hp<=dmg
@@ -267,6 +269,7 @@ export class Battle {
      }else clearChain(a)
      if(data.finisher){
        a.route=data.finisher;a.labelLeft=1.08
+       this.sound.play('combo',data.finisher,a.id)
      }
      if(!this.training&&b===this.pair[1]&&a.combo>=3&&big&&Math.random()<[.1,.76,1][this.level]){
        b.aiGuard=data.stun+.65;b.aiTime=data.stun+.55
@@ -319,26 +322,27 @@ export class Battle {
        if(!big)b.v.addScaledVector(a.facing,2.1)
        if(b.launch)b.v.y=11
      }
-     this.sound.play('decisive',type)
+     this.sound.play('decisive',type,a.id)
    }
  }
  cast(a,b,type){
    if(type==='crossfire'&&a.id===DOUBLE_E)type='sonic'
    if(type==='sonic'&&a.id!==DOUBLE_E)return
-   const dir=dirTo(a,b)
+   const dir=dirTo(a,b),move=specialFor(a.id,type)
+   if(!move)return
    if(!dir.lengthSq())dir.copy(a.facing)
    a.facing.copy(dir);b.facing.copy(dir).negate()
    a.flash=b.flash=0;a.combo=b.combo=0
    const guard=b.act==='block'
-   const to=b.p.clone().addScaledVector(dir,-1.15)
-   this.super={type,t:0,elapsed:0,f:a,target:b,a:a.p,b:b.p.clone(),dir,color:type==='sonic'?0x20efff:type==='rush'?0xffc310:type==='fall'?0xff6312:0xe71dff,
-      from:a.p.clone(),to,guard,struck:false}
-   if(type==='sonic')sonicSpacing(this.super)
+   const to=b.p.clone().addScaledVector(dir,a.id===0?-.79:a.id===3?-1.06:-1.15)
+   this.super={type,move,t:0,elapsed:0,f:a,target:b,a:a.p,b:b.p.clone(),dir,side:V(-dir.z,0,dir.x),
+      color:move.color,from:a.p.clone(),to,guard,struck:false}
+   if(type!=='rush')makeSpace(this.super)
    for(const f of [a,b]){
      resetAir(f);clearChain(f);f.v.set(0,0,0);f.queue.length=0;f.labelLeft=0;f.route=''
      action(f,f.p.y?'hover':'idle')
    }
-   a.power=0;this.sound.play('charge',type)
+   a.power=0;this.sound.play('charge',type,a.id)
  }
  animateSuper(dt,input){
    const s=this.super,{f:a,target:b,type}=s,prev=s.t
@@ -348,54 +352,48 @@ export class Battle {
    input.buttons.clear()
    if(!s.struck){
      if(s.guard)action(b,'block')
-     if(type==='sonic'){
-       a.p.copy(s.from).addScaledVector(s.dir,-s.stepBack*ease(t/.43))
-       const pulse=.45*ease((t-.44)/.21)+.55*ease((t-1.02)/.21)
-       b.p.copy(s.targetFrom).addScaledVector(s.dir,s.pushBack*pulse)
-       s.b.copy(b.p)
-       // The calls stagger without taking health. Resolve damage and the KO
-       // once, on the final syllable, so the entire wind-up can be guarded.
-       for(const impact of [.48,1.06])if(prev<impact&&t>=impact){
-         this.shake=impact<1?.039:.064
-         this.burst(s.guard?'guard':'hit',b.p.clone().add(V(0,1.28,0)),impact<1?'#20efff':'#ffcb35',.76,.26)
-       }
-     }else if(prev<1.15&&t>=1.15)this.sound.play('dash')
-     if(type==='rush'){
-       a.p.lerpVectors(s.from,s.to,ease((t-1.15)/.29));bound(a)
-       if(t>1.35)for(let time of [1.445,1.591,1.756]){
-         if(prev<time&&t>=time){
-           this.sound.play('hit');this.shake=.048
-           this.burst(s.guard?'guard':'hit',b.p.clone().add(V(0,1.18+Math.random()*.38,0)),'#ffde00',.85,.25)
-         }
-       }
+     windup(s)
+     bound(a);bound(b);s.b.copy(b.p)
+     if(type!=='sonic'&&prev<1.15&&t>=1.15)this.sound.play('dash')
+     // One damage resolution keeps every beat guardable until the shared
+     // window closes and prevents chip damage from pre-empting the KO.
+     for(const beat of s.move.beats){
+       if(prev>=beat||t<beat)continue
+       s.contact=beat
+       const tint='#'+s.color.toString(16).padStart(6,'0')
+       this.shake=.03+.042*beat/1.95
+       if(type!=='sonic')this.sound.play(s.guard?'block':'hit',type,a.id)
+       const spot=b.p.clone().add(V(0,1.24+.19*Math.sin(beat*29),0))
+       this.burst(s.guard?'guard':'hit',spot,s.guard?'#54ebff':type==='sonic'&&beat>1?'#ffcb35':tint,.78,.23)
      }
      if(t>=1.95){
        s.struck=true
-       this.sound.play('blast',type)
-       this.strike(a,b,{dmg:type==='fall'||type==='sonic'?31:28,push:type==='sonic'?26:type==='rush'?24:17,stun:.76,count:type==='rush'?4:type==='fall'?1:3},s.guard,true)
+       this.sound.play('blast',type,a.id)
+       const {dmg,push,hits,lift}=s.move
+       this.strike(a,b,{dmg,push,stun:.76,count:hits},s.guard,true)
        this.damage(type,s.b,s.dir)
        if(type==='fall'&&!s.guard){
-         b.falling=false;b.drift=0;b.v.set(0,0,0);s.peak=Math.min(16,Math.max(s.from.y,s.b.y,0)+12.8)
-       }
+         b.falling=false;b.drift=0;b.v.set(0,0,0)
+         s.peak=Math.min(16,Math.max(s.from.y,s.b.y)+lift)
+         s.takeoff=a.p.clone()
+         s.destination=s.b.clone().addScaledVector(s.dir,-2.05).setY(s.peak)
+       }else if(!s.guard)b.v.y=lift
      }
    }
    if(s.struck){
      if(type==='fall'&&!s.guard){
-       // A decisive Skyfall ends with a descent through the blast.
        const q=clamp((t-1.95)/.7)
-       b.p.y=s.b.y+(s.peak-s.b.y)*(1-(1-clamp(q*1.75))**3)
-       b.phase=clamp(q*1.6)
+       rise(s,q)
        if(this.finisher){
+         // The camera rides the falling rival back to street level.
          b.p.y*=1-ease((q-.51)/.47)
+         a.p.copy(s.takeoff)
          if(q>=.98&&!s.grounded){
            this.damage('crash',b.p,s.dir)
            s.grounded=true
          }
-       }else{
-         const dest=b.p.clone().addScaledVector(s.dir,-2.05);dest.y=s.peak
-         a.p.lerpVectors(s.from,dest,ease((q-.19)/.73));bound(a)
-         if(q>.66)action(b,'hover')
-       }
+       }else if(q>.66)action(b,'hover')
+       bound(a);bound(b)
      }else{
        this.physics(b,dt);b.timer=Math.max(0,b.timer-dt)
        if(b.moveTime)b.phase=1-b.timer/b.moveTime
@@ -416,7 +414,10 @@ export class Battle {
  finish(){
    const [a,b]=this.pair
    this.winner=a.hp===b.hp?-1:a.hp>b.hp?0:1
-   if(this.winner>=0)this.wins[this.winner]++
+   if(this.winner>=0){
+     this.wins[this.winner]++
+     this.sound.play('victory','win',this.pair[this.winner].id)
+   }
    this.age=0;this.state='outro'
    if(!this.finisher){this.sound.play('ko');this.stop=.09}
    for(const f of this.pair){
@@ -449,7 +450,7 @@ export class Battle {
      close.speed=closingSpeed(close)
      if(!close.released&&close.elapsed>=close.titleAt){
        close.released=true
-       this.sound.play('finish',close.type)
+       this.sound.play('finish',close.type,close.hero.id)
        this.shake=close.special?.158:.077
      }
      dt*=close.speed

@@ -2,13 +2,13 @@ import {styles} from './combos.js'
 
 // The display follows confirmed hits, so a blocked or missed input will
 // never advance a drill. The selected drill has no effect on combat.
-const targets=['air','alt','ground']
+const targets=['air','alt','ground','remix']
 export function trainingGuide(el){
  let style,index,caps,ground,air
  function show(){
    const target=targets[index]
-   ground=target==='ground'?style.ground:style.launch
-   air=target==='ground'?'':style[target]
+   air=target==='air'||target==='alt'?style[target]:''
+   ground=air?style.launch:style[target]
    const group=(name,keys)=>{
      const items=Array.from(keys,key=>{
        const touch={J:'Punch',K:'Kick',' ':'Jump'}[key]
@@ -17,9 +17,9 @@ export function trainingGuide(el){
      return '<span class="drillPart"><b>'+name+'</b>'+items.join('')+'</span>'
    }
    el.style.setProperty('--accent',style.color)
-   el.innerHTML=group(air?'Launch':'Knockback',ground)+
-     (air?group('Chase',' ')+group(index?'Air knockback':'Slam',air):'')+
-     '<span class="drillNext"><strong>C</strong> '+(index+1)+'/3 <svg><use href="#chev"/></svg></span>'
+   el.innerHTML=group(air?'Launch':target==='remix'?style.remixName:'Knockback',ground)+
+     (air?group('Chase',' ')+group(target==='alt'?'Air knockback':'Slam',air):'')+
+     '<span class="drillNext"><strong>C</strong> '+(index+1)+'/'+targets.length+' <svg><use href="#chev"/></svg></span>'
    delete el.dataset.done;el.classList.remove('complete')
    caps=[...el.querySelectorAll('i')]
  }

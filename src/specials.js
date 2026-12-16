@@ -1,3 +1,6 @@
+import {musicFx} from './music_fx.js'
+import {createRushFX} from './rush_fx.js'
+import {kits} from './moves.js'
 import {styles} from './combos.js'
 import {sonicWaves} from './sonic.js'
 // World-space energy effects. One streamed batch for all streaks, arcs and flares.
@@ -7,7 +10,7 @@ export function createSpecials(T,scene) {
     clamp=x=>Math.min(1,Math.max(0,x)),smooth=x=>{x=clamp(x);return x*x*(3-2*x)},
     rnd=i=>{let q=sin(i*17.394+1.241)*47428.71;return q-Math.floor(q)};
   const root=new T.Group(); scene.add(root);root.visible=false;
-  const rose=[1,.015,.54], cyan=[0,.85,1], gold=[1,.76,.012],orange=[1,.235,.012], snow=[1,.965,.74];
+  const cyan=[0,.85,1], gold=[1,.76,.012], snow=[1,.965,.74];
   const display=`
     gl_FragColor=sRGBTransferEOTF(clamp(gl_FragColor,0.,1.));
     #include <colorspace_fragment>
@@ -52,9 +55,6 @@ export function createSpecials(T,scene) {
           float r=length(toRival.xy)/max(.01,abs(toRival.z));
           gl_FragColor.a*=1.-rival.w*(1.-smoothstep(.38,1.,r));
         }
-        #ifdef XRAY
-          gl_FragColor.a*=.62;
-        #endif
         ${display}
       }`});
   const N=3584, ix=new Uint16Array(N*6);
@@ -64,9 +64,6 @@ export function createSpecials(T,scene) {
   for(let [name,size,start] of [['position',3,0],['tangent3',3,3],['offset',3,6],['tint',4,9]])
     geom.setAttribute(name,new T.InterleavedBufferAttribute(data,size,start));
   const batch=new T.Mesh(geom,mat); batch.frustumCulled=false;batch.renderOrder=44;root.add(batch);
-  // Visible energy imprints across rooftops and occluding structures.
-  const xrayMat=mat.clone();xrayMat.defines={XRAY:1};xrayMat.depthFunc=T.GreaterDepth;
-  const xray=new T.Mesh(geom,xrayMat);xray.frustumCulled=false;xray.renderOrder=43;root.add(xray);
   let index=0;
   function vertex(p,dx,dy,dz,x,y,w,c,a){
     let ar=data.array;
@@ -149,51 +146,7 @@ export function createSpecials(T,scene) {
     sheen.setMatrixAt(sheen.count,surface.matrix);
     sheen.setColorAt(sheen.count++,shine.fromArray(c).convertSRGBToLinear().multiplyScalar(alpha));
   }
-  // A faceted stone with hot Voronoi seams. Distort in local space so the
-  // fissures stay on the spinning meteor through the close-up.
-  const lava=new T.IcosahedronGeometry(1,5),points=lava.getAttribute('position'), tmp=V();
-  for(let i=0;i<points.count;i++){
-    tmp.fromBufferAttribute(points,i);
-    tmp.multiplyScalar(1+.051*sin(tmp.x*8)*cos(tmp.y*9+tmp.z*6)+.044*sin(tmp.z*11+tmp.x*7));
-    points.setXYZ(i,tmp.x,tmp.y,tmp.z);
-  }
-  lava.computeVertexNormals();
-  const cells=Array.from({length:42},(_,i)=>{
-    let y=1-2*(i+.5)/42, r=Math.sqrt(1-y*y),a=2.39996*i+.3*rnd(i);
-    return V(r*cos(a),y,r*sin(a));
-  });
-  const ball=new T.Mesh(lava,new T.ShaderMaterial({
-    uniforms:{cells:{value:cells},time:{value:0}},
-    vertexShader:`
-      varying vec3 q,n,v;
-      void main(){
-        q=position;
-        n=normalMatrix*normal;
-        vec4 p=modelViewMatrix*vec4(position,1.);
-        v=-p.xyz;
-        gl_Position=projectionMatrix*p;
-      }`,
-    fragmentShader:`
-      varying vec3 q,n,v;
-      uniform vec3 cells[42]; uniform float time;
-      void main(){
-        vec3 p=normalize(q+.046*sin(11.*q.zxy+3.*q.xyz)+.012*cos(27.*q.zyx));
-        float f=-2.,g=-2.;
-        for(int i=0;i<42;i++){
-          float d=dot(p,cells[i]); g=max(g,min(d,f));f=max(d,f);
-        }
-        float d=(f-g)*6.6;
-        vec3 N=normalize(n); float light=dot(N,vec3(-.55,.77,.27));
-        vec3 col=mix(vec3(.15,.038,.106),vec3(.55,.105,.068),.33+light*.46+.18*step(0.,light));
-        float rim=pow(1.-max(0.,dot(normalize(v),N)),2.6);
-        col+=vec3(1.7,.317,.019)*exp(-d*7.)+vec3(2.,1.,.1)*rim;
-        float m=.044+.014*sin(time*28.+17.*p.y);
-        col=mix(col,vec3(1.,.61,.018),1.-smoothstep(m,m+.014,d));
-        col=mix(col,vec3(1.,1.,.65),1.-smoothstep(.011,.029,d));
-        gl_FragColor=vec4(col,1.);
-        ${display}
-      }`
-  })); root.add(ball);
+  const tmp=V();
   const shock=new T.Mesh(new T.SphereGeometry(1,48,24),new T.ShaderMaterial({
     uniforms:{col:{value:V()},age:{value:0}},
     transparent:true,depthWrite:false,
@@ -219,65 +172,6 @@ export function createSpecials(T,scene) {
       }`
   }));shock.renderOrder=42;root.add(shock);
 
-  // Tileable turbulent noise drives the cel-shaded exhaust and rolling flame front.
-  const noiseSize=128,noise=new Uint8Array(noiseSize**2);
-  function octave(x,y,n){
-    let a=x*n,b=y*n,i=Math.floor(a),j=Math.floor(b),u=smooth(a-i),v=smooth(b-j);
-    let q=(i,j)=>rnd((i%n)+(j%n)*n+n*77);
-    return (1-u)*((1-v)*q(i,j)+v*q(i,j+1))+u*((1-v)*q(i+1,j)+v*q(i+1,j+1));
-  }
-  for(let i=0;i<noise.length;i++){
-    let x=i%noiseSize/noiseSize,y=Math.floor(i/noiseSize)/noiseSize;
-    noise[i]=255*(octave(x,y,5)*.51+octave(x,y,10)*.28+octave(x,y,20)*.14+octave(x,y,40)*.07);
-  }
-  const turbulence=new T.DataTexture(noise,noiseSize,noiseSize,T.RedFormat);
-  turbulence.magFilter=turbulence.minFilter=T.LinearFilter;
-  turbulence.wrapS=turbulence.wrapT=T.RepeatWrapping;turbulence.needsUpdate=true;
-  function plume(geo,tail,order){
-    const m=new T.Mesh(geo,new T.ShaderMaterial({
-      transparent:true,depthWrite:false,
-      defines:tail?{TAIL:1}:{},
-      uniforms:{noise:{value:turbulence},age:{value:0},power:{value:1}},
-      vertexShader:`
-        varying vec2 coords;
-        varying vec3 normalView,eye;
-        void main(){
-          coords=uv;
-          vec4 p=modelViewMatrix*vec4(position,1.);
-          normalView=normalMatrix*normal;eye=-p.xyz;
-          gl_Position=projectionMatrix*p;
-        }`,
-      fragmentShader:`
-        varying vec2 coords;
-        varying vec3 normalView,eye;
-        uniform float age,power;
-        uniform sampler2D noise;
-        void main(){
-          float rim=1.-clamp(dot(normalize(normalView),normalize(eye)),0.,1.);
-          vec2 p=coords*vec2(7.,1.6)-vec2(age*.38,age*2.84);
-          float f=texture2D(noise,p).r*.72+texture2D(noise,p*vec2(2.,1.3)-vec2(.13,age*.86)).r*.28;
-          #ifdef TAIL
-            float fire=1.27*f+.31-coords.y*.78+.13*rim;
-            float a=smoothstep(.15,.48,fire)*smoothstep(0.,.07,coords.y)*(1.-smoothstep(.42,1.,coords.y));
-          #else
-            float y=coords.y;
-            float line=sin(31.*y-age*17.+f*6.);
-            float fire=1.49*f+.33-y*.32+.43*rim-.51*age+.12*line;
-            float a=smoothstep(.02,.39,fire)*(.89+.12*rim);
-            fire+=.46*pow(rim,3.);
-          #endif
-          vec3 c=mix(vec3(.72,.055,.075),vec3(1.,.25,.015),smoothstep(.18,.35,fire));
-          c=mix(c,vec3(1.,.57,.016),smoothstep(.52,.58,fire));
-          c=mix(c,vec3(1.,.925,.28),smoothstep(.69,.745,fire));
-          c=mix(c,vec3(1.,1.,.89),smoothstep(.88,.93,fire));
-          gl_FragColor=vec4(c,a*power);
-          ${display}
-        }`
-    }));
-    m.renderOrder=order;root.add(m);return m;
-  }
-  const exhaust=plume(new T.CylinderGeometry(.24,2.23,12,40,2,true),true,40);
-  const inferno=plume(new T.SphereGeometry(1,48,22,0,tau,0,Math.PI/2),false,41);
   // A low expanding ring of backlit smoke rolls out from the impact point.
   const smoke=new T.InstancedMesh(new T.IcosahedronGeometry(1,1),new T.ShaderMaterial({
     transparent:true,depthWrite:false,uniforms:{age:{value:0}},
@@ -302,14 +196,11 @@ export function createSpecials(T,scene) {
   }),52);
   smoke.frustumCulled=false;smoke.renderOrder=40;root.add(smoke);
   const smokePart=new T.Object3D();
-  function firestorm(p,u,r){
-    let fade=1-smooth((u-.45)/.5),bloom=.2+.8*(1-(1-r)**1.4);
-    inferno.visible=true;inferno.position.copy(p);inferno.scale.set(8.25*bloom,7.7*bloom,8.25*bloom);
-    inferno.material.uniforms.age.value=u;inferno.material.uniforms.power.value=fade;
+  function aftershock(p,u,r){
     smoke.visible=u>.05;smoke.material.uniforms.age.value=u;
     for(let j=0;j<smoke.count;j++){
       let d=j*2.399,seed=rnd(j*11),a=smooth((u-.05-.07*seed)*4);
-      let rad=(5.9+2.84*rnd(j+33))*bloom+u;
+      let rad=(3.57+1.71*rnd(j+33))*r+u;
       let size=(.78+.84*seed)*a*(1.19-.3*u);
       smokePart.position.copy(p).add(V(cos(d)*rad,.16+u*(.53+1.86*rnd(j+3)),sin(d)*rad));
       smokePart.scale.set(size*1.27,size*(.71+u*.42),size);
@@ -317,33 +208,20 @@ export function createSpecials(T,scene) {
       smoke.setMatrixAt(j,smokePart.matrix);
     }
     smoke.instanceMatrix.needsUpdate=true;
-    for(let j=0;j<81;j++){
-      let d=j*2.399,rad=(5.5+3.31*rnd(j+33))*bloom,top=(.55+rnd(j+19)*4.7)*Math.sin((u+.05)*2.82);
-      let start=p.clone().add(V(cos(d)*rad,.03,sin(d)*rad));
-      let ramp=V(cos(d)*.3,1,sin(d)*.3),end=start.clone().addScaledVector(ramp,top);
-      beam(start,end,j%3?orange:gold,.19+.84*rnd(j*9),0,fade*.86,0);
-      if(j%3===0)orb(end,gold,.23*fade,fade);
-    }
-    for(let j=0;j<3;j++){
-      let v=smooth((u-j*.082)*1.64),q=p.clone().addScaledVector(UP,v*(2.1+j));
-      ring(q,(2.8+7.7*v),j===1?orange:gold,.32,fade*.78);
-    }
-    spill(p,orange,16*bloom,fade);
   }
 
   function charge(a,dir,t,c,h,s){
     let grow=smooth(t/.24),r=(1.18+.04*sin(13*t))*grow;
     let p=a.clone().addScaledVector(UP,.049);
-    let ac=s.color==null?h:[(s.color>>16&255)/255,(s.color>>8&255)/255,(s.color&255)/255];
-    ring(p,r,c,.101);ring(p,r*.788,c,.052);ring(p,r*.49,ac,.031,.88);
+    ring(p,r,c,.101);ring(p,r*.788,c,.052);ring(p,r*.49,c,.031,.88);
     for(let j=0;j<48;j++){
       let d=j*tau/48+t,tick=j%6===0,q=V(cos(d),0,sin(d));
       beam(p.clone().addScaledVector(q,r*.834),p.clone().addScaledVector(q,r*(tick?1.023:.95)),tick?h:c,tick?.094:.043);
     }
     for(let j=0;j<6;j++)ring(p,r*1.055,h,.04,.85,j*tau/6-t,.79);
-    spill(p,c,2.68*grow,grow*.68);aura(p,c,r*1.73,.34);
+    spill(p,c,2.31*grow,grow*.51);aura(p,c,r*1.36,.23);
     ring(p,r*1.32,h,.086,grow*.76);
-    for(let j=0;j<47;j++){
+    for(let j=0;j<28;j++){
       let k=j*73,d=rnd(k)*tau,rr=.58+rnd(k+5)*.98;
       if(cos(d)*dir.x+sin(d)*dir.z>.79)continue;
       let f=(rnd(k+1)+t*(.72+rnd(k+2)))%1;
@@ -354,11 +232,11 @@ export function createSpecials(T,scene) {
       beam(foot,v,j%3?c:h,0,width,0,sin(f*Math.PI));
       beam(v,end,j%3?c:h,width,0,sin(f*Math.PI),0);orb(v,c,.08*grow,sin(f*Math.PI));
     }
-    for(let j=0;j<3;j++){
+    for(let j=0;j<2;j++){
       let last=V();
       for(let i=0;i<61;i++){
-        let u=i/60,d=2.1*j+5.2*t+u*6.14,rr=(.71+.3*sin(3.6*u))*grow;
-        let next=V(cos(d)*rr,.08+1.62*u,sin(d)*rr).add(p);
+        let u=i/60,d=Math.PI*j+5.2*t+u*6.14,rr=(.71+.3*sin(3.6*u))*grow;
+        let next=V(cos(d)*rr,.08+.99*u,sin(d)*rr).add(p);
         if(i)beam(last,next,j===1?h:c,grow*.05*sin(u*Math.PI),grow*.05*sin(u*Math.PI),.79);
         last=next;
       }
@@ -369,137 +247,15 @@ export function createSpecials(T,scene) {
     let L=location(s.handL),R=location(s.handR);
     core=L.clone().lerp(R,.5);
     let k=Math.floor(t*18),span=L.distanceTo(R);
-    let pulse=(.41+.065*sin(t*23))*grow;
-    aura(core,c,.63*grow,.23);orb(L,c,pulse,.69);orb(R,h,pulse,.69);
-    if(span<.62)orb(core,c,pulse*1.25,.95);
+    let pulse=(.28+.042*sin(t*23))*grow;
+    aura(core,c,.43*grow,.17);orb(L,c,pulse,.6);orb(R,h,pulse,.6);
+    if(span<.62)orb(core,c,pulse*1.12,.74);
+    if(s.f.id!==0)return;
     if(span>.24)bolt(L,R,c,.049,8,k,.053);
     if(t>.4)for(let j=0;j<4;j++){
       let d=j*1.71+k,pos=j%2?L:R;
       bolt(pos,pos.clone().add(V(.59*cos(d),.7*rnd(k+j)-.27,.59*sin(d))),j%2?c:h,.04,7,k+11*j,.092);
     }
-  }
-  function meteor(p,t){
-    let time=t-1.15,center=p.clone().addScaledVector(UP,(1.95-t)*16-.05);
-    ball.visible=true;ball.position.copy(center);
-    ball.material.uniforms.time.value=t;ball.rotation.set(t*3.3,t*1.7,-t*1.3);ball.scale.setScalar(2.1);
-    exhaust.visible=true;exhaust.material.uniforms.age.value=time;
-    exhaust.position.copy(center).addScaledVector(UP,5.94);
-    aura(center,orange,5,.93);
-    aura(center,orange,3.35,.74);
-    for(let j=0;j<68;j++){
-      let d=j*2.4,f=rnd(j),rr=1.66+.26*rnd(33+j*27),s=(f+time*2)%1;
-      let v=V(cos(d),0,sin(d));
-      let start=center.clone().addScaledVector(v,rr);
-      let end=start.clone().addScaledVector(UP,6+s*8).addScaledVector(v,rnd(73*j+2)*.95-.48);
-      beam(start,end,j%4?orange:rose,.24+.23*f,0,.93,.1);
-      if(j%2){
-        start.addScaledVector(v,.54+s).addScaledVector(UP,s*10);
-        beam(start,start.clone().addScaledVector(UP,2.7*f),gold,.102,0,1-s,0);
-      }
-      if(j%4===1){
-        let u=V(1.9*cos(d),-1.19,1.9*sin(d)).add(center);
-        let mid=u.clone().addScaledVector(UP,.97).addScaledVector(v,.21);
-        beam(u,mid,orange,0,.09,0,.97);
-        beam(mid,mid.clone().addScaledVector(UP,.87+rnd(33+j)*2),orange,.09,0,.97,.13);
-      }
-    }
-    ring(center,2.19,gold,.168);
-    for(let j=0;j<3;j++){
-      let r=(j*.334+time*3)%1;
-      let top=center.clone().addScaledVector(UP,r*6);
-      ring(top,2.24+r*2.26,j===1?rose:orange,.15*(1-r),1-r);
-    }
-    let floor=p.clone().addScaledVector(UP,-1.007);
-    let w=smooth(time/.8);
-    ring(floor,1.5+w,orange,.15,w);ring(floor,1.42+w,gold,.04,w);
-    spill(floor,orange,3+6*w,w*.95);aura(floor,gold,3*w,.55);
-    for(let j=0;j<24;j++)ring(floor,1.2+w,orange,.12,w,j*tau/24+time,.16);
-  }
-  // The two colours converge from opposite corners of the street. Orbiting
-  // filaments remain visible after the beams meet, then retract into the core.
-  function cross(p,t){
-    let u=clamp((t-1.15)/.8),f=smooth(u/.42),k=smooth((u-.29)/.39),w=smooth(u/.13),
-      s=smooth((u-.57)/.4),after=clamp((t-1.95)/.7),hold=1-smooth(after/.64);
-    if(hold<=0)return;
-    xray.visible=true;
-    let step=Math.floor(t*23);
-    for(let j=0;j<4;j++){
-      let turn=j%2?1:-1,angle=j*tau*.25+tau*.125;
-      let d=angle+(f-1)*1.34+(1-hold)*.09;
-      let dir=V(cos(d)*1.13,0,sin(d)*.89),color=j%2?rose:cyan;
-      let distal=13.27+2.45*(1-f),height=(1-f)*3.8+1.29+1.43*after;
-      let node=p.clone().addScaledVector(dir,distal).addScaledVector(UP,height);
-      let l=2.76+.26*sin(27*t)+s*.68;
-      // Contrails with nested side filaments and loose fragments.
-      for(let channel=0;channel<3;channel++){
-        let prev=node;
-        for(let n=1;n<=18;n++){
-          let q=n/18,v=d-q*(1.69-f*1.61),dst=distal+q*(channel-1)*1.52;
-          let next=V(dst*cos(v)*1.13,height+q*2.28,dst*sin(v)*.89).add(p);
-          let width=(channel===1?1.21:.22)*(1-q)*w;
-          let fade=(1-f)*hold;
-          beam(prev,next,color,width,width,(1-q)*fade,(1-q)*fade);
-          if(channel===1&&n%3===0)orb(next,color,width*.59,fade);
-          prev=next;
-        }
-      }
-      let power=w*hold;
-      aura(node,color,5.8,power*.73);orb(node,color,l*power,power);
-      ring(node,.87+.11*cos(27*t),color,.17,power);
-      ring(node,1.42+.15*sin(14*t),color,.083,power);
-      let fire=node.clone().lerp(p,k);
-      let axis=V(-dir.z,0,dir.x).normalize();
-      let spoke=fire.clone().sub(node);
-      if(k>.01){
-        let gain=k*hold,sz=1.05+s*.73+.09*sin(53*t);
-        beam(node,fire,color,sz*1.96,sz*1.55,gain*.32,gain*.45);
-        beam(node,fire,color,sz,sz*.89,gain);
-        orb(fire,color,1.67,gain);
-        let ground=node.clone().lerp(fire,.51);
-        spill(ground,color,2.7,k*hold*.57,spoke.length()*.72,Math.atan2(dir.x,dir.z));
-        for(let n=0;n<17;n++){
-          let q=(n/17+t*2.86)%1,r=.43+.3*sin(q*11),offset=axis.clone().multiplyScalar(r*(n%2?1:-1));
-          let start=node.clone().lerp(fire,q).add(offset);
-          beam(start,start.clone().addScaledVector(dir,1.54),color,.117,0,.97*gain,.2*gain);
-        }
-        for(let z=0;z<2;z++){
-          let prev=node;
-          for(let n=1;n<=24;n++){
-            let q=n/24,ang=t*21+q*12+z*Math.PI,r=.87*sin(Math.PI*q);
-            let next=node.clone().lerp(fire,q).addScaledVector(axis,cos(ang)*r).addScaledVector(UP,sin(ang)*r);
-            beam(prev,next,color,.117,.117,.85*gain);
-            if(n%4===0)orb(next,color,.24,gain);
-            prev=next;
-          }
-        }
-        if(k>.61&&hold>.54){
-          bolt(node,fire,color,.126,23,j*41+step,.78);
-          let spark=fire.clone().lerp(node,.3+rnd(step+j)*.35);
-          let end=spark.clone().addScaledVector(axis,turn*(2+rnd(step+j))).addScaledVector(UP,.9);
-          bolt(spark,end,color,.092,11,step+j*5,.44);
-        }
-      }
-      // Exterior beam spill continues up and over roofs.
-      if(s>0){
-        let end=node.clone().addScaledVector(dir,11).addScaledVector(UP,5.6);
-        beam(node,end,color,.86,0,s*hold*.71,0);
-        beam(node,end,color,1.72,0,s*hold*.33,0);
-      }
-    }
-    let focus=p.clone().addScaledVector(UP,.82*s);
-    aura(focus,rose,s*4.87,hold*.29);
-    ring(focus,1.23*s,cyan,.115,hold*.93);
-    ring(focus,1.41*s,rose,.059,hold*.88);
-    for(let i=0;i<8;i++){
-      let d=i*Math.PI/4;
-      let ray=focus.clone().add(V(cos(d),0,sin(d)).multiplyScalar(i%2?2.87:4.23));
-      beam(focus,ray,i%2?snow:cyan,s*.38,0,hold,0);
-    }
-    orb(focus,snow,s*2.69,hold);
-    let q=p.clone().addScaledVector(UP,-.95);
-    for(let j=0;j<12;j++)ring(q,6.78-2.61*s,j%2?rose:cyan,.15,w*hold,j*tau/12+t*1.5,.411);
-    ring(q,4.38+1.96*(1-k),cyan,.087,.81*w*hold);
-    spill(q,rose,7.37*s,hold*.85);
   }
   // Arc of a strike. The leading edge is white-hot, followed by two finer
   // parallel grooves. Width falls to zero at both ends of the sweep.
@@ -548,95 +304,7 @@ export function createSpecials(T,scene) {
     let mid=origin.clone().lerp(dest,.5);
     spill(mid,c,r*(charged?1.94:1.26),fade*(charged?.49:.31),span*.81,Math.atan2(dir.x,dir.z));
   }
-  function thunder(p,dir,age){
-    let u=clamp(age/.7),side=V(-dir.z,0,dir.x),fade=1-smooth((u-.48)/.52);
-    let rear=p.clone().addScaledVector(dir,-3.78);
-    let front=p.clone().addScaledVector(dir,1.14+smooth(u*1.8)*7.1);
-    beam(rear,p,gold,0,.74,0,fade*.6);
-    beam(p,front,gold,.82,0,fade*.86,0);
-    let q=front.clone().addScaledVector(UP,-1),start=rear.clone().addScaledVector(UP,-1);
-    wake(start,q,dir,side,age,gold,fade,true);
-    for(let j=0;j<6;j++){
-      let k=u-j*.091;
-      if(k<=0)continue;
-      let v=clamp(k*1.66),center=p.clone().addScaledVector(dir,j*.84+v*1.2);
-      let r=(.42+v*2.2)*(1-j*.035);
-      ring(center,r,j%2?gold:snow,.084,fade*(1-v),0,tau,side,UP);
-      ribbon(center,side,UP,r*1.04,j*1.69+u*5.11,tau*.48,gold,.29,fade*(1-v),false);
-    }
-    for(let j=0;j<7;j++){
-      let d=j*2.399+u*tau;
-      let end=front.clone().addScaledVector(side,cos(d)*2.16).addScaledVector(UP,sin(d)*1.68);
-      if(u<.55)bolt(p,end,gold,.144*(1-u),17,j*7+Math.floor(age*23),.46);
-    }
-  }
-  const dashBase=V();let storedDash=false;
-  function rush(a,p,dir,t){
-    if(!storedDash){storedDash=true;dashBase.copy(a)}
-    let lateral=V(-dir.z,0,dir.x),step=Math.floor(t*22),sent=smooth((t-1.15)/.28),tail=1-smooth((t-1.4)/.52);
-    let center=a.clone().addScaledVector(UP,1.02);
-    let start=dashBase.clone().addScaledVector(UP,1);
-    if(tail>0){
-      let rear=dashBase.clone().addScaledVector(dir,-(1.67+sent*1.45));
-      wake(rear,a,dir,lateral,t-1.15,gold,tail,true);
-      aura(center,gold,2.43,.47*tail);
-      for(let j=0;j<4;j++){
-        let f=clamp((t-1.15-j*.068)*3.52);
-        if(f<=0||f>=1)continue;
-        let q=start.clone().lerp(center,j*.19);
-        let rad=.63+1.21*f;
-        ring(q,rad,gold,.115,(1-f)*tail,0,tau,lateral,UP);
-        ribbon(q,lateral,UP,rad*1.06,j*2.31+f*4.29,3.48,gold,.27,tail*(1-f),false);
-      }
-      for(let j=0;j<24;j++){
-        let angle=j*2.4, x=cos(angle),y=sin(angle);
-        let back=start.clone().addScaledVector(dir,-rnd(j)*2.8).lerp(center,1-tail);
-        let offset=lateral.clone().multiplyScalar(x).addScaledVector(UP,y);
-        let tip=center.clone().addScaledVector(offset,.42+.21*rnd(j));
-        back.addScaledVector(offset,.95);
-        beam(back,tip,j%3?gold:orange,0,.13*rnd(j+2),0,tail);
-        if(j%6===0)bolt(tip,back,gold,.091,14,j+step,.26*tail);
-      }
-      ring(start,.61+.94*sent,gold,.09*tail,tail,0,tau,lateral,UP);
-      orb(center,gold,1.4,tail*.47);
-    }
-    // Rapid alternating crescents, snapping forward at each strike.
-    for(let j=0;j<4;j++){
-      let age=(t-[1.375,1.521,1.686,1.87][j])/.28;
-      if(age<0||age>=1)continue;
-      let c=j%2?orange:gold,turn=j%2?1:-1;
-      let x=dir.clone().multiplyScalar(.72).addScaledVector(lateral,turn*.62).normalize();
-      let axis=x.clone().multiplyScalar(turn*.75).addScaledVector(UP,.67);
-      let normal=V().crossVectors(x,UP);
-      let where=p.clone().addScaledVector(dir,-.25).addScaledVector(UP,(j%3-1)*.16);
-      let last=V(),extent=smooth(age*2);
-      let swing=dir.clone().multiplyScalar(.89).addScaledVector(lateral,.42*turn);
-      let lift=lateral.clone().multiplyScalar(.28).addScaledVector(UP,.96*turn);
-      let focus=where.clone().addScaledVector(dir,-.94);
-      ribbon(focus,swing,lift,1.31,-2.56+extent*2.28,2.39,gold,.42,sin(age*Math.PI));
-      aura(where,gold,1.63*(1-age),.64);
-      star(where,gold,1.09*(1-age),.91);
-      for(let i=0;i<=36;i++){
-        let u=i/36,angle=-1.63+extent*1.35+u*2.82;
-        let q=where.clone().addScaledVector(axis,1.13*sin(angle)).addScaledVector(normal,turn*(cos(angle)-.6));
-        if(i)beam(last,q,c,.37*(1-age)*sin(u*Math.PI),.37*(1-age)*sin(u*Math.PI),1-age*.5);
-        last=q;
-      }
-      orb(where,c,(1-age)*1.45);
-      for(let i=0;i<7;i++){
-        let d=i*tau/7+j;
-        let offset=axis.clone().multiplyScalar(cos(d)).addScaledVector(normal,sin(d));
-        beam(where,where.clone().addScaledVector(offset,1.64*(1-age)),gold,.162,0,1-age,0);
-      }
-    }
-    for(let j=0;j<7;j++){
-      let d=j*tau/7+t*10,offset=lateral.clone().multiplyScalar(cos(d)).addScaledVector(UP,sin(d));
-      let tip=center.clone().addScaledVector(offset,.49).addScaledVector(dir,.22);
-      let end=p.clone().addScaledVector(offset,.9+rnd(j+step)).addScaledVector(dir,.34);
-      bolt(tip,end,j%3?gold:orange,.086,8,j*31+step,.26);
-    }
-  }
-  // A single instanced draw for splinters ejected by the falling star.
+  // A single instanced draw for splinters ejected by a lift.
   const chip=new T.IcosahedronGeometry(1,0), vertices=chip.attributes.position;
   const chips=new T.InstancedMesh(chip,new T.MeshBasicMaterial({vertexColors:true}),38);
   const paint=[],piece=new T.Object3D(),stone=new T.Color();
@@ -666,33 +334,31 @@ export function createSpecials(T,scene) {
   function impact(p,dir,age,type,c,h,blocked=false){
     let u=clamp(age/.7),r=1-(1-u)**3,fade=1-smooth((u-.53)/.47);
     const sonic=type==='sonic',forward=type==='rush'||sonic;
-    let w=blocked?1.93:type==='fall'?8.4:type==='crossfire'?6.81:sonic?3.87:2.9;
+    let w=blocked?1.93:type==='fall'?5.74:type==='crossfire'?4.32:sonic?3.87:2.45;
     let side=V(-dir.z,0,dir.x);
     let ground=p.clone().addScaledVector(UP,-1.0);
     let point=type==='fall'?ground:p;
-    if(type==='fall'){debris(point,age);firestorm(point,u,r)}
-    if(type==='crossfire')cross(p,1.95+age);
-    if(type==='rush')thunder(point,dir,age);
+    if(type==='fall'&&!blocked){debris(point,age);aftershock(point,u,r)}
     spill(ground,c,w*(.5+r),fade*(forward?.42:.68));
     shock.visible=true;
     shock.position.copy(point);
     shock.scale.setScalar(w*(.18+.82*r));
-    shock.material.uniforms.age.value=type==='fall'?.47+.53*u:forward?.23+.77*u:u;
+    shock.material.uniforms.age.value=forward?.23+.77*u:.54+.46*u;
     shock.material.uniforms.col.value.fromArray(c);
-    if(sonic){
-      // Carry the burst forward with the wave so it never swallows the singer.
-      if(!blocked)shock.position.addScaledVector(dir,2*r);
-      shock.scale.multiplyScalar(.78);
-      shock.material.uniforms.age.value=.53+.47*u;
+    if(forward){
+      // Carry the burst ahead of the strike to preserve both silhouettes.
+      if(!blocked)shock.position.addScaledVector(dir,(sonic?2:3.1)*r);
+      shock.scale.multiplyScalar(sonic?.78:.69);
+      shock.material.uniforms.age.value=sonic?.53+.47*u:.61+.39*u;
     }
-    orb(point,c,(1-u)*w*(sonic ? .57 : 1.2),fade);
+    orb(point,c,(1-u)*w*(sonic ? .57 : forward ? .58 : .66),fade);
     for(let j=0;j<4;j++){
       let k=u-j*.084;if(k<0)continue;
       let radius=(1-(1-k)**3)*w;
       let pos=point.clone(),ink=j%2?h:c;
       if(forward){
         pos.addScaledVector(dir,blocked?-j*r*.26:sonic?r*(2.84-j*.84):(.34-j*.24)+u*.57);
-        ring(pos,radius,ink,.23*(1-u),fade,0,tau,side,UP);
+        ring(pos,radius,ink,(sonic?.23:.154)*(1-u),fade,0,tau,side,UP);
       }else{
         pos.addScaledVector(UP,j*.16);
         ring(pos,radius*1.17,ink,.24*(1-u),fade);
@@ -709,7 +375,7 @@ export function createSpecials(T,scene) {
       let end=point.clone().addScaledVector(out,dst).addScaledVector(UP,-1.55*f*f);
       let weight=(.037+.18*rnd(seed+4))*(1-f);
       let col=j%3?c:h;
-      if(type==='crossfire')col=sin(2*angle)>0?cyan:rose;
+      if(type==='crossfire')col=sin(2*angle)>0?c:h;
       let start=end.clone().addScaledVector(out,-(.35+rnd(seed+2)*2.5)*(1-f));
       beam(end,start,col,weight,0,fade,0);
       if(j%4===0)orb(end,col,.212*(1-f),fade);
@@ -720,7 +386,11 @@ export function createSpecials(T,scene) {
   }
 
   const histories=new WeakMap();
-  const red=[1,.09,.23];
+  const secondary=[[.24,.39,1],[.38,.96,1],[1,.57,.08],[1,.83,.12],[1,.8,.41],[.055,1,.82],gold];
+  const ink=col=>[(col>>16&255)/255,(col>>8&255)/255,(col&255)/255];
+  const colours=kits.map(set=>({
+    rush:ink(set.rush.color),fall:ink(set.fall.color),crossfire:ink(set.crossfire.color)
+  }));
   const strikeColors=styles.map(s=>new T.Color(s.color).convertLinearToSRGB().toArray());
   // Give the same movement a longer sweep on a spin and a short, heavy
   // stroke on a close-range fighter. Keep all additions in the existing batch.
@@ -793,21 +463,21 @@ export function createSpecials(T,scene) {
     }
   }
   function chargedHands(f,rig,time){
-    const fade=smooth(f.rail*3),step=Math.floor(time*24);
+    const c=colours[f.id].rush,fade=smooth(f.rail*3),step=Math.floor(time*24);
     for(let i=0;i<2;i++){
       let tip=(i?rig?.handR:rig?.handL)?.getWorldPosition(V());
       if(!tip)continue;
-      aura(tip,gold,.48+.05*sin(time*35+i),.66*fade);
+      aura(tip,c,.48+.05*sin(time*35+i),.66*fade);
       for(let j=0;j<4;j++){
         let d=j*1.57+time*8,r=.153+.04*rnd(step+j);
         let start=tip.clone().add(V(cos(d)*r,.08*sin(d*2),sin(d)*r));
         let end=tip.clone().add(V(cos(d+1.57)*r,.11*cos(d*2),sin(d+1.57)*r));
-        if(f.rail>.29||rnd(j+step)>.68)bolt(start,end,gold,.022,5,step*13+j,.044);
-        if(j%2===0)beam(start,start.clone().addScaledVector(UP,.23),gold,.033,0,fade,0);
+        if(f.rail>.29||rnd(j+step)>.68)bolt(start,end,c,.022,5,step*13+j,.044);
+        if(j%2===0)beam(start,start.clone().addScaledVector(UP,.23),c,.033,0,fade,0);
       }
-      if(i===step%2)star(tip.clone().addScaledVector(UP,.15),gold,.15,fade*.78);
+      if(i===step%2)star(tip.clone().addScaledVector(UP,.15),c,.15,fade*.78);
     }
-    if(f.p.y<1.4)spill(f.p,gold,1.56,fade*.29);
+    if(f.p.y<1.4)spill(f.p,c,1.56,fade*.29);
   }
   function melee(f,rig,samples,c,powered,time,live){
     const dir=f.facing,side=V(-dir.z,0,dir.x);
@@ -860,7 +530,7 @@ export function createSpecials(T,scene) {
     if(!g?.pair||(g.state!=='live'&&g.state!=='finishing'))return;
     for(let i=0;i<g.pair.length;i++){
       let f=g.pair[i],rig=actors?.[i]||actors?.get?.(f.id);
-      let powered=f.rail>0,c=powered||f.id===0?gold:f.id===6?cyan:red;
+      let powered=f.rail>0,c=powered?colours[f.id].rush:strikeColors[f.id];
       let memory=histories.get(f);
       if(!memory){
         memory={pose:null,samples:[],start:V(),end:V(),axis:V(),tail:0};histories.set(f,memory);
@@ -926,14 +596,14 @@ export function createSpecials(T,scene) {
       }
     }
   }
-  function skyTrails(s){
+  function skyTrails(s,c,h){
     if(s.guard||!s.target?.p||!s.from)return;
     let u=clamp((s.t-1.95)/.7);
     for(let j=0;j<2;j++){
       let q=j?s.a:s.target.p,base=j?s.from:s.b;
       let k=clamp((u-(j?.19:0))/(j?.75:.58));
       if(k<=0||k>=1)continue;
-      let color=j?gold:orange;
+      let color=j?h:c;
       let step=q.clone().sub(base),fade=sin(k*Math.PI);
       for(let n=0;n<25;n++){
         let d=n*2.4,r=.28+rnd(n)*.44;
@@ -963,7 +633,7 @@ export function createSpecials(T,scene) {
     if(gain<.002)return;
     const sonic=s.type==='sonic',forward=s.type==='rush'||sonic,fall=s.type==='fall',crossed=s.type==='crossfire';
     const p=fin.point||hit,dir=s.dir,side=V(-dir.z,0,dir.x);
-    const c=crossed||sonic?cyan:gold,h=crossed?rose:sonic?gold:orange,span=sonic?4.2:forward?3.15:fall?9.85:7.85;
+    const c=sonic?cyan:colours[s.f.id][s.type],h=sonic?gold:secondary[s.f.id],span=sonic?4.2:forward?3.15:fall?9.85:7.85;
     // Keep the fighters legible through the lingering close-up.
     if(forward)shock.material.uniforms.age.value+=.29*gain*(1-u);
     const t=.36*(1-Math.exp(-age*3.7))+.64*u,spin=1.34*t+.33*age;
@@ -1052,26 +722,30 @@ export function createSpecials(T,scene) {
       }
     }
   }
+  const helpers={V,Z,UP,tau,beam,ring,aura,orb,ribbon,star,bolt,spill,clamp,smooth,rnd,snow,impact};
+  const music=musicFx(T,root,helpers),rushFX=createRushFX(T,root,helpers);
   const {shell,voice}=sonicWaves(T,root,{V,tau,UP,clamp,smooth,rnd,display,beam,orb,aura,ring,ribbon,spill,star,gold});
-  const target=V(),hit=V(),centre=V(),rival=mat.uniforms.rival.value;
+  const hit=V(),centre=V(),rival=mat.uniforms.rival.value;
   let lastType,prev=-1,locked=false;
   return function update(s,g,actors){
     index=0;sheen.count=0;
-    shell.visible=ball.visible=shock.visible=chips.visible=smoke.visible=exhaust.visible=inferno.visible=xray.visible=shards.visible=false;
+    music.start();
+    shell.visible=shock.visible=chips.visible=smoke.visible=shards.visible=false;
     // Part the streaks over the launched fighter, even as the camera orbits.
     rival.w=0;
-    if(s?.type==='sonic'&&s.struck){
+    if(s?.struck||s?.t>=1.15&&(s.type==='fall'||s.type==='crossfire')){
       const rig=actors?.[g?.pair?.indexOf(s.target)];
       if(rig?.chest){
         rig.chest.localToWorld(centre.set(0,.36,0));
-        rival.set(centre.x,centre.y,centre.z,.98*smooth((s.t-1.95)/.045));
+        const clear=(s.type==='fall'||s.type==='crossfire') ? .76*smooth((s.t-1.15)/.2) : 0;
+        rival.set(centre.x,centre.y,centre.z,clear+(.98-clear)*smooth((s.t-1.95)/.045));
       }
     }
     if(s&&s.t>=0&&s.t<2.65){
       special(s);
       if(s.struck&&g?.finisher&&g.finisher.type===s.type)finale(s,g.finisher);
     }else{
-      locked=false;storedDash=false;prev=-1;
+      locked=false;prev=-1;
       regular(g,actors);
     }
     root.visible=!!(index||sheen.count);
@@ -1085,7 +759,7 @@ export function createSpecials(T,scene) {
   }
   function special(s){
     let {a,b,dir,type,t}=s;
-    if(type!==lastType||t<prev){storedDash=false;locked=false;}
+    if(type!==lastType||t<prev){locked=false;}
     lastType=type;prev=t;
     if(type==='sonic'){
       const contact=voice(s);
@@ -1095,19 +769,18 @@ export function createSpecials(T,scene) {
       }
       return;
     }
-    target.copy(b).addScaledVector(UP,1.05);
-    let c=type==='crossfire'?rose:type==='fall'?orange:gold;
-    let h=type==='crossfire'?cyan:type==='fall'?gold:orange;
+    const c=colours[s.f.id][type],h=secondary[s.f.id];
+    if(type==='rush')return rushFX(s,c,h);
     if(t<1.15){
-      charge(a,dir,t,c,h,s);dashBase.copy(a);storedDash=true;
-    }else if(t<1.95){
-      if(type==='fall')meteor(target,t);
-      else if(type==='crossfire')cross(target,t);
-      else rush(a,target,dir,t);
-    }else{
-      if(!locked){hit.copy(target);locked=true;}
-      impact(hit,dir,t-1.95,type,c,h);
+      charge(a,dir,t,c,h,s);
+      music.intro(s,c,h);
+      return;
     }
-    if(t>=1.95&&type==='fall')skyTrails(s);
+    music.draw(s,c,h);
+    if(t>=1.95){
+      if(!locked){hit.copy(b).addScaledVector(UP,1.05);locked=true;}
+      impact(hit,dir,t-1.95,type,c,h,s.guard);
+      if(type==='fall')skyTrails(s,c,h);
+    }
   }
 }

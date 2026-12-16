@@ -62,32 +62,18 @@ export function createArena(el,overlay,art){
      rig.root.visible=!(s&&s.t<(s.type==='sonic'?.43:1.15)&&s.target===f)
      rig.root.position.copy(f.p);rig.root.rotation.y=Math.atan2(f.facing.x,f.facing.z)
      let act=f.act,phase=f.phase
-     if(s&&s.f===f){
-       const t=s.t
-       if(s.type==='sonic'){
-         act='sonic';phase=t/2.65;s.mouth=rig.mouth
-       }else if(t<.55){act='special';phase=.24*t/.55}
-       else{
-         act=s.type==='fall'?'skyfall':s.type==='crossfire'?'crossfire':'special'
-         phase=t<1.15?.26+(t-.55)*.32:t<1.56?.45+(t-1.15)*.49:.65+.35*(t-1.56)/1.09
-         if(s.type==='rush'&&t>1.15&&t<1.91){
-           act=t<1.37?'dash':t<1.535?'punch':t<1.69?'cross':t<1.83?'punch':'special'
-           phase=t<1.37?(t-1.15)/.22:t<1.83?((t-1.37)%.153)/.153:.37+(t-1.83)*2.5
-         }
-       }
-       s.handL=rig.handL;s.handR=rig.handR
+     const cast=s?.f===f?s:null
+     if(cast){
+       act=s.type==='sonic'?'sonic':s.type==='fall'?'skyfall':s.type==='crossfire'?'crossfire':'special'
+       phase=s.t/2.65
+       s.mouth=rig.mouth;s.chest=rig.chest;s.handL=rig.handL;s.handR=rig.handR
+       s.footL=rig.footL;s.footR=rig.footR;s.kneeR=rig.limbs[1].shin
+     }else if(s?.target===f&&!s.struck&&s.contact!=null){
+       const q=(s.t-s.contact)/.18
+       if(q<1){act=s.guard?'block':'hit';phase=q}
      }
-     if(!g.finisher&&s?.type==='fall'&&s.t>2.13&&s.f===f&&!s.guard){
-       act=s.t<2.56?'pursue':'hover';phase=clamp((s.t-2.13)/.43,0,1)
-     }
-     if(s?.type==='rush'&&s.target===f&&s.t>1.43&&s.t<1.95&&!s.guard){
-       act='hit';phase=((s.t-1.43)%.155)/.155
-     }
-     if(s?.type==='sonic'&&s.target===f&&!s.guard){
-       const since=s.t-(s.t<1.06?.48:1.06)
-       if(since>=0&&since<.2){act='hit';phase=since/.2}
-     }
-     rig.pose(act,phase,g.time+.28*f.id,act===f.act?f.attack?.variant:undefined)
+     const attack=act===f.act?f.attack:null
+     rig.pose(act,phase,g.time+.28*f.id,attack?.variant,attack,cast)
      rig.setFlash(f.flash)
      shadows[i](f,rig)
      return rig

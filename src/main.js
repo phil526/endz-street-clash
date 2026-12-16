@@ -4,7 +4,8 @@ import {styles} from './combos.js'
 import {trainingGuide} from './practice.js'
 import {Vector3} from 'three'
 import {createArena} from './arena.js'
-import {Battle,names,order,DOUBLE_E,moves} from './battle.js'
+import {Battle,names,order,DOUBLE_E} from './battle.js'
+import {kits} from './moves.js'
 import {createAudio} from './audio.js'
 import {makeArt} from './portraits.js'
 
@@ -12,6 +13,14 @@ const $=s=>document.querySelector(s), all=s=>[...document.querySelectorAll(s)]
 const stage=$('#stage'),sheet=$('#panel .stack'),sound=createAudio(),art=makeArt()
 const game=new Battle(sound,won=>panel(won?'win':'lose'))
 const controls={KeyJ:'light',KeyK:'heavy',KeyL:'guard',ShiftLeft:'dash',ShiftRight:'dash',Space:'jump',KeyU:'rush',KeyI:'fall',KeyO:'crossfire'}
+const powers=all('#powers button').map(button=>{
+ const key=button.dataset.key
+ const code=Object.keys(controls).find(code=>controls[code]===key)
+ return {button,key,letter:code.slice(-1)}
+})
+function specialKeys(kit){
+ return powers.map(({key,letter})=>'<span><kbd>'+letter+'</kbd>'+kit[key].name+'</span>').join('')
+}
 const held=new Set(),touched=new Set()
 // Keep repeated taps distinct, even between two animation frames.
 class Taps extends Array{
@@ -71,6 +80,8 @@ function select(){
    btn.classList.toggle('active',i===side)
    btn.setAttribute('aria-pressed',i===side)
    if(btn.dataset.name!==names[pair[i]]){
+     btn.querySelector('.genre em').textContent=kits[pair[i]].genre
+     btn.style.setProperty('--accent',styles[pair[i]].color)
      art.paint(btn.querySelector('canvas'),pair[i]);btn.dataset.name=names[pair[i]]
    }
  }
@@ -82,7 +93,10 @@ function select(){
    }
  }
  for(const b of all('#roster button'))b.dataset.player=pair.indexOf(+b.dataset.id)
- $('#signature').hidden=pair[0]!==DOUBLE_E
+ const signature=$('#signature')
+ signature.style.setProperty('--accent',styles[pair[0]].color)
+ signature.querySelector('span').innerHTML=specialKeys(kits[pair[0]])
+ signature.setAttribute('aria-label','View '+names[pair[0]]+' combos and specials')
  $('.difficulty').hidden=training
  for(const b of all('.difficulty button'))b.classList.toggle('active',+b.dataset.id===level)
  $('#fightSetup b').textContent=training?'TRAIN':'START FIGHT'
@@ -96,11 +110,13 @@ function pick(id,advance=true){
 function hudStart(){
  drill.start(training&&!demo?pair[0]:null)
  $('#hint').hidden=training&&!demo
- const sonic=pair[0]===DOUBLE_E
- const special=$('#powers [data-key=crossfire]')
- special.textContent=sonic?'Sonic':'Cross'
- special.title=sonic?moves.sonic:moves.crossfire
- $('#hint .specialKeys').innerHTML=sonic?'<kbd>U</kbd> Rush &nbsp; <kbd>I</kbd> Skyfall &nbsp; <kbd>O</kbd> '+moves.sonic:'<kbd>U</kbd> <kbd>I</kbd> <kbd>O</kbd> Specials'
+ const kit=kits[pair[0]]
+ for(const {button,key} of powers){
+   button.textContent=kit[key].short
+   button.title=kit[key].name
+   button.setAttribute('aria-label',kit[key].name)
+ }
+ $('#hint .specialKeys').innerHTML=specialKeys(kit)
  $('#status').innerHTML=pair.map((id,i)=>'<div class="vitals '+(i?'right':'')+'"><div class="photo"><canvas></canvas></div><div class="label"><b>'+names[id]+'<small>'+(i?'CPU':'1P')+'</small></b><b class="hp">100</b></div><div class="health gauge"><i class="delayed"></i><i></i></div><div class="energy gauge"><i></i></div><div class="wins"><i></i><i></i></div></div>').join('')
  all('.photo canvas').forEach((c,i)=>art.paint(c,pair[i],true))
 }
@@ -113,12 +129,16 @@ function callout(v){
  }
 }
 function hud(){
- stage.classList.toggle('cinema',!!(game.super||game.finisher))
+ const s=game.state
+ const victory=s==='outro'&&game.winner>=0&&game.age>=.65
+ stage.classList.toggle('cinema',!!(game.super||game.finisher||victory))
  stage.classList.toggle('defend',!demo&&!game.finisher&&game.super?.target===game.pair[0])
  put($('#clock strong'),demo?String(Math.ceil(game.demoLeft)).padStart(2,'0'):training?'∞':String(Math.ceil(game.clock)).padStart(2,'0'))
  put($('#clock small'),demo?'DEMO':training?'TRAINING':'ROUND '+game.round)
- const s=game.state
- const msg=s==='intro'?(demo?'BRIXTON':training?'TRAINING':'ROUND '+game.round):s==='live'&&game.age<.56&&!game.super?'FIGHT!':s==='outro'&&game.age<1.8?(game.winner===-1?'DRAW':game.clock===0?'TIME!':'K.O.!'):''
+ let msg=''
+ if(s==='intro')msg=demo?'BRIXTON':training?'TRAINING':'ROUND '+game.round
+ else if(s==='live'&&game.age<.56&&!game.super)msg='FIGHT!'
+ else if(s==='outro'&&game.age<1.8&&!victory)msg=game.winner===-1?'DRAW':game.clock===0?'TIME!':'K.O.!'
  callout(game.finisher?'':msg)
  if(training&&!demo)drill.update(game.pair[0])
  all('.vitals').forEach((v,i)=>{
@@ -135,7 +155,7 @@ function hud(){
      const style=styles[f.id],air=f.route==='air'||f.route==='alt'
      e.dataset.n=num;e.dataset.route=f.route;e.dataset.fighter=f.id
      e.style.setProperty('--accent',style.color)
-     const label=f.route?'<small>'+(air?style.airName:style.name)+'</small>':''
+     const label=f.route?'<small>'+(f.route==='remix'?style.remixName:air?style.airName:style.name)+'</small>':''
      e.innerHTML=num?'<b>'+num+'</b> HITS'+label:''
      if(num)e.animate([{scale:'1.32'},{scale:'1'}],{duration:150})
    }
