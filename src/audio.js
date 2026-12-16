@@ -1,5 +1,5 @@
 import {closingDuration} from './beats.js'
-// Original 136 BPM score and one-shot instruments. All audio is generated locally.
+// Original 136 BPM score and one-shot instruments, plus a bundled vocal.
 // A few pitch-shiftable samples keep the work per note low on mobile browsers.
 const RATE = 24000, TAU = 2 * Math.PI, STEP = 60 / 136 / 4, MASTER = .52;
 const pitch = semitones => 2 ** (semitones / 12);
@@ -138,6 +138,15 @@ const instruments = {
     hiss(.05,1.3,1.64,.022,3,30,750,.36);
     for (let i=0;i<14;i++) hiss(.037+i*i*.0046,.052,.52/(1+i*.32),.003,48,720,9280);
   }],
+  // Short pressure waves under the vocal, with harmonics for phone speakers.
+  wave: [.73, (layer, thump, hiss) => {
+    thump(0,.23,.42,18,230,65,.021);
+    layer(0,.73,.8,.022,4.6,t => {
+      const p = TAU*(43.654*t + 2.15*(1-Math.exp(-22*t)));
+      return Math.sin(p)+.35*Math.sin(2*p)+.22*Math.sin(3*p);
+    });
+    hiss(.016,.5,.68,.068,6,90,1620,.14);
+  }],
   rise: [.88, (layer, _, hiss) => {
     hiss(0,.87,.81,.84,.13,70,610,10);
     for (const f of [55,82.4,110,164.8,220]) {
@@ -203,6 +212,7 @@ const melody = [
 
 export function createAudio() {
   let ctx, master, score, duck, fx, echo, compressor, echoSend, music, finale;
+  let vocal, line, pausedAt=0;
   let current = 'menu', enabled = true, next = 0, tick = 0, timer;
   const bank = new Map(), last = new Map();
 
@@ -268,10 +278,81 @@ export function createAudio() {
       });
       if (ctx.state !== 'running') ctx.resume().catch(() => {});
       beginScore();
+      loadVocal();
       warmup();
     } catch {
       ctx = null;
       enabled = false;
+    }
+  }
+
+  async function loadVocal() {
+    try {
+      const uri = document.getElementById('sonicVoice')?.src;
+      if (!uri) return;
+      const bytes = Uint8Array.from(atob(uri.split(',')[1]), c => c.charCodeAt(0));
+      vocal = await ctx.decodeAudioData(bytes.buffer);
+    } catch {
+      return; // Keep the instrumental cue if this device cannot decode MP3.
+    }
+    if (line) speak();
+  }
+
+  function speak() {
+    const now = Math.max(line.start, ctx.currentTime);
+    const offset = now-line.start;
+    if (offset>=vocal.duration) return;
+    const src = line.source = ctx.createBufferSource();
+    src.buffer = vocal;
+    src.connect(gain(1.6,line.bus));
+    // Keep the echoes on this move's bus so pausing silences them too.
+    const filter = ctx.createBiquadFilter();
+    filter.frequency.value = 3200;
+    src.connect(filter);
+    for (const [time,level] of [[.093,.24],[.186,.125],[.279,.063]]) {
+      const tap = ctx.createDelay(.3);
+      tap.delayTime.value = time;
+      filter.connect(tap);
+      tap.connect(gain(level,line.bus));
+    }
+    src.start(now,offset);
+  }
+
+  function startLine(offset) {
+    const now = ctx.currentTime+.004;
+    const bus = gain(1,fx);
+    line = {bus,start:now-offset};
+    if (offset>=(vocal?.duration ?? 4.28)) return;
+    duck.gain.cancelScheduledValues(now);
+    duck.gain.setTargetAtTime(.16,now,.012);
+    duck.gain.setTargetAtTime(1,Math.max(now,line.start+4),.13);
+    if (vocal) speak();
+    // Lock the two calls and the stutter to the audio clock through hit-stop.
+    for (const [at,level,note] of [[.11,.23,0],[1.27,.27,3],[2.55,.26,7],
+        [2.95,.19,12],[3.15,.2,15],[3.36,.29,0]]) {
+      if (at>=offset) sound('wave',line.start+at,level,pitch(note),bus);
+    }
+  }
+
+  function stopLine() {
+    if (!line) return;
+    const now = ctx.currentTime;
+    pausedAt = now-line.start;
+    line.bus.gain.setTargetAtTime(0,now,.006);
+    line.source?.stop(now+.04);
+    line = null;
+    duck.gain.cancelScheduledValues(now);
+    duck.gain.setTargetAtTime(1,now,.065);
+  }
+
+  function syncVoice(s) {
+    if (current!=='battle') return;
+    if (s?.type!=='sonic') {
+      stopLine();
+      pausedAt = 0;
+    } else if (!line && enabled && ctx && !document.hidden) {
+      // Slow-mo can hold the simulation on the last syllable after it has played.
+      startLine(s.struck ? Math.max(s.elapsed,pausedAt) : s.elapsed);
     }
   }
 
@@ -375,6 +456,7 @@ export function createAudio() {
 
   function mode(name) {
     if (name===current) return;
+    stopLine();
     clearFinale();
     current = name;
     if (ctx && enabled) beginScore();
@@ -391,6 +473,7 @@ export function createAudio() {
       start();
       beginScore();
     } else {
+      // The muted master keeps the vocal in time even during a slowed KO.
       clearFinale();
       clearInterval(timer);
     }
@@ -408,7 +491,7 @@ export function createAudio() {
 
   function closingCue(name, move, t) {
     if (current==='pause') return;
-    const special=move==='fall'||move==='rush'||move==='crossfire';
+    const special=move==='fall'||move==='rush'||move==='crossfire'||move==='sonic';
     const span=closingDuration(special);
     if (finale) finale.gain.setTargetAtTime(0,t,.017);
     finale=gain(1,fx);
@@ -419,9 +502,10 @@ export function createAudio() {
     if (name==='decisive') {
       // The game's existing strike supplies the transient. Open a short gap
       // between the decelerating tail and the final rush of air.
-      cue('slowdown',special ? .73 : .83,1,.042);
-      cue('metal',.19,.31,.072,-.61);
-      cue('metal',.14,.286,.11,.63);
+      const weight = move==='sonic' ? .42 : 1;
+      cue('slowdown',weight*(special ? .73 : .83),1,.042);
+      cue('metal',weight*.19,.31,.072,-.61);
+      cue('metal',weight*.14,.286,.11,.63);
       if (special) {
         cue('kick',.38,.75,.73);
         cue('kick',.24,.69,.904);
@@ -437,7 +521,8 @@ export function createAudio() {
     cue('punch',.56,.7,.081);
     cue('bass',.44,1,.113);
     if (special) {
-      const notes=move==='rush' ? [0,7,12,19] : move==='fall' ? [-12,0,7,12] : [0,12,19,24];
+      const notes=move==='rush' ? [0,7,12,19] : move==='fall' ? [-12,0,7,12] :
+        move==='sonic' ? [0,3,7,15] : [0,12,19,24];
       for (const [i,n] of notes.entries()) {
         const side=i%2 ? .6 : -.6;
         cue('fanfare',.38,pitch(n),.079+i*.082,side);
@@ -481,7 +566,7 @@ export function createAudio() {
       case 'back': playFx('rim',.18,.85); playFx('keys',.18,pitch(-2)); break;
       case 'swing': playFx('air',.73,r*1.26); break;
       case 'jump': playFx('step',.24,r); playFx('air',.54,r*.79); break;
-      case 'dash': playFx('dash',.63,r); break;
+      case 'dash': if (!line) playFx('dash',.63,r); break;
       case 'land': playFx('step',.46,r); break;
       case 'hit': playFx('punch',.79,r); playFx('air',.46,.71*r,.018); break;
       case 'heavy':
@@ -492,6 +577,11 @@ export function createAudio() {
         break;
       case 'block': playFx('metal',.68,r,0,.43); playFx('punch',.29,1.17*r); break;
       case 'charge':
+        if (move==='sonic') {
+          stopLine();
+          startLine(0);
+          break;
+        }
         dip(.65);
         playFx('dash',.51,.75);
         if (move==='rush') {
@@ -507,6 +597,15 @@ export function createAudio() {
         } else playFx('rise',.84,1,0,.51);
         break;
       case 'blast':
+        if (move==='sonic') {
+          // Let the consonant cut through, then widen the impact behind it.
+          const bus = line?.bus || fx;
+          sound('punch',t,.24,.8,bus);
+          sound('air',t+.06,.45,.64,bus,0,-.52);
+          sound('air',t+.13,.45,.59,bus,0,.52);
+          sound('crash',t+.25,.43,.94,bus);
+          break;
+        }
         dip(.48);
         playFx('punch',.72,1.12);
         if (move==='rush') {
@@ -529,7 +628,7 @@ export function createAudio() {
         playFx('metal',.65,.41,.08,.75);
         playFx('punch',.65,.68,.16,.43);
         break;
-      case 'round': playFx('air',.86,.56); playFx('metal',.67,.51,.033,.7); break;
+      case 'round': stopLine(); playFx('air',.86,.56); playFx('metal',.67,.51,.033,.7); break;
       case 'fight':
         playFx('dash',.58,.88);
         playFx('punch',.68,.9);
@@ -537,5 +636,5 @@ export function createAudio() {
         break;
     }
   }
-  return {start,toggle,mode,play};
+  return {start,toggle,mode,play,syncVoice};
 }

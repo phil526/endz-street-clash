@@ -5,11 +5,25 @@ import {beat,closingHit,closingSpeed} from './beats.js'
 const clamp=(n,l=0,h=1)=>Math.max(l,Math.min(h,n)),V=(...args)=>new Vector3(...args)
 const ease=t=>clamp(t)**2*(3-2*clamp(t))
 
-export const names=['JAY','REN','GIGGS','BIG NARSTIE','BLADE BROWN','DIZZEE RASCAL'],moves={rush:'Rail Rush',fall:'Skyfall',crossfire:'Crossfire'}
+export const DOUBLE_E=6,order=[DOUBLE_E,2,3,4,5,0,1]
+export const names=['JAY','REN','GIGGS','BIG NARSTIE','BLADE BROWN','DIZZEE RASCAL','D DOUBLE E']
+export const moves={rush:'Rail Rush',fall:'Skyfall',crossfire:'Crossfire',sonic:'Sonic Shout'}
 const dirTo=(a,b)=>V(b.p.x-a.p.x,0,b.p.z-a.p.z).normalize()
 const range=(a,b)=>Math.hypot(a.p.x-b.p.x,a.p.z-b.p.z)
 const neutral=()=>({axis:V(),buttons:new Set(),guard:false})
 const bound=f=>{f.p.x=clamp(f.p.x,-18,18);f.p.z=clamp(f.p.z,-4.8,4.8)}
+// Make space for the travelling waves without pushing either fighter through
+// a wall. If one fighter is cornered, the other takes the remaining travel.
+function sonicSpacing(s){
+ const room=(p,dir)=>Math.max(0,Math.min(
+   dir.x?(18*Math.sign(dir.x)-p.x)/dir.x:Infinity,
+   dir.z?(4.8*Math.sign(dir.z)-p.z)/dir.z:Infinity))
+ const need=Math.max(0,3.7-range(s.f,s.target))
+ const back=room(s.a,s.dir.clone().negate()),forward=room(s.b,s.dir)
+ s.stepBack=Math.min(back,Math.max(need*.55,need-forward))
+ s.pushBack=Math.min(forward,need-s.stepBack)
+ s.targetFrom=s.b.clone()
+}
 function fighter(id,side){
  return {id,p:V(side*1.93,0,0),v:V(),facing:V(-side,0,0),hp:100,power:100,combo:0,chain:'',chainAir:false,chainLeft:0,comboLeft:0,route:'',labelLeft:0,
  act:'idle',phase:0,actionTime:0,timer:0,moveTime:0,attack:null,connected:false,flash:0,invul:0,dashCD:0,step:0,
@@ -304,14 +318,17 @@ export class Battle {
    }
  }
  cast(a,b,type){
+   if(type==='crossfire'&&a.id===DOUBLE_E)type='sonic'
+   if(type==='sonic'&&a.id!==DOUBLE_E)return
    const dir=dirTo(a,b)
    if(!dir.lengthSq())dir.copy(a.facing)
    a.facing.copy(dir);b.facing.copy(dir).negate()
    a.flash=b.flash=0;a.combo=b.combo=0
    const guard=b.act==='block'
    const to=b.p.clone().addScaledVector(dir,-1.15)
-   this.super={type,t:0,elapsed:0,f:a,target:b,a:a.p,b:b.p.clone(),dir,color:type==='rush'?0xffc310:type==='fall'?0xff6312:0xe71dff,
+   this.super={type,t:0,elapsed:0,f:a,target:b,a:a.p,b:b.p.clone(),dir,color:type==='sonic'?0x20efff:type==='rush'?0xffc310:type==='fall'?0xff6312:0xe71dff,
       from:a.p.clone(),to,guard,struck:false}
+   if(type==='sonic')sonicSpacing(this.super)
    for(const f of [a,b]){
      resetAir(f);clearChain(f);f.v.set(0,0,0);f.queue.length=0;f.labelLeft=0;f.route=''
      action(f,f.p.y?'hover':'idle')
@@ -326,7 +343,18 @@ export class Battle {
    input.buttons.clear()
    if(!s.struck){
      if(s.guard)action(b,'block')
-     if(prev<1.15&&t>=1.15)this.sound.play('dash')
+     if(type==='sonic'){
+       a.p.copy(s.from).addScaledVector(s.dir,-s.stepBack*ease(t/.43))
+       const pulse=.45*ease((t-.44)/.21)+.55*ease((t-1.02)/.21)
+       b.p.copy(s.targetFrom).addScaledVector(s.dir,s.pushBack*pulse)
+       s.b.copy(b.p)
+       // The calls stagger without taking health. Resolve damage and the KO
+       // once, on the final syllable, so the entire wind-up can be guarded.
+       for(const impact of [.48,1.06])if(prev<impact&&t>=impact){
+         this.shake=impact<1?.039:.064
+         this.burst(s.guard?'guard':'hit',b.p.clone().add(V(0,1.28,0)),impact<1?'#20efff':'#ffcb35',.76,.26)
+       }
+     }else if(prev<1.15&&t>=1.15)this.sound.play('dash')
      if(type==='rush'){
        a.p.lerpVectors(s.from,s.to,ease((t-1.15)/.29));bound(a)
        if(t>1.35)for(let time of [1.445,1.591,1.756]){
@@ -339,7 +367,7 @@ export class Battle {
      if(t>=1.95){
        s.struck=true
        this.sound.play('blast',type)
-       this.strike(a,b,{dmg:type==='fall'?31:28,push:type==='rush'?24:17,stun:.76,count:type==='rush'?4:type==='fall'?1:3},s.guard,true)
+       this.strike(a,b,{dmg:type==='fall'||type==='sonic'?31:28,push:type==='sonic'?26:type==='rush'?24:17,stun:.76,count:type==='rush'?4:type==='fall'?1:3},s.guard,true)
        this.damage(type,s.b,s.dir)
        if(type==='fall'&&!s.guard){
          b.falling=false;b.drift=0;b.v.set(0,0,0);s.peak=Math.min(16,Math.max(s.from.y,s.b.y,0)+12.8)

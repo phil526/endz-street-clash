@@ -1,7 +1,7 @@
 import {Vector3} from 'three'
 import {drawFinish} from './knockout.js'
 import {eyeCut} from './beats.js'
-import {moves} from './battle.js'
+import {moves,DOUBLE_E} from './battle.js'
 const TAU=2*Math.PI,clamp=x=>Math.min(1,Math.max(x,0)),rng=i=>{let n=Math.sin(97*i+22.53)*41382.32;return n-Math.floor(n)}
 export function createInk(canvas,camera,art){
  const c=canvas.getContext('2d'),vec=new Vector3()
@@ -62,9 +62,41 @@ export function createInk(canvas,camera,art){
    }
    c.restore()
  }
+ // Punch in a letter on each consonant. Captions follow the same audio clock
+ // as the pressure fronts, even with the game's sound muted.
+ function shout(time){
+   const last=time>=2.55,second=time>=1.27
+   const at=time>=3.42?3.42:time>=3.18?3.18:time>=2.95?2.95:last?2.55:second?1.27:.11
+   const end=last?4.09:second?2.25:1.08
+   if(time<at||time>=end)return
+   const word=last?(time>=3.42?'DIRT-T-T-Y!':time>=3.18?'DIRT-T-T':time>=2.95?'DIRT-T':'DIRT'):'OOOOH!'
+   const accent=second&&!last?'#ffd22a':'#1df6fa',shadow='#08081b'
+   const punch=1-clamp((time-at)/.135),fade=clamp((end-time)/.18)
+   const size=u*(time>=3.42?.157:last?.126:second?.137:.124)
+   c.save()
+   c.translate(w*(last||w<h?.5:second?.32:.68),h*(w<h?.736:.804))
+   c.rotate(second&&!last?.05:-.073)
+   c.globalAlpha=fade
+   c.transform(1,0,-.18,1,0,0)
+   c.font='100px Anton';c.textAlign='center';c.textBaseline='middle';c.lineJoin='round'
+   const r=c.measureText(word).width/2+9
+   const scale=Math.min(w*.42/r,size*(1+.19*punch**2)/100)
+   c.scale(scale,scale)
+   for(let i=0;i<12;i++){
+     const sign=i%2?1:-1,x=sign*r,y=rng(i+6)*88-44
+     poly(i%3?shadow:accent,x*.65,y,x+sign*(30+79*rng(i)),y-10,x*.81,y+12)
+   }
+   c.lineWidth=15;c.strokeStyle=shadow;c.strokeText(word,0,4)
+   c.fillStyle=accent;c.fillText(word,0,6)
+   c.lineWidth=7;c.strokeText(word,0,-1)
+   const fill=c.createLinearGradient(0,-43,0,47)
+   fill.addColorStop(0,'#fff');fill.addColorStop(.52,'#fff');fill.addColorStop(1,accent)
+   c.fillStyle=fill;c.fillText(word,0,-3)
+   c.restore()
+ }
  function cinematic(s){
-   const {t,type,f:a}=s,col=type==='crossfire'?'#ea43ff':type==='rush'?'#ffdf00':'#ff8f17'
-   if(t<1.15){
+   const {t,type,f:a}=s,sonic=type==='sonic',col=sonic?'#1df6fa':type==='crossfire'?'#ea43ff':type==='rush'?'#ffdf00':'#ff8f17'
+   if(t<1.15&&!sonic){
      const fade=clamp(t*6)*clamp((1.15-t)*12)
      c.save()
      c.translate(0,h*.04);poly('#09091a',0,-h*.05,w,-h*.05,w,-h*.018,0,h*.021);poly(col,0,h*.026,w,-h*.018,0,h*.021)
@@ -87,9 +119,10 @@ export function createInk(canvas,camera,art){
        c.restore()
      }
    }
-   if(t>1.1&&t<1.31)solid('#fff',.76*(1-Math.abs(t-1.18)/.13))
+   if(!sonic&&t>1.1&&t<1.31)solid('#fff',.76*(1-Math.abs(t-1.18)/.13))
    if(t>1.18&&t<2.4)speed(t,col,.8*clamp((2.4-t)*3))
    if(t>=1.95&&t<2.08)solid('#fff',.64*clamp(1-(t-1.95)/.13))
+   if(sonic)shout(s.elapsed)
    const k=eyeCut(s)
    if(k>0&&k<1){
        const open=clamp(Math.min(k,1-k)*6)
@@ -125,7 +158,7 @@ export function createInk(canvas,camera,art){
      c.rotate(Math.atan2(y-y0,x-x0));const l=Math.hypot(x-x0,y-y0)
      for(let i=0;i<5;i++){
        let off=(i-2)*u*.014
-       poly(i%2?'#fff':f.id?'#fe3a4f':'#ffdb05',-.07*l,off,-l*(.5+.25*rng(i)),off-.045*l,-.4*l,off+.01*u)
+       poly(i%2?'#fff':f.id===DOUBLE_E?'#1df6fa':f.id?'#fe3a4f':'#ffdb05',-.07*l,off,-l*(.5+.25*rng(i)),off-.045*l,-.4*l,off+.01*u)
      }
      c.restore()
    }
@@ -133,7 +166,10 @@ export function createInk(canvas,camera,art){
      if(g.finisher?.special&&p.kind!=='dust')continue
      impact(p)
    }
-   if(g.finisher)drawFinish(c,g.finisher,moves[g.finisher.type],project)
+   if(g.finisher){
+     drawFinish(c,g.finisher,moves[g.finisher.type],project)
+     if(g.finisher.type==='sonic')shout(3.42+g.finisher.elapsed)
+   }
    else if(g.super)cinematic(g.super)
    else if(g.pair.some(f=>f.act==='dash'||f.act==='pursue'))speed(g.time,'#ffd526',.39)
    else if(g.focus&&g.focus.age<.4)speed(g.time,'#fff6df',.44*(1-g.focus.age/.4))

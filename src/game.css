@@ -115,7 +115,7 @@ h2,#loading strong{font:calc(5.3 * var(--u))/1 Anton;text-transform:uppercase;le
 .rail i{position:absolute;left:9%;right:12%;bottom:.25em;height:.24em;background:#564556}
 .rail i:after{content:'';position:absolute;inset:0;transform-origin:left;transform:scaleX(var(--left,1));background:linear-gradient(90deg,#ff7600,#ffff34)}
 #rail1 i:after{transform-origin:right}
-#hint{position:absolute;bottom:2.1%;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:1.35em;text-transform:uppercase;white-space:nowrap;font-size:1.15em;letter-spacing:.025em;padding:.63em 2em;background:#0a0916eb;clip-path:polygon(2% 0,100% 0,98% 100%,0 100%);pointer-events:auto}
+#hint{position:absolute;bottom:2.1%;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:1.35em;text-transform:uppercase;white-space:nowrap;font-size:min(1.15em,1.58vw);letter-spacing:.025em;padding:.63em 2em;background:#0a0916eb;clip-path:polygon(2% 0,100% 0,98% 100%,0 100%);pointer-events:auto}
 #hint kbd{margin-right:.17em;color:var(--ink);background:#fff;box-shadow:0 .13em #898998;border:0}
 #hint span:last-child kbd{background:#6de9ff;box-shadow:0 .13em #0c8ae2}
 #stage:not(.cinema) #hud:has(#callout:empty) #hint:not(:hover,:focus){opacity:0;transition:opacity .3s ease 4s}
@@ -220,6 +220,17 @@ h2,#loading strong{font:calc(5.3 * var(--u))/1 Anton;text-transform:uppercase;le
 #roster button[data-player="0"]:after{content:'1P'}
 #roster button[data-player="1"]:after{content:'CPU';color:#fff}
 #roster button:focus-visible,#roster button:hover{outline:.16em solid #fff}
+#signature{
+ position:absolute;left:50%;top:77.8%;transform:translate(-50%,-50%) skew(-8deg);padding:.34em 1em;
+ display:flex;align-items:center;gap:.36em;color:#65faff;background:#0a0916eb;
+ font:calc(1.36 * var(--u))/1 Heavy;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap
+}
+#signature kbd{margin-left:.33em;color:var(--ink);background:#65faff;box-shadow:0 .12em #2386b4;font:.94em Heavy;border:0}
+#signature kbd:last-child{display:none}
+@media(pointer:coarse),(max-width:780px){
+ #signature kbd:first-of-type{display:none}
+ #signature kbd:last-child{display:inline-flex}
+}
 #fightSetup{flex-direction:row;top:auto;bottom:9%;gap:calc(2.1 * var(--u))}
 #fightSetup .bar{width:calc(22 * var(--u));height:calc(4.25 * var(--u));margin:0}
 .difficulty{font-size:calc(1.49 * var(--u))}
@@ -229,27 +240,30 @@ h2,#loading strong{font:calc(5.3 * var(--u))/1 Anton;text-transform:uppercase;le
 @media(orientation:portrait){
   #choose h2{top:12%}
   #matchup{width:90%;top:23%;height:22%}
-  .pickSide div{font-size:3.9vw;padding:.41em .15em;gap:.27em;justify-content:center}
-  #roster{top:49%;width:90%;height:auto;justify-content:center;flex-wrap:wrap}
-  #roster button{width:15vw;height:15vw}
-  #roster button:after{font-size:3vw}
+  .pickSide div{font-size:min(3.9vw,2.9vh);padding:.41em .15em;gap:.27em;justify-content:center}
+  #roster{--tile:min(17.5vw,10vh);top:47.6%;width:calc(4 * var(--tile) + 6vw);height:auto;justify-content:center;flex-wrap:wrap;gap:1.1vh 1.7vw}
+  #roster button{width:var(--tile);height:var(--tile)}
+  #roster button:after{font-size:min(3vw,2vh)}
+  #signature{top:71.3%;font-size:min(3.6vw,1.55vh)}
   #fightSetup{flex-direction:column;bottom:9%;gap:3vh}
   #fightSetup .bar{width:58vw;height:6vh;font-size:5.6vw}
-  .difficulty{font-size:4vw}
+  .difficulty{font-size:min(4vw,3vh)}
 }
 .back.galleryLink{width:auto;padding:0 .85em;font-size:clamp(15px,1.32vw,32px);height:2.36em;left:2.6%;top:3.85%;letter-spacing:.03em}
 #gallery{display:flex;align-items:center;justify-content:center;flex-direction:column;background:radial-gradient(#182136e8,#070613f7);backdrop-filter:blur(6px)}
 #gallery h2{position:absolute;top:10%}
 .prints{display:flex;gap:1vw;flex-wrap:wrap;justify-content:center;width:100%;padding:0 2vw}
-.prints button{width:12.45vw;aspect-ratio:2/3;box-shadow:.26em .38em #05050c;background:#0c0c14}
-.prints img{width:100%;border:2px solid #eee}
+.prints button{width:11vw;aspect-ratio:2/3;box-shadow:.26em .38em #05050c;background:#0c0c14;position:relative;container-type:inline-size}
+.prints img{width:100%;height:100%;object-fit:cover;border:2px solid #eee}
+.prints span{position:absolute;bottom:6.5%;font:15cqi/1 Brush;white-space:nowrap;transform:rotate(-7deg) skew(-8deg) scaleY(1.48);paint-order:stroke fill;-webkit-text-stroke:.36em #090613}
+.prints span:after{content:"";position:absolute;bottom:-.06em;left:9%;right:0;height:.12em;background:var(--gold);clip-path:polygon(0 68%,41% 0,100% 44%,78% 100%,54% 66%,11% 100%)}
 .prints button:hover img,.prints button:focus-visible img{border-color:var(--gold);outline:.2em solid var(--gold)}
 .downloads{position:absolute;bottom:12%;display:flex;gap:1em}
 #gallery a{text-decoration:none;color:var(--ink);padding:.58em 1.25em;font:1.08em Heavy;letter-spacing:.03em;text-transform:uppercase;background:var(--gold);clip-path:var(--cut)}
 #gallery a:hover{background:white}
 #viewer{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:4vw;z-index:3;background:#060711fa}
 #viewer>div{display:flex;flex-direction:column;align-items:center;gap:2vh}
-#viewer img{height:min(79vh,104vw);border:2px solid #fff}
+#viewer img{height:auto;max-height:79vh;max-width:70vw;border:2px solid #fff}
 #viewer button:not(.back){font-size:max(20px,4vw);color:var(--gold)}
 @media (max-aspect-ratio:1.35){
  .prints{gap:2vh 2vw}.prints button{width:min(20vw,18vh)}#gallery h2{font-size:calc(3.9 * var(--u));top:7%}
@@ -258,7 +272,7 @@ h2,#loading strong{font:calc(5.3 * var(--u))/1 Anton;text-transform:uppercase;le
 @media(orientation:portrait){
  .back.galleryLink{font-size:13px;left:4%}
  #gallery h2{top:12%}
- .prints button{width:min(26vw,12.5vh)}
+ .prints button{width:min(21.5vw,16vh)}
  .downloads{gap:.15em}#gallery a{padding:.68em}
 }
 #stage,.screen{overflow:clip}
@@ -271,10 +285,6 @@ h2,#loading strong{font:calc(5.3 * var(--u))/1 Anton;text-transform:uppercase;le
 #stage.cinema.defend #touch{opacity:1}
 #stage.cinema.defend #touch>*:not(#buttons),#stage.cinema.defend #touch button:not([data-key=guard]){visibility:hidden}
 @media(orientation:portrait){
- #roster{width:84vw;top:47.6%;gap:1.1vh 1.7vw}
- #roster button{width:14.6vw;height:14.6vw}
- #stage[data-count="6"] #roster{width:61vw}
- #stage[data-count="6"] #roster button{width:min(16.5vw,10vh);height:min(16.5vw,10vh)}
  #buttons{width:62%;font-size:3.1vw}
  #buttons button:nth-child(-n+3){width:3.16em;height:3.16em}
  #buttons,#powers{right:2.5%}

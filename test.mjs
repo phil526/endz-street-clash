@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import {PerspectiveCamera,Vector3} from 'three'
 import {styles,buttonFor} from './src/combos.js'
-import {Battle,names} from './src/battle.js'
+import {Battle,names,DOUBLE_E} from './src/battle.js'
 import {replay} from './src/demo.js'
 import {director} from './src/camera.js'
 import {eyeCut,winnerShot} from './src/beats.js'
@@ -72,25 +72,62 @@ for(const win of [false,true]){
  }
  assert.equal(g.state,'ended');assert.equal(g.result,win)
 }
-// Use normal controls to land the last blow, including the CPU's input path.
-function match(training=false){
+// Feed normal controls into the game, including the CPU's input path.
+function match(training=false,player=2,rival=3){
  const cues=[],results=[]
  const fight=new Battle({play:(...args)=>cues.push(args)},win=>results.push(win))
  const pads=[0,1].map(()=>({buttons:new Set(),axis:new Vector3(),guard:false}))
  const ticks=n=>{for(let i=0;i<n;i++)fight.tick(1/120,pads[0])}
- fight.start(2,1,training,3);fight.ai=()=>pads[1]
+ fight.start(player,1,training,rival);fight.ai=()=>pads[1]
  ticks(190)
  fight.pair[0].p.x=-.55;fight.pair[1].p.x=.55
  fight.lastHit=fight.time
  return {fight,pads,ticks,cues,results}
 }
-for(const side of [0,1])for(const key of ['light','heavy','rush','fall','crossfire']){
- const {fight,pads,ticks,cues,results}=match()
+const sonicMatch=side=>match(false,side?2:DOUBLE_E,side?DOUBLE_E:3)
+// The same third special button works on either side. Only D Double E
+// gets Sonic Shout. Both early pulses must leave the final hit intact.
+for(const side of [0,1])for(const mode of ['close','guard','wall','range']){
+ const {fight,pads,ticks,cues}=sonicMatch(side)
+ const hero=fight.pair[side],target=fight.pair[1-side]
+ if(mode==='wall'){
+   hero.p.x=side?-16.9:16.9;target.p.x=side?-18:18
+ }
+ if(mode==='range')target.p.x=side?-10:10
+ const guard=mode==='guard'
+ if(guard&&side===0){pads[1].guard=true;ticks(1)}
+ pads[side].buttons.add('crossfire');ticks(1)
+ const s=fight.super
+ assert.equal(s.type,'sonic');assert.equal(s.f,hero);assert.equal(s.target,target)
+ assert.equal(hero.power,0)
+ const until=seconds=>ticks(Math.round((seconds-s.elapsed)*120))
+ until(1.5)
+ const firstGap=hero.p.distanceTo(target.p)
+ if(guard&&side===1)pads[0].guard=true
+ until(2.4)
+ assert.ok(eyeCut(s)>0&&eyeCut(s)<1)
+ if(mode==='close')assert.ok(firstGap>1.1&&firstGap<hero.p.distanceTo(target.p))
+ until(3.42)
+ assert.equal(s.struck,false);assert.equal(target.hp,100)
+ assert.ok(hero.p.distanceTo(target.p)>=3.7-1e-6)
+ assert.ok(fight.pair.every(f=>Math.abs(f.p.x)<=18&&Math.abs(f.p.z)<=4.8))
+ assert.ok(s.b.distanceTo(target.p)<1e-6)
+ ticks(1)
+ assert.equal(s.struck,true);assert.equal(s.guard,guard)
+ assert.equal(target.hp,guard?94:69);assert.equal(hero.combo,guard?0:3)
+ if(!guard)assert.ok(target.p.y>0)
+ until(4.49)
+ assert.equal(fight.super,null);assert.equal(fight.state,'live')
+ assert.equal(fight.impacts.filter(e=>e.type==='sonic').length,1)
+ assert.deepEqual(cues.filter(([name])=>name==='charge'||name==='blast'),[['charge','sonic'],['blast','sonic']])
+}
+for(const side of [0,1])for(const key of ['light','heavy','rush','fall','crossfire','sonic']){
+ const {fight,pads,ticks,cues,results}=key==='sonic'?sonicMatch(side):match()
  const special=!['light','heavy'].includes(key)
  const hero=fight.pair[side],loser=fight.pair[1-side]
  fight.wins[side]=1;loser.hp=3
- pads[side].buttons.add(key)
- for(let i=0;i<400&&!fight.finisher;i++)ticks(1)
+ pads[side].buttons.add(key==='sonic'?'crossfire':key)
+ for(let i=0;i<480&&!fight.finisher;i++)ticks(1)
  const f=fight.finisher
  assert.equal(fight.state,'finishing');assert.equal(f.hero,hero);assert.equal(f.loser,loser)
  assert.equal(f.type,special?key:'normal');assert.equal(f.titleAt,special?1.8:1.1)
@@ -142,10 +179,9 @@ for(const route of ['launch','ground','air','alt']){
 }
 for(const [id,style] of styles.entries()){
  for(const side of [0,1])for(const delay of [17,34,49])for(const route of ['ground','air','alt']){
-   const {fight,ticks,pads}=match()
-   fight.start(side?5-id:id,1,false,side?id:5-id);ticks(180)
+   const other=(id+1)%names.length
+   const {fight,ticks,pads}=match(false,side?other:id,side?id:other)
    const a=fight.pair[side],b=fight.pair[1-side]
-   fight.pair[0].p.x=-.55;fight.pair[1].p.x=.55
    const keys=route==='ground'?style.ground:style.launch+' '+style[route]
    const contacts=[]
    let got=0,height=0
@@ -187,28 +223,34 @@ for(const mode of ['miss','guard','wait','wrong']){
  assert.equal(a.chain,'');assert.equal(a.route,'');assert.equal(a.follow,0)
 }
 // Every selected pair performs the player air string, the rival's powered
-// ground string and a decisive aerial Crossfire in the engine showcase.
+// ground string and a decisive aerial special in the engine showcase.
+const finalMove=id=>id===DOUBLE_E?'sonic':'crossfire'
 for(let id=0;id<names.length;id++)for(let rival=0;rival<names.length;rival++){
  if(id===rival)continue
  g.start(id,1,true,rival)
  const run=replay(g,input),landed=new Set()
  let done=false
- for(let i=0;i<1500&&!done;i++){
-   done=run(1/60)
+ for(let i=0;i<26*60&&!done;i++){
+   // Simulate a slow device during one shout. Before the slow-motion KO
+   // the move's clock must keep pace with the recorded voice.
+   const s=g.super,elapsed=s?.elapsed
+   const dt=s?.type==='sonic'&&rival===3 ? .25 : 1/60
+   done=run(dt)
+   if(s?.type==='sonic'&&!s.struck)assert.ok(Math.abs(s.elapsed-elapsed-dt)<1/120)
    for(const [side,f] of g.pair.entries())if(f.route)landed.add(side+f.route)
  }
  assert.ok(done)
  assert.deepEqual([...landed],['0launch','0air','1ground'])
- assert.equal(g.finisher?.type,'crossfire');assert.ok(g.finisher.released)
+ assert.equal(g.finisher?.type,finalMove(id));assert.ok(g.finisher.released&&winnerShot(g.finisher))
 }
 // Both fighters must stay in view in every gameplay frame. Cinematic shots
 // intentionally follow individual performers and are checked separately.
-for(const aspect of [390/844,844/390,16/9,4/3]){
- g.start(2,1,true,3)
+for(const id of [2,DOUBLE_E])for(const aspect of [390/844,844/390,16/9,4/3]){
+ g.start(id,1,true,3)
  const camera=new PerspectiveCamera(42,aspect,.055,230),view=director(camera)
  const run=replay(g,input),moves=new Set()
  let finished=false,max=0
- for(let i=0;i<1500&&!finished;i++){
+ for(let i=0;i<26*60&&!finished;i++){
    finished=run(1/60)
    view.frame(g,1/60)
    assert.ok(camera.matrixWorld.elements.every(Number.isFinite))
@@ -217,7 +259,16 @@ for(const aspect of [390/844,844/390,16/9,4/3]){
      assert.ok(Math.abs(p.x)<.4&&Math.abs(p.y)<.4&&Math.abs(p.z)<1)
      continue
    }
-   if(g.super){moves.add(g.super.type);continue}
+   if(g.super){
+     moves.add(g.super.type)
+     if(g.super.type==='sonic'&&g.super.t>=.43){
+       for(const f of g.pair)for(const height of [.1,1.98]){
+         const p=f.p.clone();p.y+=height;p.project(camera)
+         assert.ok(Math.abs(p.x)<1&&Math.abs(p.y)<1&&Math.abs(p.z)<1)
+       }
+     }
+     continue
+   }
    if(g.finisher)continue
    for(const f of g.pair){
      max=Math.max(max,f.combo)
@@ -228,9 +279,9 @@ for(const aspect of [390/844,844/390,16/9,4/3]){
    }
  }
  assert.ok(finished)
- assert.equal(g.finisher?.type,'crossfire');assert.ok(g.finisher.released)
- assert.deepEqual([...moves],['rush','fall','crossfire'])
+ assert.equal(g.finisher?.type,finalMove(id));assert.ok(g.finisher.released)
+ assert.deepEqual([...moves],['rush','fall',finalMove(id)])
  assert.ok(max>=6)
  g.reset();assert.equal(g.impacts.length,0);assert.equal(g.playback,null)
 }
-console.log('Passed all 24 fighter routes, 30 showcase pairings, movement, specials, guards, rounds, match-winning hits, Super K.O.s, replay and camera framing.')
+console.log(`Passed all ${names.length*4} fighter routes, ${names.length*(names.length-1)} showcase pairings, movement, specials, guards, rounds, match-winning hits, Super K.O.s, replay and camera framing.`)

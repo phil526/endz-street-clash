@@ -402,6 +402,54 @@ function strike(p,air) {
   }
 }
 
+// Head stays pointed down the line of the blast while the ribs and elbows
+// drive each syllable. Use the attack clock so hit-stop holds the whole pose.
+function sonic(p,air) {
+  const t=p.t*2.65
+  const first=peak(t,.09,.235,.397,.625),second=peak(t,.68,.82,.99,1.19)
+  const call=first+second,sway=first-second
+  const breath=peak(t,0,.10,.12,.217)+peak(t,.43,.62,.675,.825)+peak(t,1,1.192,1.237,1.368)
+  const gather=peak(t,1.08,1.35,1.76,1.95)
+  const stutter=peak(t,1.29,1.38,1.403,1.47)+peak(t,1.47,1.548,1.563,1.648)+
+    peak(t,1.648,1.735,1.748,1.81)
+  const plant=peak(t,1.25,1.794,2.36,2.65)
+  const force=peak(t,1.787,1.95,2.334,2.53),flare=peak(t,1.838,2.028,2.289,2.592)
+  const shrug=peak(t,2.32,2.496,2.521,2.65)
+  const live=peak(t,0,.15,2.45,2.65)
+  const hum=.009*sin(t*58)*force
+  p.hip+=.034*breath-.068*call-.061*gather-.045*stutter-.119*force+.034*shrug+hum
+  p.dz+=.083*call-.061*breath-.042*gather+.051*stutter+.142*force-.042*shrug
+  p.dx+=.039*sway+.032*force
+  p.turn=mix(p.turn,-.116-.189*sway+.143*gather+.074*force,live)
+  p.waist+=.15*live-.094*sway+.147*plant
+  p.roll+=.076*sway+.031*live+.063*shrug
+  p.lean+=.203*call-.256*breath-.165*gather+.192*stutter+.405*force-.198*shrug+hum
+  p.nod=mix(p.nod,-p.lean-.056*call-.084*breath+.078*gather-.071*force+.098*shrug,live)
+  p.look=.106*sway
+
+  // Alternate the raised hand, pull both fists in towards the jaw on
+  // the staccato notes, then fling the arms wide behind the voice.
+  for(const s of [1,-1]){
+    const grip=s>0?p.gripL:p.gripR,elbow=s>0?p.elbowL:p.elbowR
+    const high=s>0?second:first,low=s>0?first:second
+    const x=.097+.113*low+.018*high-.058*gather+.277*flare+.119*shrug
+    const y=-.034-.233*low+.15*high+.144*gather-.039*stutter-.191*flare+.109*shrug+.098*s*flare
+    const z=.306-.174*low-.185*high-.061*breath-.101*gather+.062*stutter-.587*flare-.114*shrug-.081*s*flare
+    fromShoulder(p,grip,s,s*x,y,z,live)
+    at(elbow,s*(.73+.41*gather),-.73+.6*gather+.45*flare,-.44-.25*flare,live)
+  }
+  // A short step plants the lead foot. The rear heel pivots under load.
+  p.posL.y+=.096*(peak(t,1.21,1.426,1.45,1.676)+peak(t,2.361,2.48,2.53,2.65))
+  p.posL.z+=.118*plant;p.posL.x+=.082*plant
+  p.toeR.x+=.161*call+.442*force;p.toeR.y+=.406*force
+  if(air){
+    at(p.posL,.229,.507+.106*gather-.139*force,.281-.44*force,air)
+    at(p.posR,-.193,.322+.056*sway,-.389-.255*force,air)
+    p.toeL.x+=air*(.48+.22*force);p.toeR.x+=air*.659
+    p.tilt=.231*air*force
+  }
+}
+
 function specials(p) {
   const {t,action}=p
   if(action==='skyfall') {
@@ -497,6 +545,17 @@ export function animateRig(p) {
   const h=track(p)
   const {action,time,t}=p,air=ramp(0,.38,p.root.position.y)
   switch(action) {
+    case 'idle':{
+      if(p.c?.stance!==4)break
+      // Double bounces on the beat, tapping the air with a loose lead hand.
+      const beat=sin(time*14.24),sway=sin(time*7.12)
+      p.hip-=.022+.021*beat;p.lean-=.068;p.nod+=.046*beat
+      p.roll+=.067*sway;p.turn+=.085*sway
+      p.gripL.y-=.194+.042*beat;p.gripL.z+=.125+.044*sway
+      p.gripR.y+=.006-.02*beat;p.gripR.z+=.029
+      p.elbowL.x+=.239
+      break
+    }
     case 'run':run(p,h);break
     case 'dash':dash(p,h);break
     case 'jump':case 'air':jump(p);break
@@ -505,6 +564,7 @@ export function animateRig(p) {
     case 'tumble':tumble(p);break
     case 'skid':skid(p);break
     case 'pursue':case 'hover':flight(p);break
+    case 'sonic':sonic(p,air);break
     case 'special':case 'crossfire':case 'skyfall':specials(p);break
     case 'block':{
       const recoil=sin(PI*t)

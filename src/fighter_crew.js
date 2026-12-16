@@ -1,3 +1,4 @@
+import {waveJacket,highFade,facialHair} from './double_e.js';
 const {sin,cos,PI:pi}=Math;
 // Alternate fighters share the same joint layout, but each has its own
 // proportions, facial structure, haircut, clothing and stance.
@@ -22,9 +23,14 @@ export const crew=[
     skin:0x83432d,cheek:0x50241f,light:0xb6734c,hair:'lineup',beard:'small',brow:4,
     cut:'parka',jacket:0xb99b68,shade:0x806445,tee:0x1b2423,sleeve:0xc5a16b,
     pants:0x29392e,pantShade:0x14231e,accent:0xc2ef34,trainers:white,earrings:true,stance:3},
+  {name:'D Double E',height:1.064,build:.915,depth:.972,headWidth:.949,headHeight:1.043,
+    skin:0xa45e3c,cheek:0x723626,light:0xe39863,hair:'fade',beard:'line',brow:5,
+    cut:'wave',jacket:0x162740,shade:0x0b1426,tee:0x174bfa,sleeve:0x19304a,
+    pants:0x1a1d2a,pantShade:0x0d0f1c,accent:0x19e6ee,trainers:white,stance:4},
 ];
 
 export function dress(c,h){
+  if(c.cut==='wave')return waveJacket(c,h);
   const {head,chest,loft,pipe,oval,patch,rnd}=h;
   const {skin,cheek,cut,build,depth,jacket,shade,sleeve,tee,accent}=c;
   const teeOnly=cut==='tee',parka=cut==='puffer'||cut==='parka',track=cut==='track';
@@ -110,6 +116,7 @@ export function dress(c,h){
 }
 
 export function accessories(c,h){
+  if(c.hair==='fade')return highFade(h);
   const {head,chest,loft,pipe,oval,patch,rnd}=h;
   const {skin,cheek,hair,beard,build,depth,chain}=c;
   const texture=hair==='buzz'?0x271b20:0x18151e;
@@ -200,8 +207,19 @@ export function sleeves(c,s,h){
     loft(upper,shade,[[-.179,.11,.113],[-.17,.114,.115]],12,.0015);
     loft(fore,skin,[[-.248,.049,.051],[-.19,.062,.059],[-.081,.084,.083],[-.03,.083,.084],[.021,.078,.065],[.056,.058,.047]],12,.0035);
   }else{
+    if(cut==='wave'){
+      h.style(upper,0,.016,2);
+      h.style(fore,0,.016,2);
+    }
     loft(upper,sleeve,[[-.337,.069,.07],[-.276,.081,.085],[-.251,.09,.093],[-.168,.101,.104],[-.153,.089,.091],[-.123,.103,.108],[-.029,.116,.112],[.034,.107,.099],[.079,.069,.067],[.091,.023,.022]],12,.004);
     loft(fore,sleeve,[[-.226,.056,.054],[-.203,.077,.077],[-.168,.07,.079],[-.132,.079,.081],[-.067,.083,.088],[.002,.078,.071],[.042,.058,.053],[.065,.029,.029]],12,.004);
+    if(cut==='wave'){
+      h.style(upper);
+      h.style(fore);
+      loft(fore,ink,[[-.256,.053,.056],[-.2,.065,.068]],12,.002);
+      loft(fore,accent,[[-.244,.058,.06],[-.239,.059,.062]],12,.0008);
+      return;
+    }
     loft(fore,ink,[[-.252,.051,.055],[-.197,.062,.067]],10,.002);
     if(c.stripes){
       for(let a of [-.172,.172]){
@@ -231,6 +249,7 @@ export function sleeves(c,s,h){
 }
 
 export function facialDetails(c,h){
+  if(c.beard==='line')return facialHair(h);
   const {p,line,fill,spot,shadow,inkHex}=h;
   const stubble=c.beard==='stubble';
   if(c.beard){

@@ -51,7 +51,15 @@ export function streetLight(scene,sky){
      hue=s.color
      dim=(type==='rush'?.74:.91)*T.MathUtils.smoothstep(t,0,.36)*fade
      power=(.47+.48*T.MathUtils.smoothstep(t,0,.65)+.05*Math.sin(t*35))*fade
-     if(t<1.15||type==='rush'&&t<1.86){
+     if(type==='sonic'){
+       const call=t<.62?T.MathUtils.smoothstep(t,.12,.51):
+         t<1.21?T.MathUtils.smoothstep(t,.72,1.1):T.MathUtils.smoothstep(t,1.25,1.95)
+       lamp.copy(a).lerp(b,call);lamp.y+=1.46-call*.21
+       const wave=Math.sin(Math.PI*call)
+       scale=t<1.9?.59:.28
+       hue=t>.72&&t<1.18?0xffbf41:0x12ccff
+       power*=(t<1.9?.52+.45*wave:1.15)
+     }else if(t<1.15||type==='rush'&&t<1.86){
        lamp.copy(a).addScaledVector(dir,.56);lamp.y+=1.3
      }else{
        lamp.copy(b)

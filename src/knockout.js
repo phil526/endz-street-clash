@@ -5,8 +5,8 @@ const ease=(lo,hi,x)=>MathUtils.smoothstep(x,lo,hi)
 const V=(...xyz)=>new Vector3(...xyz)
 const TAU=Math.PI*2
 const rnd=n=>{const x=Math.sin(11.47*n+21.29)*1847.84;return x-Math.floor(x)}
-const accents={normal:'#ffda0a',rush:'#ffcc06',fall:'#ff6415',crossfire:'#ff2897'}
-const trim={normal:'#ff3e36',rush:'#ff5317',fall:'#ffed68',crossfire:'#26efff'}
+const accents={normal:'#ffda0a',rush:'#ffcc06',fall:'#ff6415',crossfire:'#ff2897',sonic:'#1af3ff'}
+const trim={normal:'#ff3e36',rush:'#ff5317',fall:'#ffed68',crossfire:'#26efff',sonic:'#ffcd29'}
 
 // Dolly on real time so the camera can move past a suspended strike.
 export function lastShot(f,origin,aim,aspect,right){
@@ -36,6 +36,15 @@ export function lastShot(f,origin,aim,aspect,right){
    return [59+6*k,-.29+.44*k]
  }
  const rush=type==='rush'
+ if(type==='sonic'){
+   const orbit=.16-1.07*k,side=V(-dir.z,0,dir.x)
+   const lens=(2.13+.78*p.distanceTo(q))*fit
+   aim.copy(p).lerp(q,.5);aim.y+=1.23
+   origin.copy(aim).addScaledVector(side,Math.cos(orbit)*lens)
+     .addScaledVector(dir,Math.sin(orbit)*lens)
+   origin.y+=.24+1.94*k
+   return [portrait?59:49,.11-.26*k]
+ }
  if(!f.side)f.side=rush?1:(dir.dot(right)>=0?1:-1)
  const side=V(-dir.z*f.side,0,dir.x*f.side)
  const size=p.distanceTo(q)

@@ -1,4 +1,5 @@
 import {styles} from './combos.js'
+import {sonicWaves} from './sonic.js'
 // World-space energy effects. One streamed batch for all streaks, arcs and flares.
 // Colours are authored in sRGB and converted on output for the bloom pass.
 export function createSpecials(T,scene) {
@@ -12,6 +13,7 @@ export function createSpecials(T,scene) {
     #include <colorspace_fragment>
   `;
   const geom=new T.BufferGeometry(), mat=new T.ShaderMaterial({
+    uniforms:{rival:{value:new T.Vector4(0,0,0,0)}},
     transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
     vertexShader:`
       attribute vec3 tangent3;
@@ -20,6 +22,8 @@ export function createSpecials(T,scene) {
       varying vec4 ink;
       varying vec2 dist;
       varying float soft;
+      uniform vec4 rival;
+      varying vec3 toRival;
       void main(){
         vec4 p=modelViewMatrix*vec4(position,1.);
         vec3 d=mat3(modelViewMatrix)*tangent3;
@@ -28,10 +32,14 @@ export function createSpecials(T,scene) {
         dist=vec2(offset.x,offset.y/(1.+soft));ink=tint;
         if(offset.y==0.)p.xy+=side*sign(offset.z)*max(abs(offset.z),-p.z*.00245);
         else p.xy+=offset.z*dist;
+        vec3 centre=(viewMatrix*vec4(rival.xyz,1.)).xyz;
+        toRival=vec3(p.xy*centre.z-centre.xy*p.z,p.z);
         gl_Position=projectionMatrix*p;
       }`,
     fragmentShader:`
       varying vec4 ink; varying vec2 dist; varying float soft;
+      uniform vec4 rival;
+      varying vec3 toRival;
       void main(){
         float d=length(dist);
         float aa=clamp(.43*fwidth(d),.032,.32);
@@ -40,6 +48,10 @@ export function createSpecials(T,scene) {
         vec3 col=mix(ink.rgb,vec3(1.),core*.95);
         float glow=(1.-smoothstep(.045,1.,d));
         gl_FragColor=vec4(mix(col,ink.rgb,soft),ink.a*mix(max(body,.66*glow*glow),glow*glow,soft));
+        if(rival.w>0.){
+          float r=length(toRival.xy)/max(.01,abs(toRival.z));
+          gl_FragColor.a*=1.-rival.w*(1.-smoothstep(.38,1.,r));
+        }
         #ifdef XRAY
           gl_FragColor.a*=.62;
         #endif
@@ -651,27 +663,35 @@ export function createSpecials(T,scene) {
     }
     chips.instanceMatrix.needsUpdate=true;
   }
-  function impact(p,dir,age,type,c,h){
+  function impact(p,dir,age,type,c,h,blocked=false){
     let u=clamp(age/.7),r=1-(1-u)**3,fade=1-smooth((u-.53)/.47);
-    let w=type==='fall'?8.4:type==='crossfire'?6.81:2.9;
+    const sonic=type==='sonic',forward=type==='rush'||sonic;
+    let w=blocked?1.93:type==='fall'?8.4:type==='crossfire'?6.81:sonic?3.87:2.9;
     let side=V(-dir.z,0,dir.x);
     let ground=p.clone().addScaledVector(UP,-1.0);
     let point=type==='fall'?ground:p;
     if(type==='fall'){debris(point,age);firestorm(point,u,r)}
     if(type==='crossfire')cross(p,1.95+age);
     if(type==='rush')thunder(point,dir,age);
-    spill(ground,c,w*(.5+r),fade*(type==='rush'?.42:.68));
+    spill(ground,c,w*(.5+r),fade*(forward?.42:.68));
     shock.visible=true;
     shock.position.copy(point);
     shock.scale.setScalar(w*(.18+.82*r));
-    shock.material.uniforms.age.value=type==='fall'?.47+.53*u:type==='rush'?.23+.77*u:u;shock.material.uniforms.col.value.fromArray(c);
-    orb(point,c,(1-u)*w*1.2,fade);
+    shock.material.uniforms.age.value=type==='fall'?.47+.53*u:forward?.23+.77*u:u;
+    shock.material.uniforms.col.value.fromArray(c);
+    if(sonic){
+      // Carry the burst forward with the wave so it never swallows the singer.
+      if(!blocked)shock.position.addScaledVector(dir,2*r);
+      shock.scale.multiplyScalar(.78);
+      shock.material.uniforms.age.value=.53+.47*u;
+    }
+    orb(point,c,(1-u)*w*(sonic ? .57 : 1.2),fade);
     for(let j=0;j<4;j++){
       let k=u-j*.084;if(k<0)continue;
       let radius=(1-(1-k)**3)*w;
       let pos=point.clone(),ink=j%2?h:c;
-      if(type==='rush'){
-        pos.addScaledVector(dir,(.34-j*.24)+u*.57);
+      if(forward){
+        pos.addScaledVector(dir,blocked?-j*r*.26:sonic?r*(2.84-j*.84):(.34-j*.24)+u*.57);
         ring(pos,radius,ink,.23*(1-u),fade,0,tau,side,UP);
       }else{
         pos.addScaledVector(UP,j*.16);
@@ -682,7 +702,8 @@ export function createSpecials(T,scene) {
     for(let j=0;j<102;j++){
       let angle=j*2.399,seed=j*17,lift=rnd(seed);
       let out=V(cos(angle),lift*1.65-.14,sin(angle)).normalize();
-      if(type==='rush')out.addScaledVector(dir,.56);
+      if(blocked)out.addScaledVector(dir,-out.dot(dir)-.31);
+      else if(forward)out.addScaledVector(dir,sonic ? .95 : .56);
       let f=clamp(u*(.86+rnd(seed+5)*.83));
       let dst=(.43+rnd(seed+1))*w*1.62*(1-(1-f)**3);
       let end=point.clone().addScaledVector(out,dst).addScaledVector(UP,-1.55*f*f);
@@ -705,7 +726,8 @@ export function createSpecials(T,scene) {
   // stroke on a close-range fighter. Keep all additions in the existing batch.
   const sweeps=[
     {arc:.68,width:.81}, {arc:1.34,width:.83}, {arc:.94,width:1.17},
-    {arc:.77,width:1.44}, {arc:1.15,width:.96}, {arc:.83,width:.72}
+    {arc:.77,width:1.44}, {arc:1.15,width:.96}, {arc:.83,width:.72},
+    {arc:1.08,width:.88}
   ];
   function comboImpact(id,end,p,dir,side,c,t,alpha){
     // Follow the direction the rival was sent. In a launch or slam the
@@ -760,6 +782,12 @@ export function createSpecials(T,scene) {
               .addScaledVector(across,r*(j-2)*k*.083+(rnd(j*7+k)-.5)*.31);
             beam(base,tip,c,.077-.014*k,.064-.012*k,alpha);base.copy(tip);
           }
+        }
+        break;
+      case 6: // D Double E's sonic ripples
+        for(let j=0;j<3;j++){
+          mid.copy(p).addScaledVector(along,r*(.16+j*.35));
+          ring(mid,r*(.28+j*.16),j===1?gold:c,.078,alpha,0,tau,side,across);
         }
         break;
     }
@@ -832,7 +860,7 @@ export function createSpecials(T,scene) {
     if(!g?.pair||(g.state!=='live'&&g.state!=='finishing'))return;
     for(let i=0;i<g.pair.length;i++){
       let f=g.pair[i],rig=actors?.[i]||actors?.get?.(f.id);
-      let powered=f.rail>0,c=powered||f.id===0?gold:red;
+      let powered=f.rail>0,c=powered||f.id===0?gold:f.id===6?cyan:red;
       let memory=histories.get(f);
       if(!memory){
         memory={pose:null,samples:[],start:V(),end:V(),axis:V(),tail:0};histories.set(f,memory);
@@ -933,11 +961,11 @@ export function createSpecials(T,scene) {
     const age=Math.max(0,fin.elapsed),u=clamp((s.t-1.95)/.7);
     const gain=smooth(age/.16)*(1-smooth((u-.49)/.48));
     if(gain<.002)return;
-    const rush=s.type==='rush',fall=s.type==='fall',crossed=s.type==='crossfire';
+    const sonic=s.type==='sonic',forward=s.type==='rush'||sonic,fall=s.type==='fall',crossed=s.type==='crossfire';
     const p=fin.point||hit,dir=s.dir,side=V(-dir.z,0,dir.x);
-    const c=crossed?cyan:gold,h=crossed?rose:orange,span=rush?3.15:fall?9.85:7.85;
-    // Keep the fighters legible through the lingering close-up of Rail Rush.
-    if(rush)shock.material.uniforms.age.value+=.29*gain*(1-u);
+    const c=crossed||sonic?cyan:gold,h=crossed?rose:sonic?gold:orange,span=sonic?4.2:forward?3.15:fall?9.85:7.85;
+    // Keep the fighters legible through the lingering close-up.
+    if(forward)shock.material.uniforms.age.value+=.29*gain*(1-u);
     const t=.36*(1-Math.exp(-age*3.7))+.64*u,spin=1.34*t+.33*age;
     // Faceted motes use the same angular seed throughout the camera orbit.
     // Keep the middle of the burst clear for the two silhouettes.
@@ -945,7 +973,7 @@ export function createSpecials(T,scene) {
     for(let i=0;i<shards.count;i++){
       const a=i*2.39996+spin*.21,seed=rnd(i*19+4),q=rnd(i*7+19);
       const distance=span*(.55+q*.83)*(.33+t*1.18),color=i%3===0?h:c;
-      if(rush)axis.copy(side).multiplyScalar(cos(a)).addScaledVector(UP,sin(a)).addScaledVector(dir,seed*.84);
+      if(forward)axis.copy(side).multiplyScalar(cos(a)).addScaledVector(UP,sin(a)).addScaledVector(dir,seed*.84);
       else axis.set(cos(a),fall?.09+seed*1.36:seed*.72-.16,sin(a));
       spark.copy(p).addScaledVector(axis,distance);
       spark.y-=span*.67*u*u;
@@ -965,9 +993,9 @@ export function createSpecials(T,scene) {
       if(!phase)continue;
       const q=.67*(1-(1-phase)**3)+.55*u,alpha=gain*(1-.37*phase);
       const rad=span*(.31+.83*q+j*.075),color=j%2?h:c;
-      const hub=p.clone(),x=rush?side:X;
+      const hub=p.clone(),x=forward?side:X;
       let y;
-      if(rush){
+      if(forward){
         hub.addScaledVector(dir,span*(q*.83+j*.31));
         y=UP;
       }else if(fall){
@@ -998,7 +1026,7 @@ export function createSpecials(T,scene) {
       const charge=clamp((age-.06*j)/.29);
       if(!charge)continue;
       const r=span*(.43+.69*t);
-      if(rush){
+      if(forward){
         out.copy(side).multiplyScalar(cos(d)).addScaledVector(UP,sin(d));
         base.copy(p).addScaledVector(out,.34*r);
       }else{
@@ -1009,8 +1037,8 @@ export function createSpecials(T,scene) {
       for(let i=1;i<=16;i++){
         let k=i/16,seed=j*171+i,q=k*charge;
         let jitter=span*sin(k*Math.PI)*.15;
-        next.copy(base).addScaledVector(out,span*q*(rush?1.04:.38));
-        next.addScaledVector(rush?dir:UP,q*span*(.63+rnd(j+12)));
+        next.copy(base).addScaledVector(out,span*q*(forward?1.04:.38));
+        next.addScaledVector(forward?dir:UP,q*span*(.63+rnd(j+12)));
         next.x+=jitter*(rnd(seed)-.5+sin(spin*6+i)*.18);
         next.z+=jitter*(rnd(seed+21)-.5+cos(spin*5+i)*.18);
         next.y+=jitter*(rnd(seed+39)-.5);
@@ -1024,10 +1052,21 @@ export function createSpecials(T,scene) {
       }
     }
   }
-  const target=V(),hit=V();let lastType,prev=-1,locked=false;
+  const {shell,voice}=sonicWaves(T,root,{V,tau,UP,clamp,smooth,rnd,display,beam,orb,aura,ring,ribbon,spill,star,gold});
+  const target=V(),hit=V(),centre=V(),rival=mat.uniforms.rival.value;
+  let lastType,prev=-1,locked=false;
   return function update(s,g,actors){
     index=0;sheen.count=0;
-    ball.visible=shock.visible=chips.visible=smoke.visible=exhaust.visible=inferno.visible=xray.visible=shards.visible=false;
+    shell.visible=ball.visible=shock.visible=chips.visible=smoke.visible=exhaust.visible=inferno.visible=xray.visible=shards.visible=false;
+    // Part the streaks over the launched fighter, even as the camera orbits.
+    rival.w=0;
+    if(s?.type==='sonic'&&s.struck){
+      const rig=actors?.[g?.pair?.indexOf(s.target)];
+      if(rig?.chest){
+        rig.chest.localToWorld(centre.set(0,.36,0));
+        rival.set(centre.x,centre.y,centre.z,.98*smooth((s.t-1.95)/.045));
+      }
+    }
     if(s&&s.t>=0&&s.t<2.65){
       special(s);
       if(s.struck&&g?.finisher&&g.finisher.type===s.type)finale(s,g.finisher);
@@ -1048,6 +1087,14 @@ export function createSpecials(T,scene) {
     let {a,b,dir,type,t}=s;
     if(type!==lastType||t<prev){storedDash=false;locked=false;}
     lastType=type;prev=t;
+    if(type==='sonic'){
+      const contact=voice(s);
+      if(t>=1.95){
+        if(!locked){hit.copy(contact);locked=true;}
+        impact(hit,dir,t-1.95,type,cyan,s.guard?snow:gold,s.guard);
+      }
+      return;
+    }
     target.copy(b).addScaledVector(UP,1.05);
     let c=type==='crossfire'?rose:type==='fall'?orange:gold;
     let h=type==='crossfire'?cyan:type==='fall'?gold:orange;

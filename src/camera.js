@@ -82,6 +82,34 @@ export function director(camera){
    if(g.finisher){
      const lens=lastShot(g.finisher,origin,aim,aspect,right)
      fov=lens[0];roll=lens[1]
+   }else if(s?.type==='sonic'){
+     const {t,a:hero,dir,target}=s,side=V(-dir.z,0,dir.x)
+     const width=hero.distanceTo(target.p)
+     if(t<.43){
+       // Start in close, then follow the first call out of his mouth.
+       const k=ease(0,.43,t)
+       aim.copy(hero).addScaledVector(dir,.27+.36*k);aim.y+=1.61-.12*k
+       origin.copy(aim).add(yawed(dir,side,.46+.67*k,(1.46+1.14*k)*Math.sqrt(pov)))
+       origin.y-=.25+.21*k
+       fov=portrait?54:42;roll=-.12+.16*k
+     }else if(t<1.95){
+       // Reverse the orbit behind the eye cut for the clipped consonants.
+       const call=t<1.22,k=call?ease(.43,1.22,t):ease(1.22,1.95,t)
+       const angle=call?1.01+.8*k:1.97-.59*k
+       const scale=call?.95+.07*k:.9+.13*k
+       const lens=(1.97+width*.72)*scale*pov
+       aim.copy(hero).lerp(target.p,call?.48-.02*k:.42+.08*k);aim.y+=1.24
+       origin.copy(aim).add(yawed(dir,side,angle,lens))
+       origin.y+=call?.27+.57*k:-.72+.85*k
+       roll=call?.094-.17*k:-.085+.16*k;fov=portrait?59:46
+     }else{
+       const k=clamp((t-1.95)/.7,0,1),out=ease(.44,1,k)
+       aim.copy(hero).lerp(target.p,.51);aim.y+=1.27
+       origin.copy(aim).add(yawed(dir,side,1.4+1.02*k,(2.39+.69*width)*pov))
+       origin.y+=.17+2.3*k
+       origin.lerp(normal,out);aim.lerp(freeAim,out)
+       fov=mix(portrait?61:51,freeFov,out);roll=(.086-.27*k)*(1-out)
+     }
    }else if(s){
      const {t,a:hero,b:victim,type,dir}=s
      const side=V(-dir.z,0,dir.x),fall=type==='fall',cross=type==='crossfire'
@@ -135,6 +163,21 @@ export function director(camera){
      }
    }
    origin.z=clamp(origin.z,-12,12);origin.x=clamp(origin.x,-27,27);origin.y=Math.max(origin.y,.29)
+   // The sonic waves travel through both fighters. Keep their silhouettes in
+   // the same shot even when the street edge limits the normal camera dolly.
+   if(s?.type==='sonic'&&s.t>=.43){
+     const axis=origin.clone().sub(aim).normalize()
+     const across=V(axis.z,0,-axis.x).normalize(),up=V().crossVectors(axis,across)
+     const tan=Math.tan(fov*Math.PI/360)
+     let pull=0
+     for(const p of [a,b])for(const height of [.1,1.98]){
+       const v=p.clone().sub(origin);v.y+=height
+       const need=Math.max((Math.abs(v.dot(across))+.41)/(.955*aspect),Math.abs(v.dot(up))/.89)
+       pull=Math.max(pull,need/tan+v.dot(axis))
+     }
+     origin.addScaledVector(axis,pull)
+     origin.y=Math.max(origin.y,.29)
+   }
 
    camera.position.copy(origin)
    camera.position.x+=g.shake*(Math.random()-.5)*1.72;camera.position.y+=g.shake*(Math.random()-.5)*1.62

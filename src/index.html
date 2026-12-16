@@ -34,6 +34,7 @@
 <img id="trio" src="ASSET[trio.webp]" hidden alt="">
 <img id="dizzee" src="ASSET[dizzee.webp]" hidden alt="">
 <img id="sky" src="ASSET[sky.webp]" hidden alt="">
+<audio hidden id="sonicVoice" preload="auto" src="ASSET[dirty.mp3]"></audio>
 <canvas id="world" hidden></canvas>
 <canvas id="fx" hidden></canvas>
 <div id="shade" hidden></div>
@@ -60,6 +61,7 @@
 <button data-go="view" data-id="4"><img src="ASSET[print5.webp]" alt="Blade Brown"></button>
 <button data-go="view" data-id="5"><img src="ASSET[print6.webp]" alt="Nines"></button>
 <button data-go="view" data-id="6"><img src="ASSET[print7.webp]" alt="Skrapz"></button>
+<button data-go="view" data-id="7"><img id="double" src="ASSET[double.webp]" alt="D Double E"><span aria-hidden="true">D Double E</span></button>
 </div>
 <nav class="downloads"><a href="./" download="ENDZ-Street-Clash.html">Offline game</a><a href="./ENDZ-Source.zip" download>Source code</a><a href="./ENDZ-Posters.zip" download>All posters</a></nav>
 <div id="viewer" hidden>
@@ -79,6 +81,7 @@
   <button class="pickSide cpu" data-go="side" data-id="1"><canvas></canvas><div><small>CPU</small> <b></b></div></button>
 </div>
 <div id="roster"></div>
+<div id="signature" hidden><svg><use href="#bolt"/></svg> Sonic Shout <kbd>O</kbd><kbd>Tap Sonic</kbd></div>
 <div id="fightSetup">
 <div class="difficulty"><button data-go="level" data-id="0">Easy</button><button data-go="level" data-id="1">Normal</button><button data-go="level" data-id="2">Hard</button></div>
 <button class="bar primary" data-go="start"><b>START FIGHT</b><svg><use href="#chev"/></svg></button>
@@ -92,7 +95,7 @@
 <div id="combo"></div>
 <div id="rivalCombo"></div>
 <button id="drill" data-go="drill" title="Next training combo (C)" aria-label="Next training combo" hidden></button>
-<div id="hint" tabindex="0" aria-label="Keyboard controls"><span><kbd>WASD</kbd> Move</span> <span><kbd>Space</kbd> Jump</span> <span><kbd>Shift</kbd> Dash</span> <span><kbd>J</kbd> Punch</span> <span><kbd>K</kbd> Kick</span> <span><kbd>L</kbd> Guard</span> <span><kbd>U</kbd> <kbd>I</kbd> <kbd>O</kbd> Specials</span></div>
+<div id="hint" tabindex="0" aria-label="Keyboard controls"><span><kbd>WASD</kbd> Move</span> <span><kbd>Space</kbd> Jump</span> <span><kbd>Shift</kbd> Dash</span> <span><kbd>J</kbd> Punch</span> <span><kbd>K</kbd> Kick</span> <span><kbd>L</kbd> Guard</span> <span class="specialKeys"></span></div>
 <div id="touch">
 <div id="stick"><div></div></div>
 <div id="buttons"><button data-key="dash">Dash</button><button data-key="jump">Jump</button><button data-key="guard">Guard</button><button data-key="light">Punch</button><button data-key="heavy">Kick</button></div>
@@ -144,9 +147,9 @@
     <div class="supers">
       <span><kbd>U</kbd> Rail Rush</span>
       <span><kbd>I</kbd> Skyfall</span>
-      <span><kbd>O</kbd> Crossfire</span>
+      <span><kbd>O</kbd> <span id="specialName"></span></span>
     </div>
-    <p>Each special needs a full blue bar. Trade hits to refill it. Rail Rush boosts your strikes for six seconds.</p>
+    <p>Each special needs a full blue bar. Trade hits to refill it. <span id="specialTip"></span></p>
   </article>
 </div>
 </section>

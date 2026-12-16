@@ -1,12 +1,11 @@
-import {names} from './battle.js'
+import {names,order,DOUBLE_E,moves} from './battle.js'
 import {styles} from './combos.js'
 import {makeArt} from './portraits.js'
 
-const order=[2,3,4,5,0,1]
 const panel=document.querySelector('#help .moveList')
 const nav=panel.querySelector('nav')
 const art=makeArt()
-const ready=Promise.all(['trio','dizzee','originalPair'].map(key=>
+const ready=Promise.all(['trio','dizzee','double','originalPair'].map(key=>
   document.getElementById(key).decode().catch(()=>null)))
 let current=order[0]
 
@@ -32,6 +31,10 @@ export function showGuide(id){
   air.textContent=style.airName
   panel.style.setProperty('--accent',style.color)
   panel.querySelector('h3').textContent=names[id]
+  document.getElementById('specialName').textContent=id===DOUBLE_E?moves.sonic:moves.crossfire
+  document.getElementById('specialTip').textContent=id===DOUBLE_E?
+    '“Ooooh, ooooh, dirt-t-t-y!” The last syllable launches your rival.':
+    'Rail Rush boosts your strikes for six seconds.'
   order.forEach((fighter,i)=>nav.children[i].setAttribute('aria-pressed',fighter===id))
   for(const row of panel.querySelectorAll('[data-route]')){
     const keys=style[row.dataset.route]

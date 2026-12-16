@@ -4,7 +4,7 @@ import {styles} from './combos.js'
 import {trainingGuide} from './practice.js'
 import {Vector3} from 'three'
 import {createArena} from './arena.js'
-import {Battle,names} from './battle.js'
+import {Battle,names,order,DOUBLE_E,moves} from './battle.js'
 import {createAudio} from './audio.js'
 import {makeArt} from './portraits.js'
 
@@ -20,9 +20,7 @@ class Taps extends Array{
 }
 const input={axis:new Vector3(),guard:false,buttons:new Taps()}
 const drill=trainingGuide($('#drill'))
-let demo=null,poster=0,arena,state='menu',before='menu',cursor=0,level=1,side=0,training=false,pair=[2,3],joy={x:0,y:0},artReady=false
-const order=[2,3,4,5,0,1]
- stage.dataset.count=order.length
+let demo=null,poster=0,arena,state='menu',before='menu',cursor=0,level=1,side=0,training=false,pair=[DOUBLE_E,3],joy={x:0,y:0},artReady=false
 const nextFrame=()=>new Promise(ok=>requestAnimationFrame(ok))
 const ready=Promise.all([...document.images].map(i=>i.decode().catch(()=>null))).then(()=>{artReady=true;select()})
 function clear(){
@@ -84,6 +82,7 @@ function select(){
    }
  }
  for(const b of all('#roster button'))b.dataset.player=pair.indexOf(+b.dataset.id)
+ $('#signature').hidden=pair[0]!==DOUBLE_E
  $('.difficulty').hidden=training
  for(const b of all('.difficulty button'))b.classList.toggle('active',+b.dataset.id===level)
  $('#fightSetup b').textContent=training?'TRAIN':'START FIGHT'
@@ -97,6 +96,11 @@ function pick(id,advance=true){
 function hudStart(){
  drill.start(training&&!demo?pair[0]:null)
  $('#hint').hidden=training&&!demo
+ const sonic=pair[0]===DOUBLE_E
+ const special=$('#powers [data-key=crossfire]')
+ special.textContent=sonic?'Sonic':'Cross'
+ special.title=sonic?moves.sonic:moves.crossfire
+ $('#hint .specialKeys').innerHTML=sonic?'<kbd>U</kbd> Rush &nbsp; <kbd>I</kbd> Skyfall &nbsp; <kbd>O</kbd> '+moves.sonic:'<kbd>U</kbd> <kbd>I</kbd> <kbd>O</kbd> Specials'
  $('#status').innerHTML=pair.map((id,i)=>'<div class="vitals '+(i?'right':'')+'"><div class="photo"><canvas></canvas></div><div class="label"><b>'+names[id]+'<small>'+(i?'CPU':'1P')+'</small></b><b class="hp">100</b></div><div class="health gauge"><i class="delayed"></i><i></i></div><div class="energy gauge"><i></i></div><div class="wins"><i></i><i></i></div></div>').join('')
  all('.photo canvas').forEach((c,i)=>art.paint(c,pair[i],true))
 }
@@ -299,13 +303,15 @@ function controlsFrame(){
 function loop(now){
  requestAnimationFrame(loop)
  if(state!=='game')return
- const dt=Math.max(.001,Math.min(.09,(now-last)/1000));last=now
+ // Allow slow devices to catch up with the voice while physics still runs in small steps.
+ const maxFrame=game.super?.type==='sonic' ? .32 : .09
+ const dt=Math.max(.001,Math.min(maxFrame,(now-last)/1000));last=now
  controlsFrame()
  const n=Math.ceil(dt*100)
  if(demo){
    if(demo(dt)){screen('menu');return}
  }else for(let j=0;j<n&&state==='game';j++)game.tick(dt/n,input)
- if(state==='game'){arena.render(game,dt);hud()}
+ if(state==='game'){sound.syncVoice(game.super);arena.render(game,dt);hud()}
 }
 screen('menu')
 requestAnimationFrame(loop)

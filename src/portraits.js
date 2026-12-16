@@ -7,7 +7,8 @@ export function makeArt(){
    [sheet,.003,0,.327,1,.657,.376],
    [sheet,.336,0,.328,1,.646,.31],
    [sheet,.669,0,.328,1,.60,.365],
-   [img('dizzee'),0,0,1,1,.566,.31]
+   [img('dizzee'),0,0,1,1,.566,.31],
+   [img('double'),0,0,1,1,.52,.28]
  ]
  function paint(canvas,id,hud=false){
    const [im,x,y,width,height,ox,oy,mirror]=art[id]

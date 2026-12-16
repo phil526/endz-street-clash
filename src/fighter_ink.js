@@ -3,7 +3,7 @@
 const dynamics = `
   attribute vec4 finish;
   uniform vec3 swing, flutter;
-  uniform float clock;
+  uniform float clock,vocal;
   vec3 deform(vec3 v) {
     float kind=finish.x;
     float w=finish.y;
@@ -22,8 +22,11 @@ const dynamics = `
         v+=w*vec3(.037*swing.x,.039*swing.y+.007*sin(phase),-.052*abs(swing.z));
       }else if(kind<5.5){ // Cloth tails
         v+=w*vec3(.07*flutter.x+.032*sin(phase),.06*abs(swing.z)-.036*flutter.y,.074*flutter.z+.026*cos(phase));
-      }else{ // Loose bottom edge of the parka
+      }else if(kind<6.5){ // Loose bottom edge of the parka
         v+=w*w*vec3(.036*swing.x,.022*abs(flutter.z)+.012*sin(phase*1.5),.038*flutter.z);
+      }else{ // Lower jaw, hinged below the ears
+        v.y-=.034*vocal*w*smoothstep(-.06,.08,v.z);
+        v.z-=.005*vocal*w;
       }
     }
     return v;
@@ -59,6 +62,10 @@ const shading = `
       uv.y+=clamp(o.y-.074,-.007,.007)*blink*eyeWindow*8.;
       base=texture2D(art,uv,-.68).rgb;
       base=mix(base,vec3(.012,.006,.012),blink*eyeWindow*(1.-smoothstep(.0015,.003,abs(o.y-.066-o.x*.106))));
+      #ifdef DOUBLE_E
+        // Keep projected facial ink off the nape beneath the high fade.
+        base=mix(tint,base,smoothstep(-.017,.006,rest.z));
+      #endif
     #endif
     #ifdef JACKET
       if(rest.z<-.082){
@@ -72,13 +79,33 @@ const shading = `
         #endif
       }
     #endif
+    #ifdef DOUBLE_E
+      // The weave channel selects the tight curls, wave print or lenses.
+      if(gloss.y>2.5){
+        vec3 cell=fract(floor(rest*510.)*vec3(.1031,.1030,.0973));
+        cell+=dot(cell,cell.yxz+33.33);
+        float noise=fract((cell.x+cell.y)*cell.z);
+        float close=1.-smoothstep(.002,.006,length(fwidth(rest)));
+        base*=mix(1.,.55+1.15*noise,close);
+      }else if(gloss.y>1.5){
+        vec2 p=vec2(rest.x+.57*rest.z,rest.y-.31*rest.z);
+        float ripple=sin(44.*p.x+21.*p.y)+.55*sin(78.*p.x-16.*p.y);
+        float stripe=53.*p.y+1.95*ripple;
+        float wave=sin(stripe);
+        float breaks=sin(24.*p.x-27.*p.y+.78*ripple);
+        base=mix(base,vec3(.009,.056,.27),band(.13,wave)*band(-.76,breaks));
+        base=mix(base,vec3(.005,.40,.46),band(.78,wave)*band(-.21,breaks));
+        base=mix(base,vec3(.009,.16,.24),band(.87,sin(stripe+.93))*band(.56,breaks));
+        base*=1.-.72*band(.6,cos(93.*p.x-2.31*ripple)*cos(stripe*1.64));
+      }
+    #endif
     vec3 n=normalize(shadeNormal+vec3(.00001));
     vec3 view=normalize(cameraPosition-worldPos);
     vec3 sun=normalize(vec3(-.49,.75,.43));
     float facing=max(0.,dot(n,view));
     float key=dot(n,sun)+.09*facing;
     float bounce=max(0.,-n.y);
-    float textile=gloss.y;
+    float textile=clamp(gloss.y,0.,1.);
     float shine=gloss.x;
     // An indigo shadow plane, warm hard sun, bounce from the pavement.
     vec3 light=mix(vec3(.32,.245,.46),vec3(.91,.845,.924),band(-.142,key));
@@ -99,6 +126,18 @@ const shading = `
       // A small cool catch light above the eye line keeps a strong silhouette
       // when the camera cuts to a backlit fighter.
       rgb+=vec3(.054,.029,.016)*band(.82,glow)*smoothstep(.081,.142,rest.y);
+    #endif
+    #ifdef DOUBLE_E
+      if(gloss.y<-.5){
+        // Sky, pavement and a sharp catchlight sweep across the mirror lenses.
+        vec3 r=reflect(-view,n);
+        float horizon=band(-.11,r.y);
+        rgb=mix(vec3(.008,.016,.04),vec3(.016,.14,.23),horizon);
+        rgb+=vec3(.24,.63,.83)*band(.45,r.y);
+        float streak=fract(r.x*.81-r.y*.35+.07);
+        rgb+=vec3(.51,.84,1.)*(.7*band(.91,streak)+.5*band(.975,streak));
+        rgb+=vec3(.16,.35,.48)*(1.-band(.016,abs(streak-.84)));
+      }
     #endif
     // Fine diagonal pen marks in shadow and a restrained thread texture.
     // Fade these above the pixel-frequency limit to avoid motion shimmer.
@@ -135,12 +174,12 @@ export function fighterInk(T,id,root,chest){
   const V=()=>new T.Vector3(), swing=V(),flutter=V();
   const props={
     source:{value:V()}, lightColour:{value:new T.Color(0xffffff)}, intensity:{value:0},
-    blink:{value:0}, boost:{value:0}, flash:{value:0}, swing:{value:swing},flutter:{value:flutter},clock:{value:0}
+    vocal:{value:0},blink:{value:0}, boost:{value:0}, flash:{value:0}, swing:{value:swing},flutter:{value:flutter},clock:{value:0}
   };
   function toon(texture,graphic=false){
     return new T.ShaderMaterial({
       uniforms:texture?{...props,art:{value:texture}}:props,
-      defines:texture?{FACE:1}:graphic?{JACKET:1,JAY:id===0?1:0}:{},
+      defines:{...(texture?{FACE:1}:graphic?{JACKET:1,JAY:id===0?1:0}:{}),...(id===6?{DOUBLE_E:1}:{})},
       vertexShader:dynamics+`
         attribute vec3 color;
         varying vec3 shadeNormal,worldPos,rest;
@@ -224,5 +263,5 @@ export function fighterInk(T,id,root,chest){
     props.intensity.value=posWorld?Math.max(0,Math.min(intensity,1)):0;
     if(colourHex!=null)props.lightColour.value.set(colourHex);
   }
-  return {toon,ink,update,setLight,flash:props.flash};
+  return {toon,ink,update,setLight,vocal:props.vocal,flash:props.flash};
 }

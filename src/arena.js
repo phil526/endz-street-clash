@@ -59,12 +59,14 @@ export function createArena(el,overlay,art){
    const rigs=g.pair.map((f,i)=>{
      const rig=actors.get(f.id)
      // Frame only the caster during the close-up.
-     rig.root.visible=!(s&&s.t<1.15&&s.target===f)
+     rig.root.visible=!(s&&s.t<(s.type==='sonic'?.43:1.15)&&s.target===f)
      rig.root.position.copy(f.p);rig.root.rotation.y=Math.atan2(f.facing.x,f.facing.z)
      let act=f.act,phase=f.phase
      if(s&&s.f===f){
        const t=s.t
-       if(t<.55){act='special';phase=.24*t/.55}
+       if(s.type==='sonic'){
+         act='sonic';phase=t/2.65;s.mouth=rig.mouth
+       }else if(t<.55){act='special';phase=.24*t/.55}
        else{
          act=s.type==='fall'?'skyfall':s.type==='crossfire'?'crossfire':'special'
          phase=t<1.15?.26+(t-.55)*.32:t<1.56?.45+(t-1.15)*.49:.65+.35*(t-1.56)/1.09
@@ -80,6 +82,10 @@ export function createArena(el,overlay,art){
      }
      if(s?.type==='rush'&&s.target===f&&s.t>1.43&&s.t<1.95&&!s.guard){
        act='hit';phase=((s.t-1.43)%.155)/.155
+     }
+     if(s?.type==='sonic'&&s.target===f&&!s.guard){
+       const since=s.t-(s.t<1.06?.48:1.06)
+       if(since>=0&&since<.2){act='hit';phase=since/.2}
      }
      rig.pose(act,phase,g.time+.28*f.id,act===f.act?f.attack?.variant:undefined)
      rig.setFlash(f.flash)

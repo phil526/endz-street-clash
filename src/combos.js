@@ -63,7 +63,13 @@ export const styles=[
    [hit('punch',.252,4),hit('hook',.275,4),hit('body',.248,4)],
    [hit('body',.258,4),hit('flick',.304,4),hit('punch',.254,4)],
    [hit('rise',.458,8,4.35,1.14),hit('cross',.379,10,14,.63),
-    hit('dive',.49,11,9,.76),hit('hook',.38,9,19,.71)],26.5,-22)
+    hit('dive',.49,11,9,.76),hit('hook',.38,9,19,.71)],26.5,-22),
+ // D Double E · alternate on the ground and double up on punches in the air.
+ style('#39f8dc','Newham Swing','Echo Drop','JKJK','KJJK',
+   [hit('body',.275,4),hit('flick',.31,4),hit('hook',.29,4)],
+   [hit('flick',.308,4),hit('body',.26,4),hit('cross',.275,4)],
+   [hit('rise',.48,8,4.7,1.18),hit('hammer',.415,10,15,.64),
+    hit('dive',.5,11,10,.8),hit('hook',.425,9,20,.73)],25.8,-23)
 ]
 const singles={J:hit('punch',.32,5,1.05,.29),K:hit('kick',.54,11,14,.65)}
 export function nextStrike(f,key){

@@ -135,7 +135,7 @@ export function jacketTrim(h){
   // Metal zip pull on a short chain and contrasting lanyard.
   style(chest,0,.5,0);
   for(let s of [-1,1]){
-    const x=(c?.cut==='track'?.051:c?.cut==null?.035:.069)*s*(c?.build??1);
+    const x=(c?.cut==='wave'?.091:c?.cut==='track'?.051:c?.cut==null?.035:.069)*s*(c?.build??1);
     const hgt=c?.cut==null?.144:.111;
     const z=.165*(c?.depth??1);
     pipe(chest,silver,[[x,hgt+.014,z],[x,hgt-.007,z+.004]],.006,.0005);
@@ -219,6 +219,7 @@ export function portraitFinishing({p,fill,line,spot,shadow,inkHex},id,c){
     }
     p.restore()
   }
+  if(id===6)return; // Lip highlights are on the articulated mouth.
   if(id===5){
     for(let i=-2;i<3;i++)line('M'+(i*9)+' 6 l1 -4','#ba9a8e',.61);
     line('M-27 -2 Q-3 -11 24 -1',shadow,1);

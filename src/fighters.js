@@ -1,3 +1,4 @@
+import {vocalRig} from './double_e.js';
 import {tailoring,glove,fittings,jacketTrim,portraitFinishing,ears} from './fighter_detail.js';
 import {fighterInk} from './fighter_ink.js';
 import {animateRig} from './motion.js';
@@ -22,12 +23,13 @@ export function createFighter(T, id=0) {
     const b=g.batch,k=b.ed.length,C=cache[c]??(cache[c]=new T.Color(c));
     const kind=b.kind;
     let weight=0;
-    if(kind===1)weight=clamp((.52-p.y)/(id===3?.285:id===2?.159:.11));
+    if(kind===1)weight=clamp((.52-p.y)/(id===6?.31:id===3?.285:id===2?.159:.11));
     if(kind===2)weight=p.y<.185?clamp((.153-p.y)/.097):clamp((.509-p.y)/.225);
     if(kind===3)weight=clamp((Math.hypot(p.x,p.z,p.y-.19)-.125)/.101);
     if(kind===4)weight=clamp((.5-p.y)*5)*clamp(-p.z*7);
     if(kind===5)weight=clamp((-p.y-.227)*7.25);
     if(kind===6)weight=clamp((.193-p.y)/.254);
+    if(kind===7)weight=clamp((.012-p.y)/.043);
     const skinPart=c===skin||c===cheek||c===light;
     b.finish.push(kind,weight,skinPart?.015:b.specular,skinPart?.15:b.weave);
     b.pos.push(p.x,p.y,p.z);b.col.push(C.r,C.g,C.b);b.ed.push(e);return k;
@@ -92,7 +94,9 @@ export function createFighter(T, id=0) {
     pants=c?.pants??(jay?0x262737:0xd5dae1),pantShade=c?.pantShade??(jay?0x151725:0x8996ad),
     hair=jay?0x171626:0xe41732,hairDark=jay?0x10111c:0x820e28;
   const pelvis=group(),chest=group(),head=group(chest,0,.645,.023);
-  const {toon,ink,flash,update,setLight}=fighterInk(T,id,root,chest),surface=toon();
+  const mouth=id===6?new T.Object3D():null;
+  if(mouth)head.add(mouth);
+  const {toon,ink,flash,vocal,update,setLight}=fighterInk(T,id,root,chest),surface=toon();
   loft(pelvis,pants,[[-.1,.095,.087],[-.058,.17,.123],[.026,.17,.12],[.088,.148,.112]]);
   const bodyPanels=c?null:group(chest);
   const rnd=i=>{let v=Math.sin(i*173.6+41.3)*43567.13;return v-Math.floor(v)};
@@ -145,6 +149,7 @@ export function createFighter(T, id=0) {
   }
   // Angular jaw, narrow chin, prominent cheekbones.
   const face=group(head);
+  if(id===6)style(face,7);
   if(c){
     const heavy=c.build>1.3;
     loft(face,skin,[[-.049,heavy?.065:.041,.052,.063],[-.032,heavy?.097:.073,.086,.041],[-.005,heavy?.113:.091,.102,.029],[.023,heavy?.124:.102,.113,.017],[.05,heavy?.13:.111,.117,.009],[.083,.118,.119,.008],[.12,.124,.12,.004],[.159,.121,.113,.008],[.204,.1,.096],[.233,.061,.059],[.243,.036,.035]],26,.0035,heavy?.87:.79);
@@ -241,6 +246,7 @@ export function createFighter(T, id=0) {
     const texture=new T.CanvasTexture(cv);texture.anisotropy=4;texture.colorSpace=T.SRGBColorSpace;
     return toon(texture)
   }
+  const articulate=mouth?vocalRig(helpers,mouth,vocal):null;
   const crown=c?null:group(head);
   if(crown)style(crown,3,.008,.5);
   if(c)accessories(c,helpers);
@@ -680,6 +686,7 @@ export function createFighter(T, id=0) {
     crown.scale.z=action==='down'&&!jay?1-.43*smooth((t-.4)/.4):1;
     crown.rotation.z=.018*beat-.07*recoil;
     }
+    if(articulate)articulate(action,t);
     head.rotation.set(nod,-turn*.885+look,-roll*.54,'YXZ');
     for(let i=0;i<2;i++){
       const {s,upper,fore,fist,thigh,shin,foot,volume}=limbs[i];
@@ -712,6 +719,6 @@ export function createFighter(T, id=0) {
     update(action,phase,time);
   }
   animate('idle',0,0);
-  return {root,limbs,pose:animate,setLight,head,chest,handL:limbs[0].fist,handR:limbs[1].fist,footL:limbs[0].foot,footR:limbs[1].foot,
+  return {root,limbs,pose:animate,setLight,head,chest,mouth,handL:limbs[0].fist,handR:limbs[1].fist,footL:limbs[0].foot,footR:limbs[1].foot,
     setFlash(value){flash.value=value}};
 }

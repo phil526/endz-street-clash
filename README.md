@@ -4,9 +4,11 @@ A single-player 3D anime fighter on a fictionalised Brixton high street. Fight a
 
 ## Play
 
+[Play ENDZ on Trocadero Arcade](https://www.trocaderoarcade.com/endz-street-clash/). The default matchup is D Double E against Big Narstie. Choose **Training** and press **O** or tap **Sonic** as soon as the fight starts to try D Double E's Sonic Shout.
+
 Download [the standalone game](dist/index.html) using GitHub’s **Download raw file** button, then open it in a recent browser with WebGL 2 and hardware acceleration enabled. The game, gallery, soundtrack, sound effects and demo work offline. In the hosted version, Art Gallery also offers downloads of the complete game, source and original posters. Sound starts on the first interaction. The game includes flashing effects and rapid camera changes.
 
-Select **Watch Demo** or press **V** at the title screen to see your fighter's aerial combo and your rival's powered ground combo. The demo uses the most recent fighter selections, shows all three specials and ends with a Crossfire Super K.O. above Brixton. Pause to replay or return to the menu.
+Select **Watch Demo** or press **V** at the title screen to see your fighter's aerial combo and your rival's powered ground combo. The demo uses the most recent fighter selections. It ends with a Sonic Shout Super K.O. above Brixton when you play as D Double E and a Crossfire Super K.O. with any other fighter. Pause to replay or return to the menu.
 
 On Fighter Select, choose a portrait for the highlighted side. Select the large left or right panel to change that side again. Use left and right to cycle fighters, up and down to change sides and Enter to start. On phones, landscape gives the fight and touch controls more room.
 
@@ -21,11 +23,13 @@ On Fighter Select, choose a portrait for the highlighted side. Select the large 
 | C | Open the combo list in Fighter Select or while paused. Cycle drills in Training |
 | U | Rail Rush. A lightning dash and flurry followed by six seconds of extra reach and damage |
 | I | Skyfall. An unguarded meteor impact carries both fighters above the rooftops |
-| O | Crossfire. Intersecting energy beams knock the opponent away |
+| O | D Double E uses Sonic Shout. The other fighters use Crossfire |
 | Esc or P | Pause or resume |
 | M or F | Toggle sound or fullscreen |
 
 Each special spends a full blue bar. Every round starts fully charged. Land hits or take damage to recover energy. Training restores the bar quickly. The Rail Charge gauge counts down during regular combat. On touchscreens, use the matching on-screen controls.
+
+**Sonic Shout** sends two waves towards the opponent on “Ooooh, ooooh” and launches them on the last syllable of “dirt-t-t-y!” The final blast deals 31 damage, reduced to 6 on guard. The move works on the ground and in the air. The captions follow the same timing with sound on or off. The line uses an original synthetic performance made with an ElevenLabs stock voice. D Double E did not record the audio.
 
 The match-winning hit triggers slow motion for either fighter. Regular strikes get a 1.1-second close-up before the K.O. Super finishes stretch the impact to 1.8 seconds with a camera move, shockwaves and a musical sting unique to each special. Earlier round wins, timeouts and Training keep their usual timing.
 
@@ -37,6 +41,7 @@ Dash into range and tap the next button as each hit lands. A block, miss or long
 
 | Fighter | Launch | Ground knockback | Air slam | Air knockback |
 | --- | --- | --- | --- | --- |
+| D Double E | JKJK | JKJJ | KJJK | KJJJ |
 | Giggs | JJK | JJJ | JJK | JJJ |
 | Big Narstie | KJ | KK | KK | KJ |
 | Blade Brown | KKJ | KKK | KKK | KKJ |
@@ -64,14 +69,14 @@ npm run build
 Open `dist/index.html`. The build embeds all runtime resources. No game server is required.
 
 - Combat, CPU behaviour and attack timing live in `src/battle.js` and `src/beats.js`. Edit the strings, attack variants, damage and timings in `src/combos.js`. The move list in `src/guide.js`, Training prompts in `src/practice.js` and demonstration in `src/demo.js` all use the same strings.
-- Character geometry lives in `src/fighters.js`, `src/fighter_crew.js` and `src/fighter_detail.js`. Poses, shading and secondary motion are in `src/motion.js` and `src/fighter_ink.js`.
+- Character geometry lives in `src/fighters.js`, `src/fighter_crew.js`, `src/fighter_detail.js` and `src/double_e.js`. Poses, shading and secondary motion are in `src/motion.js` and `src/fighter_ink.js`.
 - `src/arena.js` connects the scene to the camera, lighting and post-processing in `src/camera.js`, `src/shadow.js` and `src/film.js`.
 - The street modules contain London architecture, moving spectators, transport and wet road materials. `src/damage.js` handles breakable scenery.
-- `src/specials.js` and `src/ink.js` draw world and screen effects. `src/knockout.js` handles the final camera shots and K.O. lettering.
+- `src/specials.js`, `src/sonic.js` and `src/ink.js` draw world and screen effects. `src/knockout.js` handles the final camera shots and K.O. lettering.
 - `src/portraits.js`, `src/index.html`, `src/game.css` and `src/main.js` control fighter selection, the gallery, menus and input.
-- `src/audio.js` generates the original score and sound effects.
+- `src/audio.js` generates the score and sound effects and mixes in the vocal from `src/dirty.mp3`.
 
-The hosted download links expect ENDZ-Source.zip and ENDZ-Posters.zip alongside index.html. They are hidden when opening a local file. The source includes all seven WebP posters.
+The hosted download links expect ENDZ-Source.zip and ENDZ-Posters.zip alongside index.html. They are hidden when opening a local file. The source includes all eight WebP posters.
 
 ## Credits
 

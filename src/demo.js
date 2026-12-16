@@ -1,11 +1,13 @@
 import {Vector3} from 'three'
 import {styles,buttonFor} from './combos.js'
+import {DOUBLE_E} from './battle.js'
 // A playable-engine showcase using the same moves and input buffer as Training.
 // Times are measured in seconds. The simulation runs at a fixed step for replays.
 const taps=(t,keys)=>Array.from(keys,(letter,i)=>[t+.29*i,buttonFor(letter)])
-export const duration=24.6
 export function replay(game,input){
  const player=styles[game.id],cpu=styles[game.rival]
+ // Allow the extra syllables before Sonic Shout's final impact.
+ const duration=game.id===DOUBLE_E?25.32:24.6
  const jump=1.75+(player.launch.length-1)*.29+.47
  const sequence=[
    [1.4,'dash'],...taps(1.75,player.launch),[jump,'jump'],...taps(jump+.34,player.air),
@@ -19,8 +21,9 @@ export function replay(game,input){
  return dt=>{
    // A hit can briefly pause simulation. Preserve inputs until consumed.
    input.axis.set(0,0,0);input.guard=false
-   bank+=Math.min(dt,.09)
-   while(bank>=1/120){
+   // Catch up to the spoken line when a frame takes longer than 90 ms.
+   bank+=Math.min(dt,game.super?.type==='sonic' ? .32 : .09)
+   while(bank>=1/120&&t<duration){
      t+=1/120;bank-=1/120
      if(next<sequence.length&&t>=sequence[next][0]){
        const commands=t>=5.7&&t<11?rival:input

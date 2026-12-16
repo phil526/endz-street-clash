@@ -190,8 +190,8 @@ export function createDamage(T, scene) {
   }
   function burst(o) {
     const {type,p,dir}=o, {x,z}=p
-    const radius={kick:.95,crash:2.36,rush:2.91,fall:4.8,crossfire:4.21}[type]||1.5
-    const force={kick:1.86,crash:4.82,rush:6.75,fall:11,crossfire:10.74}[type]||2
+    const radius={kick:.95,crash:2.36,rush:2.91,fall:4.8,crossfire:4.21,sonic:3.8}[type]||1.5
+    const force={kick:1.86,crash:4.82,rush:6.75,fall:11,crossfire:10.74,sonic:9.5}[type]||2
     const large=force>5,angle=Math.atan2(dir.z,dir.x)
     decals.push({x,z,type,travel:angle,angle:angle+rand(-.77,.77),radius,t:0})
     if(decals.length>20)decals.shift()
@@ -437,6 +437,9 @@ export function createDamage(T, scene) {
         const a=Math.atan2(.89,1.13)
         burn(2,.117,-a,0x36eeff,2)
         burn(2,.117,a,0xff196e,2)
+      }else if(o.type==='sonic'){
+        burn(1.14,.46,-o.travel,0x1058fc,2.1)
+        burn(.87,.25,-o.travel,0x20efff,1.8)
       }else if(o.type==='rush') burn(1.78,.14,-o.travel,0xffb122,2)
     }
     piecesAt(step,winnerShot(g.finisher)?g.finisher.hero.p:null)
