@@ -1,5 +1,5 @@
 // The same local deformation runs on both the cel surface and ink hull.
-// flex.xy encode a spring channel and its weight, with fixed pins at zero.
+// finish.xy encode a spring channel and its weight, with fixed pins at zero.
 const dynamics = `
   attribute vec4 finish;
   uniform vec3 swing, flutter;
@@ -32,6 +32,8 @@ const dynamics = `
     return v;
   }
 `;
+// The lit contour and the glints share a single key direction.
+const sunlight = 'normalize(vec3(-.53,.74,.405))';
 const shading = `
   uniform float flash;
   varying vec3 shadeNormal,worldPos,rest;
@@ -42,7 +44,7 @@ const shading = `
   uniform float blink,boost,clock;
   #ifdef FACE
     uniform sampler2D art;
-    varying vec2 face;
+    varying vec3 face;
   #endif
   float band(float level,float x){
     float soft=clamp(fwidth(x)*.48,.004,.039);
@@ -57,15 +59,32 @@ const shading = `
     vec3 base=tint;
     #ifdef FACE
       vec2 o=vec2(abs(rest.x),rest.y);
-      float eyeWindow=smoothstep(.009,.019,o.x)*(1.-smoothstep(.074,.089,o.x))*(1.-smoothstep(.013,.022,abs(o.y-.074)));
-      vec2 uv=face;
-      uv.y+=clamp(o.y-.074,-.007,.007)*blink*eyeWindow*8.;
-      base=texture2D(art,uv,-.68).rgb;
-      base=mix(base,vec3(.012,.006,.012),blink*eyeWindow*(1.-smoothstep(.0015,.003,abs(o.y-.066-o.x*.106))));
-      #ifdef DOUBLE_E
-        // Keep projected facial ink off the nape beneath the high fade.
-        base=mix(tint,base,smoothstep(-.017,.006,rest.z));
+      // Keep the art and animated eyes off the nape. The local normal
+      // also excludes rear-facing points under a forward-projecting jaw.
+      float front=smoothstep(.002,.032,rest.z)*smoothstep(0.,.17,face.z);
+      #if ANGULAR_EYES
+        float eyeLine=.074+(o.x-.044)*.30;
+      #else
+        float eyeLine=.073+(o.x-.044)*.115;
       #endif
+      float lid=o.y-eyeLine;
+      float eyeWindow=smoothstep(.011,.02,o.x)*(1.-smoothstep(.074,.088,o.x));
+      vec3 portraitInk=texture2D(art,face.xy,-.51).rgb;
+      if(blink>.001){
+        // Lower the upper lid over the iris. Rescaling the artwork here
+        // would drag the brow down and double the lashes on closed eyes.
+        float span=(o.x-.047)/.035;
+        float arch=max(0.,1.-span*span);
+        float upper=mix(.015,-.001-.003*arch,blink);
+        float lower=mix(-.014,-.001-.003*arch,blink);
+        float border=.009+.004*arch;
+        float socket=eyeWindow*(1.-smoothstep(border,border+.004,abs(lid)));
+        float cover=smoothstep(-.001,.001,max(lid-upper,lower-lid));
+        float crease=1.-smoothstep(.0012,.0026,abs(lid-upper));
+        vec3 fold=mix(tint*vec3(.65,.53,.58),vec3(.011,.005,.011),crease);
+        portraitInk=mix(portraitInk,fold,socket*max(cover,crease)*smoothstep(0.,.22,blink));
+      }
+      base=mix(tint,portraitInk,front);
     #endif
     #ifdef JACKET
       if(rest.z<-.082){
@@ -86,7 +105,7 @@ const shading = `
         cell+=dot(cell,cell.yxz+33.33);
         float noise=fract((cell.x+cell.y)*cell.z);
         float close=1.-smoothstep(.002,.006,length(fwidth(rest)));
-        base*=mix(1.,.55+1.15*noise,close);
+        base*=mix(1.,.77+.53*noise,close);
       }else if(gloss.y>1.5){
         vec2 p=vec2(rest.x+.57*rest.z,rest.y-.31*rest.z);
         float ripple=sin(44.*p.x+21.*p.y)+.55*sin(78.*p.x-16.*p.y);
@@ -101,41 +120,67 @@ const shading = `
     #endif
     vec3 n=normalize(shadeNormal+vec3(.00001));
     vec3 view=normalize(cameraPosition-worldPos);
-    vec3 sun=normalize(vec3(-.49,.75,.43));
+    vec3 sun=${sunlight};
     float facing=max(0.,dot(n,view));
-    float key=dot(n,sun)+.09*facing;
-    float bounce=max(0.,-n.y);
-    float textile=clamp(gloss.y,0.,1.);
+    float key=dot(n,sun)+.065*facing;
+    float textile=smoothstep(.30,.81,gloss.y);
     float shine=gloss.x;
-    // An indigo shadow plane, warm hard sun, bounce from the pavement.
-    vec3 light=mix(vec3(.23,.187,.36),vec3(.935,.846,.875),band(-.115,key));
-    // Split the cool core shadow from the lighter bounce. Near-black
-    // costumes keep a separate ink edge even against an unlit shop.
-    light+=band(-.61,key)*vec3(.057,.065,.11);
-    light+=band(.446,key)*vec3(.37,.32,.163);
-    light+=band(.83,key)*vec3(.079,.054,.01);
-    light+=vec3(.15,.068,.035)*bounce;
-    vec3 rgb=base*light;
-    // Controlled warm highlights and a cooler reverse key.
-    float glow=dot(n,normalize(view+sun+vec3(.00001)));
-    float bright=band(.90,glow)*.32+band(.979,glow)*.5+band(.992,glow)*.48;
-    float side=band(.825,dot(n,normalize(view+vec3(.6,.4,-1.))));
-    rgb+=(vec3(1.,.85,.66)*bright+vec3(.43,.51,.74)*side*.22)*shine;
-    // Broad cool reflected light opposite the sun. Reserve the hard line
-    // for the outside contour. Keep the flatter ink around lips and eyes.
-    float back=dot(n,normalize(vec3(.74,.25,-.52)));
-    vec3 rimCol=mix(vec3(.11,.345,.82),vec3(1.,.61,.209),band(.03,key));
-    float edge=(1.-band(.29,facing))*.157+(1.-band(.139,facing))*.44;
-    float cloth=clamp(textile+.28,.46,1.);
-    rgb+=rimCol*edge*clamp(.68+n.y*.52,.18,1.)*cloth;
-    rgb+=vec3(.023,.045,.112)*band(.46,back)*cloth*(1.-facing);
-    rgb+=vec3(.022,.012,.006)*band(.78,n.y)*cloth;
-    rgb+=vec3(.012,.016,.039)*max(0.,n.y)*(1.-facing);
+    // Skin, including ears, fingers and the pieces of the nose, shares
+    // the face palette. Keep jewellery on its own reflection ramp.
+    float skin=(1.-smoothstep(.02,.075,abs(gloss.y-.15)))*(1.-smoothstep(.02,.11,shine));
+    float metal=smoothstep(.06,.46,shine);
+    float peak=max(base.r,max(base.g,base.b));
+    float pigment=smoothstep(.012,.145,peak);
+    float reflectance=1.;
     #ifdef FACE
-      // A small cool catch light above the eye line keeps a strong silhouette
-      // when the camera cuts to a backlit fighter.
-      rgb+=vec3(.054,.029,.016)*band(.82,glow)*smoothstep(.081,.142,rest.y);
+      // Put the entire painted expression in the same light family. The
+      // moving terminator still describes the temples, jaw and neck.
+      float portrait=front*(1.-smoothstep(.076,.116,o.x));
+      key=mix(key,.19+.51*key,portrait);
+      reflectance=mix(1.,smoothstep(.02,.17,peak),front);
     #endif
+    // Large, unbroken shadow shapes, with a blue-violet core and warmer
+    // bounce on the underside. The roll into sunlight is a separate cel.
+    float umbra=band(-.57,key);
+    float lit=band(.025,key);
+    float sunlit=band(.49,key);
+    float crown=band(.887,key);
+    vec3 plane=mix(vec3(.162,.143,.276),vec3(.326,.286,.471),umbra);
+    plane=mix(plane,vec3(.882,.831,.927),lit);
+    plane=mix(plane,vec3(1.26,1.142,1.058),sunlit);
+    plane+=crown*vec3(.108,.093,.04);
+    vec3 warmth=mix(vec3(.414,.304,.448),vec3(.59,.46,.536),umbra);
+    warmth=mix(warmth,vec3(1.078,.991,.972),lit);
+    warmth=mix(warmth,vec3(1.34,1.215,1.05),sunlit);
+    vec3 rgb=base*mix(plane,warmth,skin);
+    float bounce=band(.35,-n.y)*(1.-lit);
+    rgb+=bounce*(base*vec3(.146,.056,.025)+vec3(.008,.003,.005)*textile);
+    // Broad facets on dark fabric, narrower highlights on polished trim.
+    // Tint the reflected light to keep the brightest areas in colour.
+    float glow=dot(n,normalize(view+sun+vec3(.00001)));
+    float broad=band(.80,glow);
+    float bright=band(.935,glow);
+    float glint=band(.985,glow);
+    vec3 gleam=mix(vec3(.5,.68,1.),vec3(1.,.79,.58),pigment);
+    float nylon=smoothstep(.014,.027,shine)*textile;
+    rgb+=gleam*textile*(sunlit*.01+crown*.022+nylon*(broad*.028+bright*.032));
+    rgb+=vec3(1.,.77,.56)*shine*(broad*.16+bright*.39+glint*.66)*reflectance*(1.-textile);
+    rgb+=vec3(.18,.395,.89)*metal*band(.67,dot(n,normalize(view+vec3(.6,.4,-1.))));
+    // Broken rim lights from opposite directions catch cheek, hair and
+    // shoulders. Leave gaps on the underside to make the black ink read.
+    float back=dot(n,normalize(vec3(.78,.36,-.55)));
+    float reflected=band(.38,back);
+    float exposed=band(.08,key);
+    float edge=1.-band(.32,facing);
+    float thread=1.-band(.127,facing);
+    float sky=clamp(.63+n.y*.69,.0,1.);
+    float contour=mix(1.,.55,skin)*sky;
+    vec3 amber=vec3(1.,.61,.246);
+    vec3 blue=vec3(.154,.52,1.);
+    rgb+=mix(blue,amber,exposed)*contour*(edge*.19+thread*.46)
+         *(.28+.72*max(exposed,reflected));
+    rgb+=blue*contour*reflected*(1.-band(.59,facing))*.114;
+
     #ifdef DOUBLE_E
       if(gloss.y<-.5){
         // Sky, pavement and a sharp catchlight sweep across the mirror lenses.
@@ -148,35 +193,31 @@ const shading = `
         rgb+=vec3(.16,.35,.48)*(1.-band(.016,abs(streak-.84)));
       }
     #endif
-    // Fine diagonal pen marks in shadow and a restrained thread texture.
-    // Fade these above the pixel-frequency limit to avoid motion shimmer.
-    vec2 uvHatch=vec2(rest.x+.76*rest.z,rest.y)*vec2(830.,1050.);
-    float f=uvHatch.x+uvHatch.y;
-    float amount=1.-smoothstep(.64,3.2,fwidth(f));
-    float hatch=(1.-smoothstep(.47,.73,sin(f)))*amount;
-    float weave=sin(uvHatch.x)*sin(uvHatch.y);
-    rgb*=1.+textile*amount*weave*.091;
-    rgb*=1.-hatch*(1.-band(-.07,key))*(.10+.115*textile);
-    // The active strike is a world-space light, independent of the camera.
+    // Active strikes relight local colour. Keep the strong additive
+    // filament on the silhouette, away from the painted facial details.
     vec3 delta=source-worldPos;
     float falloff=1./(.79+dot(delta,delta)*1.45);
     float facingStrike=dot(n,normalize(delta+vec3(.0001)));
-    float strike=max(0.,facingStrike)*.56+band(.12,facingStrike)*.3+band(.84,facingStrike)*.41;
-    float filament=(1.-band(.41,facing))*(.43+max(0.,facingStrike));
-    rgb+=lightColour*intensity*falloff*((base+.24)*strike+filament+.066);
+    float strike=band(.12,facingStrike)*.56+band(.84,facingStrike)*.45;
+    float filament=(edge*.34+thread*.39)*(.39+max(0.,facingStrike));
+    float reflection=mix(.047,.03,skin)*reflectance;
+    rgb+=lightColour*intensity*falloff*((base*1.08+reflection)*strike+filament+.009*reflectance);
     // A live gold edge runs over seams and contours during Rail Charge.
     if(boost>0.){
       float sweep=pow(max(0.,cos(worldPos.y*11.-clock*13.)),9.);
-      float metal=(1.-band(.32,facing))*.77+.16*sweep+.32*shine;
-      rgb+=vec3(1.,.455,.022)*boost*(metal*(.55+.45*sweep)+.06);
+      float gold=edge*.56+thread*.33+reflectance*(.114*sweep+.29*shine);
+      rgb+=vec3(1.,.455,.022)*boost*(gold*(.55+.45*sweep)+.021*reflectance);
       #ifdef FACE
-        float eye=1.-smoothstep(.003,.012,abs(o.y-.068-o.x*.116));
-        rgb+=boost*eye*vec3(1.,.71,.136)*smoothstep(.011,.024,o.x)*(1.-smoothstep(.053,.078,o.x));
+        float eye=1.-smoothstep(.003,.011,abs(lid));
+        rgb+=boost*eye*vec3(1.,.71,.136)*eyeWindow*front*(1.-blink);
       #endif
     }
-    // Localise the hit flash. Retain the shadow on the far side so the
-    // defender's turn remains legible through an entire string.
+    // A soft shoulder above mid-grey leaves room in the sRGB render
+    // target for the hit flash and the film pass, even on white fabrics.
+    vec3 excess=max(rgb-.61,vec3(0.));
+    rgb=min(rgb,vec3(.61))+.39*excess/(.39+excess);
     float flashMask=min(1.,.19+.7*falloff+.21*max(facingStrike,0.));
+    flashMask*=mix(.15,.8,pigment)*(.39+.61*reflectance);
     gl_FragColor=vec4(mix(rgb,vec3(1.,.88,.63),flash*flashMask),1.);
     #include <colorspace_fragment>
   }`;
@@ -189,27 +230,30 @@ export function fighterInk(T,id,root,chest){
     vocal:{value:0},blink:{value:0}, boost:{value:0}, flash:{value:0}, swing:{value:swing},flutter:{value:flutter},clock:{value:0}
   };
   function toon(texture,graphic=false){
+    const defines=texture?{FACE:1,ANGULAR_EYES:id<2?1:0}:graphic?{JACKET:1,JAY:id===0?1:0}:{};
+    if(id===6)defines.DOUBLE_E=1;
     return new T.ShaderMaterial({
       uniforms:texture?{...props,art:{value:texture}}:props,
-      defines:{...(texture?{FACE:1}:graphic?{JACKET:1,JAY:id===0?1:0}:{}),...(id===6?{DOUBLE_E:1}:{})},
+      defines,
       vertexShader:dynamics+`
         attribute vec3 color;
         varying vec3 shadeNormal,worldPos,rest;
         varying vec3 tint;
         varying vec2 gloss;
         #ifdef FACE
-          varying vec2 face;
+          varying vec3 face;
         #endif
         void main(){
           vec3 v=deform(position);
           vec4 world=modelMatrix*vec4(v,1.);
           worldPos=world.xyz;
-          shadeNormal=normalize(mat3(modelMatrix)*normal);
+          // Use the normal transform for stretched sleeves and limbs.
+          shadeNormal=normalize((normalMatrix*normal)*mat3(viewMatrix));
           tint=color;
           rest=position;
           gloss=finish.zw;
           #ifdef FACE
-            face=vec2(.5+position.x/.256,.5+(position.y-.078)/.256);
+            face=vec3(.5+position.x/.256,.5+(position.y-.078)/.256,normal.z);
           #endif
           gl_Position=projectionMatrix*viewMatrix*world;
         }`,
@@ -219,19 +263,24 @@ export function fighterInk(T,id,root,chest){
   const ink=new T.ShaderMaterial({
     side:T.BackSide,uniforms:props, vertexShader:dynamics+`
       attribute float inkWidth;
-      varying float height;
+      varying float exposure;
       void main(){
         vec4 pt=modelViewMatrix*vec4(deform(position),1.);
         vec3 n=normalize(normalMatrix*normal);
-        float pen=inkWidth*(1.25+clamp((-pt.z-2.)*.13,0.,.68));
-        height=n.y;
+        // Taper the pen towards the lamp and keep the weight under
+        // chins and cuffs. The same mask follows each joint in motion.
+        vec3 worldNormal=n*mat3(viewMatrix);
+        exposure=dot(worldNormal,${sunlight});
+        float taper=1.21-.46*smoothstep(-.55,.87,exposure);
+        float detail=mix(.78,1.,smoothstep(.0013,.004,inkWidth));
+        float pen=inkWidth*detail*taper*(1.25+clamp((-pt.z-1.45)*.215,0.,1.04));
         pt.xyz+=n*pen;
         gl_Position=projectionMatrix*pt;
       }`,
     fragmentShader:`
-      varying float height;
+      varying float exposure;
       void main(){
-        gl_FragColor=vec4(mix(vec3(.0016,.0014,.004),vec3(.006,.005,.013),height*.5+.5),1.);
+        gl_FragColor=vec4(mix(vec3(.001,.00055,.0032),vec3(.009,.0035,.012),exposure*.5+.5),1.);
         #include <colorspace_fragment>
       }`
   });

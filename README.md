@@ -1,6 +1,6 @@
 # ENDZ — Street Clash
 
-A single-player 3D anime fighter on a fictionalised Brixton high street. Fight a CPU opponent on three difficulty levels or practise combos, sidesteps, parries, combo breaks and comebacks in Training. The first fighter to win two 60-second rounds takes the match.
+A single-player 3D anime fighter on a fictionalised Brixton high street. Pick **Street Run** for a free-roaming beat ’em up, **Fight** for a best-of-three duel against the CPU or **Training** to practise your moves.
 
 ## Play
 
@@ -10,13 +10,23 @@ Download [the standalone game](dist/index.html) using GitHub’s **Download raw 
 
 Select **Watch Demo** or press **V** on the title screen. Your fighter switches sides after the second hit and finishes a 12-hit combo with an air slam. The rival answers with a rush and powered ground combo. The demo closes with a lift and signature Super K.O. above Brixton. To change the matchup, pick both fighters in Fighter Select, go back to the title screen and start the demo again.
 
-On Fighter Select, choose a portrait for the highlighted side. Select the large left or right panel to change that side again. Use left and right to cycle fighters, up and down to change sides and Enter to start. On phones, landscape gives the fight and touch controls more room.
+In Fight and Training, choose a portrait for the highlighted side. Select the large left or right panel to change that side again. Use left and right to cycle fighters, up and down to change sides and Enter to start. On phones, landscape gives the fight and touch controls more room.
+
+## Street Run
+
+Choose any of the seven fighters and select Easy, Normal or Hard. Your health and power carry through four waves on the same street. Defeat 13 rivals to finish the run. Big Narstie leads the final group unless you play as him, in which case Blade Brown takes his place.
+
+- Move with the left stick, WASD, arrow keys or the touch stick. The camera follows you down the high street and widens around groups. Push up to follow the gold arrows after a wave.
+- The gold diamond marks your target. Steer towards another rival as you attack to change target. Kicks and hooks can catch several fighters. A red warning signals an incoming strike. Step across its path, block or parry.
+- To make space, hold Guard and tap Dash. **LT + B** on Xbox or **L + Shift** on keyboard triggers a 360° crowd sweep for 25 power. In a duel the same input performs a combo break.
+- Use each fighter’s five-hit strings, launcher, air follow-ups, throws and three specials. Save a full blue bar for a group or the boss. A single strike can knock down multiple enemies.
+- Walk near drops to collect them. Green restores health, blue restores power and gold adds 500 points. Finishing quickly with health to spare earns a bonus. The game saves the best score for each difficulty in this browser when storage is available.
 
 ## Xbox controller
 
 Connect via USB or Bluetooth, open the game and press a controller button. The menus, Training prompts and move guide switch to Xbox labels. On the title screen, use the **left stick** or **D-pad** to navigate, **A** to select, **X** for Art Gallery and **Y** for Watch Demo. **B** goes back.
 
-In Fighter Select, move left or right to browse the roster and up or down to switch between your fighter and the CPU. Change difficulty with **LB / RB**, press **Y** to see the moves and press **A** or **Menu** to start.
+Move left or right to browse the roster. In Fight and Training, move up or down to switch between your fighter and the CPU. Change difficulty with **LB / RB**, press **Y** to see the moves and press **A** or **Menu** to start.
 
 | Xbox | Keyboard | Action |
 | --- | --- | --- |
@@ -142,6 +152,8 @@ npm run build
 Open `dist/index.html`. The build embeds all runtime resources. No game server is required.
 
 - Combat, CPU behaviour and attack timing live in `src/battle.js` and `src/beats.js`. Edit the strings, attack variants, damage and timings in `src/combos.js`. The move list in `src/guide.js`, Training prompts in `src/practice.js` and demonstration in `src/demo.js` all use the same strings.
+- The Street Run simulation extends the duel mechanics in `src/run.js`. Its camera, group effects and HUD live in `src/run_view.js`, `src/run_fx.js` and `src/run_hud.js`. Run `node run.test.mjs` for the mode’s combat and progression tests.
+- The five artist models have individual skull profiles, facial features and painted expressions in `src/likeness.js`. `src/wardrobe.js` builds the clothing and accessories for Giggs, Big Narstie, Blade Brown and Dizzee Rascal. D Double E’s fade, glasses, outfit and vocal rig are in `src/double_e.js`.
 - Character geometry lives in `src/fighters.js`, `src/fighter_crew.js`, `src/fighter_detail.js` and `src/double_e.js`. Poses, shading and secondary motion are in `src/motion.js` and `src/fighter_ink.js`. Combo choreography is in `src/combo_motion.js`. Throws use `src/grapple.js` and `src/grab_pose.js`. Fighter-specific rhythm, arc and step calculations live in `src/flow.js`.
 - `src/moves.js` defines the 21 specials and their contact times. `src/travel.js` positions both fighters and `src/stage_pose.js` animates the attacks and victory gestures.
 - `src/arena.js` connects the scene to the camera, lighting and post-processing in `src/camera.js`, `src/shadow.js` and `src/film.js`.

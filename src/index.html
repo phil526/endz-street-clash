@@ -24,6 +24,7 @@
 <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h18M12 3l-9 9 9 9"/></symbol>
 <symbol id="pad" viewBox="0 0 28 24"><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M9 4C4 4 3 7 1 17c-1 6 4 6 8 0h10c4 6 9 6 8 0-2-10-3-13-8-13Zm-2 3h2v3h3v2H9v3H7v-3H4v-2h3Zm11 3a1.6 1.6 0 1 0 .01 0zm4-3a1.6 1.6 0 1 0 .01 0z"/></symbol>
 <symbol id="fightIcon" viewBox="0 0 28 28"><path fill="currentColor" stroke="none" d="m1 10 3-2 2 6-3 2Zm4-4 4-2 2 8-4 1Zm5-3 4-1 2 8-4 1Zm5 0 4-1 3 8-4-1ZM4 17l10-5 5 5-4 1-3 4 6-3 4 1-6-8 3-2 7 3-1 7-3 3-1 3H9l-1-4Z"/></symbol>
+<symbol id="runIcon" viewBox="0 0 28 24"><path fill="currentColor" stroke="none" d="M0 3h8l8 9-8 9H0l8-9zm12 0h7l8 9-8 9h-7l8-9z"/></symbol>
 <symbol id="training" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/><circle cx="12" cy="12" r="2" fill="currentColor"/></symbol>
 <symbol id="pin" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" stroke="none" d="M12 23S3 13.8 3 9a9 9 0 0 1 18 0c0 4.8-9 14-9 14Zm0-18a4 4 0 1 0 .01 8A4 4 0 0 0 12 5"/></symbol>
 <symbol id="bolt" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M11 1h10l-8 9h7L3 24l6-11H3Z"/></symbol>
@@ -47,6 +48,7 @@
 <h1><img src="ASSET[logo.webp]" alt="ENDZ Street Clash"></h1>
 <nav class="stack">
 <button class="bar primary" data-go="pick"><svg><use href="#fightIcon"/></svg><b>FIGHT</b><svg><use href="#chev"/></svg></button>
+<button class="bar" data-go="run"><svg><use href="#runIcon"/></svg><b>Street Run</b><small>1P</small></button>
 <button class="bar" data-go="practice"><svg><use href="#training"/></svg><b>TRAINING</b></button>
 <button class="bar" data-go="help"><svg><use href="#pad"/></svg><b>CONTROLS</b></button>
 </nav>
@@ -85,6 +87,12 @@
 <div id="matchup">
   <button class="pickSide" data-go="side" data-id="0"><canvas></canvas><div><small>1P</small> <b></b><span class="genre"><svg><use href="#wave"/></svg><em></em></span></div></button>
   <span>VS</span>
+  <article id="runBrief">
+    <header><svg><use href="#pin"/></svg>Brixton <small>Solo</small></header>
+    <h3>Street Run</h3>
+    <p>Fight through four waves and take down the boss. Follow the gold arrows between fights.</p>
+    <div><kbd class="keyWord">L + Shift</kbd><kbd class="padKey">LT + B</kbd><kbd class="touchWord">Guard + Dash</kbd> Crowd sweep</div>
+  </article>
   <button class="pickSide cpu" data-go="side" data-id="1"><canvas></canvas><div><small>CPU</small> <b></b><span class="genre"><svg><use href="#wave"/></svg><em></em></span></div></button>
 </div>
 <div id="roster"></div>
@@ -97,6 +105,7 @@
 </section>
 <section id="hud" class="screen" hidden aria-label="Fight">
 <div id="status"></div>
+<div id="runStats"><span>KOs <b></b></span><span>Score <b></b></span></div>
 <div id="clock"><strong>60</strong><small>ROUND 1</small></div>
 <div id="response" hidden>
   <span id="breakCue"><b>Break combo</b><kbd class="keyWord">L + Shift</kbd><kbd class="padOnly">LT + B</kbd><kbd class="touchWord">Guard + Dash</kbd></span>
@@ -174,7 +183,7 @@
       <div><kbd>Punch</kbd> Light hit</div>
       <div><kbd>Kick</kbd> Heavy hit</div>
     </div>
-    <p>First to two rounds wins. Clean strikes restore pale HP. See Close combat for parries, throws and combo breaks.</p>
+    <p id="rules">First to two rounds wins. Clean strikes restore pale HP. See Close combat for parries, throws and combo breaks.</p>
     <h3>Specials <svg><use href="#bolt"/></svg><small>Full blue bar</small></h3>
     <div class="supers">
       <div data-special="rush"><kbd class="keyWord">U</kbd><kbd class="padKey">LB</kbd><kbd class="touchWord"></kbd><b></b><span></span></div>
@@ -191,7 +200,7 @@
         <dt><kbd class="keyWord">L + J</kbd><kbd class="padKey">LT + X</kbd><kbd class="touchWord">Guard + Punch</kbd></dt>
         <dd><b id="throwName"></b> Throw up close. Use the same input to escape.</dd>
         <dt><kbd class="keyWord">L + Shift</kbd><kbd class="padKey">LT + B</kbd><kbd class="touchWord">Guard + Dash</kbd></dt>
-        <dd><b>Break</b> Escape a combo after two hits. Costs half the blue bar.</dd>
+        <dd id="guardDash"><b>Break</b> Escape a combo after two hits. Costs half the blue bar.</dd>
       </dl>
       <h3>Footwork <small>Stay on the attack</small></h3>
       <dl>

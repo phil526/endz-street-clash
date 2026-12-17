@@ -1,3 +1,5 @@
+import {StreetRun} from './run.js'
+import {createRunHud,runTime} from './run_hud.js'
 import {replay} from './demo.js'
 import {showGuide,changeGuide,guidePage,flipGuide} from './guide.js'
 import {styles} from './combos.js'
@@ -12,7 +14,11 @@ import {createController,bindings,powerLabels} from './gamepad.js'
 
 const $=s=>document.querySelector(s), all=s=>[...document.querySelectorAll(s)]
 const stage=$('#stage'),sheet=$('#panel .stack'),sound=createAudio(),art=makeArt()
-const game=new Battle(sound,won=>panel(won?'win':'lose'))
+const end=won=>panel(won?'win':'lose')
+const duel=new Battle(sound,end),streetRun=new StreetRun(sound,end)
+const runHud=createRunHud($('#fx'),$('#runStats'))
+let game=duel,solo=false
+const versusRules=$('#rules').textContent,versusBreak=$('#guardDash').innerHTML
 const controller=createController()
 $('#padReady').hidden=typeof navigator.getGamepads!=='function'
 let padMode=false,focused=!document.hidden,rumbleOn=true,disconnectedWhileLoading=false
@@ -43,10 +49,10 @@ let demo=null,poster=0,arena,state='menu',before='menu',cursor=0,level=1,side=0,
 const nextFrame=()=>new Promise(ok=>requestAnimationFrame(ok))
 const portraits=Promise.all(['trio','originalPair','double','dizzee'].map(id=>document.getElementById(id).decode().catch(()=>null)))
   .then(()=>{artReady=true;select()})
-const ready=Promise.all([portraits,$('#sky').decode().catch(()=>null)])
+const ready=Promise.all([portraits,document.fonts.load('60px Brush').catch(()=>null),$('#sky').decode().catch(()=>null)])
 function clear(){
  controller.stop()
- held.clear();guardTap=false;input.buttons.clear();input.axis.set(0,0,0);input.guard=false;input.dashAxis=null
+ held.clear();guardTap=false;input.buttons.clear();input.axis.set(0,0,0);input.guard=false;input.dashAxis=input.frozenAxis=null
  touched.clear();stickReset();all('[data-key]').forEach(el=>el.classList.remove('held'))
 }
 function highlight(n,noise=false){
@@ -57,7 +63,7 @@ function highlight(n,noise=false){
  if(noise)sound.play('hover')
 }
 function screen(next){
- if(next==='menu'){demo=null;stage.classList.remove('showcase')}
+ if(next==='menu'){demo=null;solo=false;stage.classList.remove('showcase','solo')}
  state=next;stage.dataset.state=next
  const board=['pause','win','lose'].includes(next)
  const inBattle=board||next==='game'||(next==='help'&&before==='pause')
@@ -75,9 +81,16 @@ function screen(next){
 }
 function panel(mode){
  const menu=demo?[['resume','Resume'],['preview','Replay'],['quit','Main menu']]:mode==='pause'?[['resume','Resume'],['restart','Restart'],['help','Controls & combos'],['repick','Fighter select'],['quit','Main menu']]:[['restart','Rematch'],['repick','Fighter select'],['quit','Main menu']]
+ if(solo){
+   menu.find(([key])=>key==='restart')[1]=mode==='pause'?'Restart run':'Play again'
+ }
  if(mode==='pause'&&!demo&&controller.supportsRumble)menu.splice(-1,0,['rumble',rumbleLabel()])
  $('#panel h2').textContent=mode==='pause'?'Paused':mode==='win'?'Victory':'Defeat'
- $('#score').textContent=mode==='pause'?demo?'DEMO':training?'TRAINING':'ROUND '+game.round:names[pair[0]]+'   '+game.wins[0]+'  –  '+game.wins[1]+'   '+names[pair[1]]
+ if(solo){
+   const finished=mode!=='pause'
+   if(finished)$('#panel h2').textContent=mode==='win'?'Street clear':'Run over'
+   $('#score').textContent=runHud.summary(game,finished)
+ }else $('#score').textContent=mode==='pause'?demo?'DEMO':training?'TRAINING':'ROUND '+game.round:names[pair[0]]+'   '+game.wins[0]+'  –  '+game.wins[1]+'   '+names[pair[1]]
  sheet.replaceChildren()
  for(const [i,[go,name]] of menu.entries()){
    const b=document.createElement('button');b.className=i===0?'bar primary long':'bar';b.dataset.go=go;b.textContent=name
@@ -107,22 +120,25 @@ function select(){
      const c=document.createElement('canvas');art.paint(c,id,true);btn.append(c);$('#roster').appendChild(btn)
    }
  }
- for(const b of all('#roster button'))b.dataset.player=pair.indexOf(+b.dataset.id)
+ for(const b of all('#roster button'))b.dataset.player=(solo?[pair[0]]:pair).indexOf(+b.dataset.id)
+ stage.classList.toggle('solo',solo)
+ $('#choose h2').textContent=solo?'Choose your fighter':'Fighter Select'
  const signature=$('#signature')
  signature.style.setProperty('--accent',styles[pair[0]].color)
  signature.querySelector('span').innerHTML=specialKeys(kits[pair[0]])
  signature.setAttribute('aria-label','View '+names[pair[0]]+' combos and specials')
  $('.difficulty').hidden=training
  for(const b of all('.difficulty button'))b.classList.toggle('active',+b.dataset.id===level)
- $('#fightSetup b').textContent=training?'TRAIN':'START FIGHT'
+ $('#fightSetup b').textContent=solo?'START RUN':training?'TRAIN':'START FIGHT'
 }
 function pick(id,advance=true){
  if(pair[1-side]===id)pair.reverse()
  else pair[side]=id
- if(advance)side=1-side
+ if(advance&&!solo)side=1-side
  select()
 }
 function hudStart(){
+ if(solo){$('#rivalCombo').replaceChildren();$('#rivalCombo').dataset.n='0'}
  drill.start(training&&!demo?pair[0]:null)
  $('#hint').hidden=training&&!demo
  const kit=kits[pair[0]]
@@ -132,7 +148,7 @@ function hudStart(){
    button.setAttribute('aria-label',kit[key].name)
  }
  $('#hint .specialKeys').innerHTML=specialKeys(kit)
- $('#status').innerHTML=pair.map((id,i)=>`
+ $('#status').innerHTML=(solo?[pair[0]]:pair).map((id,i)=>`
    <div class="vitals ${i?'right':''}">
      <div class="photo"><canvas></canvas></div>
      <div class="label"><b>${names[id]}<small>${i?'CPU':'1P'}</small></b><b class="hp">100</b></div>
@@ -170,16 +186,25 @@ function hud(){
  const victory=s==='outro'&&game.winner>=0&&game.age>=.65
  stage.classList.toggle('cinema',!!(game.super||game.finisher||victory))
  stage.classList.toggle('defend',!demo&&!game.finisher&&game.super?.target===game.pair[0])
- put($('#clock strong'),demo?String(Math.ceil(game.demoLeft)).padStart(2,'0'):training?'∞':String(Math.ceil(game.clock)).padStart(2,'0'))
- put($('#clock small'),demo?'DEMO':training?'TRAINING':'ROUND '+game.round)
- $('#clock').classList.toggle('urgent',!training&&!demo&&game.clock<=10)
- let msg=''
- if(s==='intro')msg=demo?'BRIXTON':training?'TRAINING':'ROUND '+game.round
- else if(s==='live'&&game.age<.56&&!game.super)msg='FIGHT!'
- else if(s==='outro'&&game.age<1.8&&!victory)msg=game.winner===-1?'DRAW':game.clock===0?'TIME!':'K.O.!'
- callout(game.finisher?'':msg,s==='intro'||s==='live')
- if(training&&!demo)drill.update(game.pair[0],game)
- defencePrompt()
+ if(solo){
+   put($('#clock strong'),runTime(game.elapsed))
+   put($('#clock small'),'WAVE '+game.wave+' / '+game.waves)
+   $('#clock').classList.remove('urgent')
+   callout('',false)
+   response.hidden=true
+   runHud.draw(game,arena,padMode)
+ }else{
+   put($('#clock strong'),demo?String(Math.ceil(game.demoLeft)).padStart(2,'0'):training?'∞':String(Math.ceil(game.clock)).padStart(2,'0'))
+   put($('#clock small'),demo?'DEMO':training?'TRAINING':'ROUND '+game.round)
+   $('#clock').classList.toggle('urgent',!training&&!demo&&game.clock<=10)
+   let msg=''
+   if(s==='intro')msg=demo?'BRIXTON':training?'TRAINING':'ROUND '+game.round
+   else if(s==='live'&&game.age<.56&&!game.super)msg='FIGHT!'
+   else if(s==='outro'&&game.age<1.8&&!victory)msg=game.winner===-1?'DRAW':game.clock===0?'TIME!':'K.O.!'
+   callout(game.finisher?'':msg,s==='intro'||s==='live')
+   if(training&&!demo)drill.update(game.pair[0],game)
+   defencePrompt()
+ }
  all('.vitals').forEach((v,i)=>{
    const f=game.pair[i]
    const encore=encoreReady(f)
@@ -212,6 +237,7 @@ async function start(show=false){
  try{
    await ready;await document.fonts.ready;await nextFrame();await nextFrame()
    if(!arena)arena=createArena($('#world'),$('#fx'),art)
+   game=solo?streetRun:duel
    game.start(pair[0],level,training||show,pair[1]);arena.pick(game.pair)
    demo=show?replay(game,input):null
    stage.classList.toggle('showcase',show)
@@ -260,13 +286,16 @@ function go(key,id){
    case 'next':view(poster+1);break
    case 'view':view(id);break
    case 'fullscreen':full();break
-   case 'help':before=state;guidePage(0);showGuide(pair[0]);screen('help');break
+   case 'help':
+     $('#rules').textContent=solo?'Clear four waves. Steer towards your next target as you strike. Collect green health, blue power and gold score drops.':versusRules
+     $('#guardDash').innerHTML=solo?'<b>Crowd sweep</b> Repel nearby enemies with a quarter of the blue bar.':versusBreak
+     before=state;guidePage(0);showGuide(pair[0]);screen('help');break
    case 'page':guidePage(id);break
    case 'drill':drill.cycle(game);break
    case 'back':screen(state==='help'?before:'menu');break
    case 'quit':screen('menu');break
-   case 'pick':case 'practice':case 'repick':
-     if(key!=='repick')training=key==='practice'
+   case 'pick':case 'practice':case 'run':case 'repick':
+     if(key!=='repick'){training=key==='practice';solo=key==='run'}
      side=0;select();screen('choose');break
    case 'side':side=id;select();break
    case 'level':level=id;select();break
@@ -360,7 +389,11 @@ document.addEventListener('keydown',e=>{
      const d=k==='ArrowLeft'||k==='KeyA'?-1:1
      pick(order[(order.indexOf(pair[side])+d+order.length)%order.length],false);sound.play('hover')
    }
-   if(k==='ArrowUp'||k==='KeyW'||k==='ArrowDown'||k==='KeyS'){side=1-side;select();sound.play('hover')}
+   if(k==='ArrowUp'||k==='KeyW'||k==='ArrowDown'||k==='KeyS'){
+     if(solo)level=(level+(k==='ArrowUp'||k==='KeyW'?2:1))%3
+     else side=1-side
+     select();sound.play('hover')
+   }
    if(k==='Enter'||k==='Space')go('start')
  }else if(state==='help'){
    if(k==='ArrowLeft'||k==='KeyA')changeGuide(-1)
@@ -472,7 +505,7 @@ function pollController(now){
    if(hit('A')||hit('Menu'))return go('start')
    if(!training&&(hit('LB')||hit('RB')))return go('level',(level+(hit('LB')?2:1))%3)
    if(step)pick(order[(order.indexOf(pair[side])+step+order.length)%order.length],false)
-   if(vertical){side=vertical>0?1:0;select()}
+   if(vertical&&!solo){side=vertical>0?1:0;select()}
    if(nav)sound.play('hover')
  }else if(state==='help'){
    if(hit('A'))return go('back')

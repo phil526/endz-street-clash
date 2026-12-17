@@ -1,8 +1,9 @@
-import {vocalRig} from './double_e.js';
+import {sculpt,haircut,paintPortrait} from './likeness.js';
+import {vocalRig,highFade} from './double_e.js';
 import {tailoring,glove,fittings,jacketTrim,portraitFinishing,ears} from './fighter_detail.js';
 import {fighterInk} from './fighter_ink.js';
 import {animateRig} from './motion.js';
-import {crew,dress,accessories,sleeves,facialDetails} from './fighter_crew.js';
+import {crew,dress,sleeves} from './fighter_crew.js';
 // The clothing and silhouettes are built in local bone space, then batched per joint.
 // All animation targets use metres, Y up, +Z forward.
 export function createFighter(T, id=0) {
@@ -150,10 +151,7 @@ export function createFighter(T, id=0) {
   // Angular jaw, narrow chin, prominent cheekbones.
   const face=group(head);
   if(id===6)style(face,7);
-  if(c){
-    const heavy=c.build>1.3;
-    loft(face,skin,[[-.049,heavy?.065:.041,.052,.063],[-.032,heavy?.097:.073,.086,.041],[-.005,heavy?.113:.091,.102,.029],[.023,heavy?.124:.102,.113,.017],[.05,heavy?.13:.111,.117,.009],[.083,.118,.119,.008],[.12,.124,.12,.004],[.159,.121,.113,.008],[.204,.1,.096],[.233,.061,.059],[.243,.036,.035]],26,.0035,heavy?.87:.79);
-  }else loft(face,skin,[[-.043,.024,.024,.105],[-.026,.056,.054,.066],[-.006,.077,.069,.052],[.014,.089,.088,.038],[.043,.106,.101,.021],[.082,.115,.118,.01],[.112,.122,.121,.005],[.157,.122,.111,.009],[.21,.093,.084],[.23,.043,.051]],24,.0035,.88);
+  if(c)sculpt(face,helpers);else loft(face,skin,[[-.043,.024,.024,.105],[-.026,.056,.054,.066],[-.006,.077,.069,.052],[.014,.089,.088,.038],[.043,.106,.101,.021],[.082,.115,.118,.01],[.112,.122,.121,.005],[.157,.122,.111,.009],[.21,.093,.084],[.23,.043,.051]],24,.0035,.88);
   // Graphic face art is projected onto the front of the sculpted jaw.
   const paths=(g,c,pts)=>{
     let k=g.batch.ed.length;
@@ -162,16 +160,12 @@ export function createFighter(T, id=0) {
   };
   const nose=[0,.035,.155],brow=[0,.08,.126],bottom=[0,.025,.119];
   for(let s of [-1,1]){
-    if(c){
-      oval(head,skin,s*.014,.035,.13,.015,.014,.009,.0005,8);
-      oval(head,0x2b1920,s*.014,.032,.141,.007,.004,.003,.0005,7);
-      if(s===1)loft(head,skin,[[.028,.014,.01,.138],[.035,.022,.019,.135],[.043,.019,.021,.134],[.051,.014,.016,.129],[.083,.012,.011,.12]],10,.0005);
-    }else{
-    const point=[s*.018,.035,.12];
-    paths(head,s===1?skin:light,s===1?[nose,point,brow]:[nose,brow,point]);
-    paths(head,cheek,s===1?[nose,bottom,point]:[nose,point,bottom]);
-    pipe(head,cheek,[[s*.013,.034,.127,.0006],[0,.035,.155,.0012]],.001,0,4);
-    pipe(head,black,[[s*.014,.034,.13,.0006],[s*.01,.033,.136,.0015],[s*.005,.031,.137,.0004]],.001,0,5);
+    if(!c){
+      const point=[s*.018,.035,.12];
+      paths(head,s===1?skin:light,s===1?[nose,point,brow]:[nose,brow,point]);
+      paths(head,cheek,s===1?[nose,bottom,point]:[nose,point,bottom]);
+      pipe(head,cheek,[[s*.013,.034,.127,.0006],[0,.035,.155,.0012]],.001,0,4);
+      pipe(head,black,[[s*.014,.034,.13,.0006],[s*.01,.033,.136,.0015],[s*.005,.031,.137,.0004]],.001,0,5);
     }
     oval(head,skin,s*.114,.045,-.016,.025,.019,.039,.003);
     oval(head,cheek,s*.128,.046,-.004,.011,.014,.023,.001);
@@ -189,67 +183,50 @@ export function createFighter(T, id=0) {
     const spot=(x,y,r,c)=>{p.fillStyle=c;p.beginPath();p.arc(x,y,r,0,2*pi);p.fill()};
     const inkHex='#180e1c',shadow=c?'#'+cheek.toString(16):jay?'#723324':'#e28b70',tone=c?'#'+skin.toString(16):jay?'#ac5c37':'#ffbf92';
     p.fillStyle=tone;p.fillRect(-128,-50,256,256);
-    for(let s of [-1,1]){
-      p.save();p.scale(s,1);
-      if(c){
-        const tight=c.brow===2;
-        const glint=c.brow===4?49:c.brow===3?47:tight?53:43;
-        const brow=c.brow===3?'M6 95 L17 79 Q51 101 89 96 Q68 123 32 98 L20 90 Z':tight?'M10 86 Q56 118 95 93 L62 98 L19 83 Z':'M10 93 L21 81 Q56 102 95 101 Q70 115 42 101 L21 91 Z';
-        fill('M10 79 L14 104 L49 113 L94 94 L83 75 L62 66 L10 53 Z',shadow);
-        fill('M17 68 Q52 88 85 82 L62 65 L26 65 Z','#281520');
-        fill('M22 68 Q53 81 77 78 L61 68 L41 66 Z','#fff0df');
-        p.save();p.clip(new Path2D('M22 68 Q53 81 77 78 L61 68 L41 66 Z'));
-        spot(glint,73,10.5,inkHex);spot(glint,73,6,'#6d4130');
-        spot(glint,74,5.7,'#221019');spot(glint+3,77,2.6,'#fff');
-        p.restore();
-        fill(brow,inkHex);
-        line('M13 89 L8 107 M22 64 L36 60 L57 62 M34 58 L60 61 M11 73 L17 66 M58 96 L91 99',inkHex,1.3);
-        fill('M61 44 L104 67 L87 39 L64 29 Z',shadow);
-        line('M16 29 Q39 35 53 5 M43 0 L53 -12 M12 50 L19 45',shadow,1.6);
-        for(let j=0;j<12;j++)line('M'+(57+j*2.55)+' '+(36+j*1.4)+' l6 -7',inkHex,.7);
-        p.restore();continue;
-      }
-      fill('M14 65 L1 85 L23 134 L105 148 L117 46 L102 97 L86 108 L78 95 Z',shadow);
-      fill('M15 69 L11 92 L79 112 L99 99 L69 73 L29 63 Z',jay?'#502429':'#c16a4d');
-      fill('M13 68 L79 96 L68 72 L28 62 Z',inkHex);
-      fill('M19 69 L75 92 L65 73 L28 64 Z','#fff6e8');
-      fill('M19 69 L75 92 L66 84 L22 67 Z','#c9bdd1');
-      p.save();
-      p.clip(new Path2D('M17 67 L76 91 L66 72 L27 64 Z'));
-      spot(37,74,11,inkHex);
-      spot(37,73,7.7,jay?'#ffa42d':'#da172f');
-      spot(37,74,5.9,'#240e24');
-      spot(40,78,2.9,'#fff');
-      p.restore();
-      fill('M12 67 Q43 77 87 104 L67 86 L29 70 Z',inkHex);
-      fill('M9 81 L23 77 Q54 103 96 117 Q66 122 20 93 Z',jay?inkHex:'#400d21');
-      fill('M6 85 L10 78 L24 76 L54 99 L24 87 Z',inkHex);
-      line('M11 75 Q26 71 51 92 M26 74 L74 98 M9 91 L14 85 M54 106 L83 120',inkHex,1.5);
-      fill('M11 57 L22 65 L35 62 Z',shadow);
-      line('M24 59 L35 58 M51 61 L63 66 M73 77 L78 81 M8 77 Q11 62 17 61',inkHex,1);
-      for(let n=0;n<9;n++){
-        let x=62+n*2.1,y=44+n*.9;
-        line('M'+x+' '+y+' l'+(7-n*.23)+' '+(-8-n*.76),n%3===0?inkHex:shadow,.73);
-      }
-      fill('M96 9 L115 56 L118 -44 L19 -48 Z',shadow);
-      for(let i=0;i<7;i++)line('M'+(71+i*4)+' '+(-11+i*2.5)+' l3 -7',inkHex,.85);
-      p.restore();
-    }
-    if(c)facialDetails(c,{p,line,fill,spot,shadow,inkHex});
+    if(c)paintPortrait({p,line,fill,spot,shadow,inkHex},helpers);
     else{
-    fill(jay?'M-37 6 Q-2 11 37 6 L11 5 L-29 4 Z':'M-37 4 Q9 3 41 17 Q22 1 -29 2 Z',inkHex);
-    if(!jay)spot(39,16,2.8,inkHex);
-    fill('M-13 -1 L12 -2 L-8 -6 Z',shadow);
-    line('M-8 -4 L7 -5',inkHex,.88);
+      for(let s of [-1,1]){
+        p.save();p.scale(s,1);
+        fill('M14 65 L1 85 L23 134 L105 148 L117 46 L102 97 L86 108 L78 95 Z',shadow);
+        fill('M15 69 L11 92 L79 112 L99 99 L69 73 L29 63 Z',jay?'#502429':'#c16a4d');
+        fill('M13 68 L79 96 L68 72 L28 62 Z',inkHex);
+        fill('M19 69 L75 92 L65 73 L28 64 Z','#fff6e8');
+        fill('M19 69 L75 92 L66 84 L22 67 Z','#c9bdd1');
+        p.save();
+        p.clip(new Path2D('M17 67 L76 91 L66 72 L27 64 Z'));
+        spot(37,74,11,inkHex);
+        spot(37,73,7.7,jay?'#ffa42d':'#da172f');
+        spot(37,74,5.9,'#240e24');
+        spot(40,78,2.9,'#fff');
+        p.restore();
+        fill('M12 67 Q43 77 87 104 L67 86 L29 70 Z',inkHex);
+        fill('M9 81 L23 77 Q54 103 96 117 Q66 122 20 93 Z',jay?inkHex:'#400d21');
+        fill('M6 85 L10 78 L24 76 L54 99 L24 87 Z',inkHex);
+        line('M11 75 Q26 71 51 92 M26 74 L74 98 M9 91 L14 85 M54 106 L83 120',inkHex,1.5);
+        fill('M11 57 L22 65 L35 62 Z',shadow);
+        line('M24 59 L35 58 M51 61 L63 66 M73 77 L78 81 M8 77 Q11 62 17 61',inkHex,1);
+        for(let n=0;n<9;n++){
+          let x=62+n*2.1,y=44+n*.9;
+          line('M'+x+' '+y+' l'+(7-n*.23)+' '+(-8-n*.76),n%3===0?inkHex:shadow,.73);
+        }
+        fill('M96 9 L115 56 L118 -44 L19 -48 Z',shadow);
+        for(let i=0;i<7;i++)line('M'+(71+i*4)+' '+(-11+i*2.5)+' l3 -7',inkHex,.85);
+        p.restore();
+      }
+      fill(jay?'M-37 6 Q-2 11 37 6 L11 5 L-29 4 Z':'M-37 4 Q9 3 41 17 Q22 1 -29 2 Z',inkHex);
+      if(!jay)spot(39,16,2.8,inkHex);
+      fill('M-13 -1 L12 -2 L-8 -6 Z',shadow);
+      line('M-8 -4 L7 -5',inkHex,.88);
+      portraitFinishing({p,line,fill,spot,shadow,inkHex},id);
     }
-    portraitFinishing({p,line,fill,spot,shadow,inkHex},id,c);
     const texture=new T.CanvasTexture(cv);texture.anisotropy=4;texture.colorSpace=T.SRGBColorSpace;
     return toon(texture)
   }
   const articulate=mouth?vocalRig(helpers,mouth,vocal):null;
   const crown=c?null:group(head);
   if(crown)style(crown,3,.008,.5);
-  if(c)accessories(c,helpers);
+  if(id===6)highFade(helpers);
+  else if(c)haircut(helpers);
   else{
   // Layers of curved centre lines give the locks different silhouettes from
   // the front and rear. Only the outer locks have secondary motion.
@@ -355,7 +332,7 @@ export function createFighter(T, id=0) {
   }
   }
   style(chest);
-  jacketTrim(helpers);
+  if(!c||c.cut==='wave')jacketTrim(helpers);
   const sides=[1,-1];
   const limbs=sides.map(s=>{
     const upper=group(),fore=group(),fist=group(fore,0,-.31,.002),

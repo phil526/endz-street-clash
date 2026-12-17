@@ -11,8 +11,10 @@ import {createSpecials} from './specials.js'
 import {createInk} from './ink.js'
 import {createImpactFX} from './impact_fx.js'
 import {createBoundary} from './boundary.js'
+import {runView} from './run_view.js'
+import {createRunFX} from './run_fx.js'
 
-const clamp=T.MathUtils.clamp
+const noBoundary={state:'inactive'}
 function skyline(scene,image){
  const map=new T.Texture(image)
  map.needsUpdate=true;map.colorSpace=T.SRGBColorSpace;map.wrapS=T.MirroredRepeatWrapping
@@ -37,7 +39,11 @@ export function createArena(el,overlay,art){
  const powers=createSpecials(T,scene),ink=createInk(overlay,camera,art)
  const impacts=createImpactFX(T,scene),boundary=createBoundary(T,scene)
  const resolveContacts=contactAnchors(),echoes=createAfterimages(scene,software||navigator.maxTouchPoints>0)
- const actors=new Map(),shadows=[makeShade(scene),makeShade(scene)]
+ const actors=new Map(),shadows=[]
+ const follow=runView(camera,right)
+ const project=p=>new T.Vector3().copy(p).project(camera)
+ const headPosition=id=>actors.get(id)?.head.getWorldPosition(new T.Vector3())
+ let active=[],runFX
  let size=0,quality=software?.54:1,frames=0,totalTime=0
  function resize(){
    const w=innerWidth,h=innerHeight
@@ -51,6 +57,7 @@ export function createArena(el,overlay,art){
  }
  resize();window.addEventListener('resize',resize)
  function pick(pair){
+   active=pair.map(f=>f.id)
    for(const rig of actors.values())rig.root.visible=false
    for(const {id} of pair){
      if(!actors.has(id)){
@@ -58,14 +65,24 @@ export function createArena(el,overlay,art){
      }
      actors.get(id).root.visible=true
    }
+   while(shadows.length<pair.length){
+     const layer=new T.Group()
+     scene.add(layer)
+     shadows.push({layer,draw:makeShade(layer)})
+   }
+   shadows.forEach(({layer},i)=>{layer.visible=i<pair.length})
  }
  let previousTime=0
  function render(g,dt){
    const s=g.super
+   // Each new pack can reuse a rig from a previous wave.
+   if(g.run&&!runFX)runFX=createRunFX(scene)
+   if(g.pair.length!==active.length||g.pair.some((f,i)=>active[i]!==f.id))pick(g.pair)
    const rigs=g.pair.map((f,i)=>{
      const rig=actors.get(f.id)
      // Frame only the caster during the close-up.
-     rig.root.visible=!(s&&s.t<(s.type==='sonic'?.43:1.15)&&s.target===f)
+     const close=s&&s.t<(s.type==='sonic'?.43:1.15)
+     rig.root.visible=!s||s.f===f||(!close&&(s.target===f||s.t>=1.95))
      rig.root.position.copy(f.p);rig.root.rotation.y=Math.atan2(f.facing.x,f.facing.z)
      let act=f.act,phase=f.phase
      const cast=s?.f===f?s:null
@@ -80,25 +97,30 @@ export function createArena(el,overlay,art){
      }
      const attack=act===f.act?f.attack:null
      // Attack type objects can be reused by the combo book on replay.
-     if(!f.connected||rig.contact?.attack!==attack)rig.contact=null
+     if(!f.connected||rig.contact?.attack!==attack||rig.root.userData.fighter!==f)rig.contact=null
      rig.root.userData.fighter=f
      rig.pose(act,phase,g.time+.28*f.id,act==='sidestep'?f.stepSide:attack?.variant,attack,cast)
      rig.setFlash(f.flash*(s||g.finisher?.special?1:f.act==='tumble'?.61:.28))
-     shadows[i](f,rig)
+     shadows[i].draw(f,rig)
      return rig
    })
    resolveContacts(g,actors)
    echoes(g,rigs)
-   const target=frame(g,dt)
+   const target=g.run?follow(g,dt):frame(g,dt)
    sky.position.copy(camera.position)
    street(g.time,camera,target,g)
-   damage(g,g.finisher?Math.max(0,g.time-previousTime):dt)
+   // A run and a versus round can have the same local sequence number.
+   // Give them disjoint keys so broken props never leak across modes.
+   const world=g.run?{seq:-g.seq,impacts:g.impacts,finisher:g.finisher}:g
+   damage(world,g.finisher?Math.max(0,g.time-previousTime):dt)
    previousTime=g.time
    powers(s,g,rigs)
-   boundary(g,camera)
+   boundary(g.run?noBoundary:g,camera)
    impacts(g,camera)
+   runFX?.(g,camera)
    post.render(scene,camera,g,light(g,rigs))
-   ink(g,actors)
+   if(g.run)overlay.getContext('2d').clearRect(0,0,overlay.width,overlay.height)
+   else ink(g,actors)
    if(dt>.001&&dt<.1&&quality>.6){
      frames++;totalTime+=dt
      if(frames>90){
@@ -107,5 +129,5 @@ export function createArena(el,overlay,art){
      }
    }
  }
- return {render,pick,right}
+ return {render,pick,right,project,headPosition}
 }

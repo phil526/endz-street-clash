@@ -163,20 +163,18 @@ export function jacketTrim(h){
 }
 
 // Hand-inked features use millimetre coordinates in the projected facial UV.
-export function portraitFinishing({p,fill,line,spot,shadow,inkHex},id,c){
-  const original=id<2,tan=id===1;
-  const warm=tan?'#ffd4a0':id===0?'#cf8051':'#ce8353';
+export function portraitFinishing({p,fill,line,spot,shadow,inkHex},id){
+  const tan=id===1;
+  const warm=tan?'#ffd4a0':'#cf8051';
   for(let s of [1,-1]){
     p.save();p.scale(s,1);
-    const rr=c?.brow===4?49:c?.brow===3?47:c?.brow===2?53:43;
-    const eyeX=original?37:rr;
-    const edge=original?'M17 67 L76 91 L66 72 L27 64 Z':'M22 68 Q53 81 77 78 L61 68 L41 66 Z';
+    const eyeX=37,edge='M17 67 L76 91 L66 72 L27 64 Z';
     p.save();p.clip(new Path2D(edge));
     // Iris with a black upper lid reflection and amber lower light.
     let iris=p.createLinearGradient(0,64,0,82);
-    iris.addColorStop(0,tan?'#fa2a45':original?'#ffc446':'#dda066');
+    iris.addColorStop(0,tan?'#fa2a45':'#ffc446');
     iris.addColorStop(.57,tan?'#a01638':'#804023');iris.addColorStop(.83,'#251424');
-    spot(eyeX,74,original?9.5:9,iris);
+    spot(eyeX,74,9.5,iris);
     spot(eyeX,75,5.7,'#120d1b');
     spot(eyeX+3.1,76,2,tan?'#ffecec':'#fff8e6');
     spot(eyeX-3.6,69.6,.99,'#fff4d5');
@@ -184,48 +182,20 @@ export function portraitFinishing({p,fill,line,spot,shadow,inkHex},id,c){
       line('M'+(eyeX+1.75*i)+' 68 l'+(i*.57)+' -1.9','#c87740',.4);
     }
     p.restore();
-    if(original){
-      fill('M9 68 Q28 71 43 81 L86 100 Q73 89 43 77 L25 69 Z',inkHex);
-      line('M10 89 Q14 74 24 80 M19 76 L50 97 M54 103 L88 117',inkHex,1.1);
-      fill('M13 63 L27 66 L37 63 L26 62 Z',shadow);
-      fill('M78 92 L89 104 L74 95 L66 89 Z',inkHex);
-      line('M29 58 L40 58 M68 72 L73 75 L84 90',inkHex,.84);
-    }else{
-      const brow=id===3?'M19 89 Q42 120 86 99 L64 103 Q43 107 19 89 Z':
-        'M11 91 L18 85 Q52 115 91 104 L76 100 Q53 107 17 79 Z';
-      fill(brow,'#1e1318');
-      line('M12 87 Q15 79 18 76 Q26 66 33 69 M48 80 Q68 81 83 84 M48 63 L66 66 L75 71',inkHex,1.35);
-      for(let j=0;j<5;j++)line('M'+(37+j*5)+' '+(96+j)+' l6 4',shadow,.6);
-      if(id===2||id===4){
-        line('M3 99 Q9 89 8 80 M24 90 L29 97 M13 83 Q18 78 23 77',inkHex,1.6);
-      }
-      line('M4 57 L8 50 M19 24 L23 21',warm,1.6)
-    }
+    fill('M9 68 Q28 71 43 81 L86 100 Q73 89 43 77 L25 69 Z',inkHex);
+    line('M10 89 Q14 74 24 80 M19 76 L50 97 M54 103 L88 117',inkHex,1.1);
+    fill('M13 63 L27 66 L37 63 L26 62 Z',shadow);
+    fill('M78 92 L89 104 L74 95 L66 89 Z',inkHex);
+    line('M29 58 L40 58 M68 72 L73 75 L84 90',inkHex,.84);
     // Broken cheek hatching and a narrow reflected highlight.
     for(let i=0;i<9;i++){
       const x=69+i*2.4,y=42+i*1.61;
       line('M'+x+' '+y+' l'+(2.9+2.4*Math.sin(.74*i))+' '+(-2.8-i*.35),shadow,.62);
     }
     line('M61 56 L70 59',warm,.85);
-    if(!original){
-      line('M14 18 Q32 17 42 9',inkHex,.93);
-      line('M73 63 Q88 70 92 77',shadow,1.03);
-      if(id===4){
-        for(let i=0;i<19;i++){
-          const x=22+i*4.1,y=-20+i*1.86;
-          line('M'+x+' '+y+' l-3 '+(i%2?-4:-7),'#1b1118',1.31);
-        }
-      }
-    }
     p.restore()
   }
-  if(id===6)return; // Lip highlights are on the articulated mouth.
-  if(id===5){
-    for(let i=-2;i<3;i++)line('M'+(i*9)+' 6 l1 -4','#ba9a8e',.61);
-    line('M-27 -2 Q-3 -11 24 -1',shadow,1);
-  }else{
-    line('M-13 -2 Q-3 -5 11 -3',warm,.86);
-  }
+  line('M-13 -2 Q-3 -5 11 -3',warm,.86);
   if(id===1){
     line('M-21 3 Q9 2 41 16 M38 18 L44 14',inkHex,1.43)
   }

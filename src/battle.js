@@ -785,3 +785,6 @@ export class Battle {
    }
  }
 }
+
+// Shared actor state and movement primitives for Street Run.
+export {fighter,action,resetAir,breakString,dirTo,range,bound}

@@ -790,3 +790,62 @@ h2,#loading strong{font:calc(5.3 * var(--u))/1 Anton;text-transform:uppercase;le
  #response .keyWord{display:none}
  #stage:not(.pad) #response .touchWord{display:inline-flex}
 }
+
+/* Street Run uses the normal fighter picker and in-fight controls. */
+#menu .stack{top:52.5%;gap:calc(.62 * var(--u))}
+#menu [data-go=run] small{position:absolute;right:11%;font:.55em Heavy;background:var(--gold);color:var(--ink);padding:.07em .47em;transform:skew(-7deg)}
+#menu [data-go=run].selected small{background:var(--ink);color:var(--gold)}
+#menu [data-go=run] svg{color:var(--gold)}
+#menu [data-go=run].selected svg{color:var(--ink)}
+#runBrief,#runStats,#runBrief .touchWord,.solo #matchup>span,.solo #matchup .cpu,
+#stage.solo #choose .padLegend span:nth-child(2),#stage.pad #runBrief .keyWord,.solo .wins{display:none}
+.solo #runBrief{
+ width:48%;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;
+ padding:0 2% 0 6%;color:white;font-size:calc(1.41 * var(--u));
+ clip-path:polygon(8% 0,100% 0,92% 100%,0 100%);background:linear-gradient(113deg,#090816f2 30%,#21223be8),
+ repeating-linear-gradient(115deg,#ddd 0 2px,transparent 2px 10px);
+ border-block:.17em solid #d6d5ea
+}
+#runBrief header,#runBrief div{display:flex;align-items:center;gap:.4em;text-transform:uppercase;font:1.1em/1 Heavy;letter-spacing:.04em}
+#runBrief header{color:var(--gold)}
+#runBrief small{color:var(--ink);background:var(--gold);padding:.1em .51em;transform:skew(-9deg)}
+#runBrief h3{font:2.66em/1.19 Heavy;text-transform:uppercase;transform:skew(-6deg);letter-spacing:.01em}
+#runBrief p{line-height:1.15;width:94%;margin:.27em 0 .87em}
+#runBrief div{color:#78ecff;font-size:.98em}
+#runBrief kbd{color:#091121;background:#78ecff;border:none;white-space:nowrap}
+.solo .vitals{width:35%;font-size:.88em}
+.solo #clock{width:13em;height:6.65em}
+.solo #clock strong{font-size:3em;letter-spacing:.015em}
+.solo #clock:before,.solo #clock:after{clip-path:polygon(0 0,100% 0,89% 86%,76% 100%,24% 100%,11% 86%)}
+.solo #runStats{
+ position:absolute;right:var(--edge);top:var(--top);display:flex;align-items:center;
+ clip-path:var(--cut);padding:.5em 1.66em;background:#070719ed;border-bottom:.25em solid var(--gold)
+}
+#runStats span{display:grid;line-height:1;text-align:right;color:var(--gold);font:1.19em Heavy;text-transform:uppercase;letter-spacing:.06em}
+#runStats span+span{margin-left:1.1em;min-width:5.8em;border-left:.09em solid #9390a0}
+#runStats b{font:1.87em/1 Anton;color:white}
+#stage.solo.cinema #runStats{display:none}
+.solo #combo{font-size:2.19em}
+.solo #score{letter-spacing:.035em}
+@media(pointer:coarse){
+ #stage:not(.pad) #runBrief .touchWord{display:inline-flex}
+ #runBrief .keyWord{display:none}
+}
+@media(max-aspect-ratio:6/5){
+ .solo #runBrief{font-size:min(1.85vw,2.57vh)}
+ .solo .vitals{width:38%;font-size:.93em}
+ #stage.solo #choose h2{font-size:4.9vw}
+}
+@media(orientation:portrait){
+ #menu .stack{top:56.8%;gap:1.27vh}
+ #menu .bar{height:6.2vh}
+ .solo #runBrief{font-size:min(2.74vw,1.53vh);padding-left:6.9%}
+ #runBrief h3{font-size:2.03em}
+ #runBrief p{margin:.37em 0 .74em}
+ #runBrief div{flex-wrap:wrap;font-size:.97em;gap:.24em}
+ .solo #clock{font-size:.96em}
+ .solo .vitals{width:39%}
+ .solo .label b{font-size:1.8em}
+ .solo #runStats{font-size:1.13em}
+ .solo #score{font-size:3.68vw}
+}
