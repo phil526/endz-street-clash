@@ -42,7 +42,7 @@ function style(color,name,airName,speed,drop,low,high,ends,remixName,alternate,h
 }
 export const styles=[
  // Jay · Switch Step, JKKJJ / JJKKJ, then KJJKJ in the air.
- style('#35ebff','Switch Step','Skyline',25,-23,
+ style('#35ebff','Switch Step','Skyline',10.4,-23,
    [hit('punch',.3,5),hit('flick',.36,3),hit('kick',.34,2),hit('body',.28,2),hit('cross',.31,3)],
    [hit('flick',.34,3),hit('body',.3,2),hit('cross',.29,2),hit('kick',.33,2),hit('punch',.28,2)],
    [hit('rise',.5,9,4.6,1.18),hit('hook',.46,11,13,.66),
@@ -50,7 +50,7 @@ export const styles=[
    'Breakneck',[hit('punch',.3,5),hit('cross',.288,3),hit('kick',.34,2),hit('flick',.315,3),hit('body',.28,2)],
    hit('punch',.44,11,15,.71)),
  // Ren · Backspin, KJKJK / KKJKJ, then JKJJK.
- style('#ff55bd','Backspin','Freefall',27,-25,
+ style('#ff55bd','Backspin','Freefall',11,-25,
    [hit('spin',.39,6),hit('body',.29,2),hit('flick',.31,2),hit('cross',.29,2),hit('kick',.34,3)],
    [hit('punch',.3,3),hit('spin',.36,2),hit('body',.29,2),hit('cross',.31,2),hit('flick',.32,2)],
    [hit('rise',.49,9,5,1.17),hit('cross',.43,10,14,.62),
@@ -58,7 +58,7 @@ export const styles=[
    'Needle Drop',[hit('spin',.39,6),hit('flick',.322,2),hit('hook',.314,3),hit('kick',.34,2),hit('body',.3,2)],
    hit('spin',.512,11,16,.72)),
  // Giggs · Peckham Pressure, JJKJJ / JKJJJ, then JJJJK.
- style('#ffca0a','Peckham Pressure','High Rise',25.4,-20,
+ style('#ffca0a','Peckham Pressure','High Rise',10.1,-20,
    [hit('punch',.32,5,1.05),hit('cross',.36,3,1.3),hit('kick',.37,3),hit('body',.308,2),hit('hook',.33,2)],
    [hit('body',.32,3),hit('hook',.355,2),hit('punch',.31,2),hit('cross',.34,2),hit('flick',.35,2)],
    [hit('uppercut',.56,9,4.8,1.15),hit('hook',.51,11,16,.66),
@@ -66,7 +66,7 @@ export const styles=[
    'Low End',[hit('punch',.32,5,1.05),hit('kick',.37,3),hit('body',.308,2),hit('hook',.33,3),hit('punch',.3,2)],
    hit('hammer',.534,11,17,.78)),
  // Big Narstie · Heavyweight, KJJKK / JKKKJ, then KKJKK.
- style('#ff792a','Heavyweight','Thunder Drop',24,-29,
+ style('#ff792a','Heavyweight','Thunder Drop',9.65,-29,
    [hit('kick',.42,7,1.44,.45),hit('body',.325,2),hit('punch',.32,2),hit('flick',.364,2),hit('kick',.39,3)],
    [hit('flick',.385,3),hit('kick',.37,3),hit('punch',.316,2),hit('flick',.36,2),hit('spin',.382,2)],
    [hit('drive',.614,10,5.6,1.25),hit('spin',.605,12,19,.7),
@@ -74,7 +74,7 @@ export const styles=[
    'Bassline',[hit('punch',.32,5),hit('kick',.395,3),hit('flick',.36,2),hit('spin',.39,3),hit('body',.33,3)],
    hit('cross',.534,12,17,.75)),
  // Blade Brown · Cut Through, KKJJK / KJKKJ, then KKKJK.
- style('#ff4056','Cut Through','Red Line',26,-24,
+ style('#ff4056','Cut Through','Red Line',10.8,-24,
    [hit('flick',.35,5),hit('spin',.395,3),hit('body',.292,2),hit('punch',.28,2),hit('kick',.354,3)],
    [hit('kick',.36,3),hit('flick',.329,2),hit('spin',.365,2),hit('punch',.29,2),hit('kick',.34,2)],
    [hit('drive',.54,9,5.55,1.18),hit('axe',.58,11,17,.7),
@@ -82,7 +82,7 @@ export const styles=[
    'Triple Stack',[hit('flick',.35,5),hit('body',.292,2),hit('kick',.354,3),hit('flick',.31,2),hit('punch',.28,3)],
    hit('spin',.518,11,16,.7)),
  // Dizzee Rascal · Double Time, JJJKJ / JKKJK, then JKJKK.
- style('#c0fb2b','Double Time','Pirate Signal',26.5,-22,
+ style('#c0fb2b','Double Time','Pirate Signal',11.2,-22,
    [hit('punch',.252,4),hit('hook',.275,2),hit('body',.248,2),hit('flick',.302,3),hit('cross',.26,3)],
    [hit('body',.258,3),hit('flick',.304,2),hit('punch',.254,2),hit('kick',.31,2),hit('spin',.336,2)],
    [hit('rise',.458,8,4.35,1.14),hit('cross',.379,10,14,.63),
@@ -90,7 +90,7 @@ export const styles=[
    'Off Air',[hit('punch',.252,4),hit('flick',.302,2),hit('spin',.341,3),hit('cross',.259,2),hit('kick',.31,3)],
    hit('axe',.481,11,14,.66)),
  // D Double E · Newham Swing, JKJKJ / JJKJK, then KJJJK.
- style('#39f8dc','Newham Swing','Echo Drop',25.8,-23,
+ style('#39f8dc','Newham Swing','Echo Drop',10.7,-23,
    [hit('body',.275,4),hit('flick',.31,2),hit('hook',.29,3),hit('kick',.325,3),hit('punch',.27,2)],
    [hit('flick',.308,3),hit('body',.26,2),hit('cross',.275,2),hit('punch',.266,2),hit('kick',.333,2)],
    [hit('rise',.48,8,4.7,1.18),hit('hammer',.415,10,15,.64),

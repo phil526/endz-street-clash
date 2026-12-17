@@ -1,3 +1,4 @@
+import {throws} from './grapple.js'
 import {names,order} from './battle.js'
 import {kits} from './moves.js'
 import {styles,setupHits} from './combos.js'
@@ -9,6 +10,16 @@ const art=makeArt()
 const ready=Promise.all(['trio','dizzee','double','originalPair'].map(key=>
   document.getElementById(key).decode().catch(()=>null)))
 let current=order[0]
+const pages=[...document.querySelectorAll('.guidePages button')]
+export function guidePage(index){
+ for(const [i,b] of pages.entries()){
+   b.setAttribute('aria-pressed',i===index)
+   document.getElementById(b.getAttribute('aria-controls')).hidden=i!==index
+ }
+}
+export function flipGuide(){
+ guidePage(document.getElementById('basicMoves').hidden?0:1)
+}
 
 for(const id of order){
   const button=document.createElement('button')
@@ -26,6 +37,7 @@ export function changeGuide(direction){
 
 export function showGuide(id){
   current=id
+  document.getElementById('throwName').textContent=throws[id].name
   const style=styles[id]
   const [ground,air]=panel.querySelectorAll('h4 span')
   ground.textContent=style.name

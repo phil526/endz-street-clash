@@ -414,7 +414,7 @@ h2,#loading strong{font:calc(5.3 * var(--u))/1 Anton;text-transform:uppercase;le
 
 /* Fighter-specific controls. The guide shares its input strings with combat. */
 #help{
-  --size:min(1.76vw,2.7vh);
+  --size:min(1.76vw,2.59vh);
   font-size:var(--size);padding:0;background:radial-gradient(ellipse at 45% 40%,#0f102787,#090717b8);
 }
 #help>h2{font-size:2.52em;margin-bottom:.63em}
@@ -512,7 +512,7 @@ h2,#loading strong{font:calc(5.3 * var(--u))/1 Anton;text-transform:uppercase;le
 #help .bindings strong{margin:0}
 #help .bindings div:nth-child(odd) kbd{min-width:3.7em}
 #help .reference p{color:#cecfdf;line-height:1.28;font-size:1em}
-#help .reference h3:nth-of-type(2){margin-top:1.13em;color:#70e9ff}
+#help #combatMoves h3:nth-of-type(2){margin-top:.89em;color:#70e9ff}
 #help .supers{display:grid;grid-template-columns:auto auto 1fr;align-items:center;gap:.56em .5em;margin:.94em 0}
 #help .supers>div{display:contents}
 #help .supers b{font:1.02em/1 Heavy}
@@ -534,7 +534,7 @@ h2,#loading strong{font:calc(5.3 * var(--u))/1 Anton;text-transform:uppercase;le
   #help .routes p kbd{font-size:.85em;padding:0 .33em}
 }
 @media(max-aspect-ratio: 9/10){
-  #help{--size:min(3.28vw,1.58vh);padding-top:3vh}
+  #help{--size:min(3.28vw,1.54vh);padding-top:3vh}
   #help>h2{font-size:2.18em}
   #help>.back{top:3.5%;left:3.8%}
   #help .manual{width:min(94vw,32em);grid-template-columns:100%}
@@ -543,13 +543,13 @@ h2,#loading strong{font:calc(5.3 * var(--u))/1 Anton;text-transform:uppercase;le
   #help .bindings div{gap:.41em}
   #help .bindings div:nth-child(odd) kbd{min-width:1.88em}
   #help .touchBasics{margin:.92em 0;gap:.59em .4em}
-  #help .reference h3:nth-of-type(2){margin-top:.75em}
+  #help #combatMoves h3:nth-of-type(2){margin-top:.75em}
   #help .supers{margin:.71em 0}
   #help .routes{padding-block:1em 1.1em}
   #help .moveList nav button{padding-block:.91em}
 }
 @media(min-aspect-ratio:3/2) and (max-height:500px){
-  #help{--size:min(1.79vw,2.95vh);padding-top:2vh}
+  #help{--size:min(1.79vw,2.84vh);padding-top:2vh}
   #help .manual{width:min(90vw,64em)}
   #help>h2{font-size:2.08em;margin-bottom:.57em}
   #help .moveList header{height:4.42em}
@@ -753,4 +753,40 @@ h2,#loading strong{font:calc(5.3 * var(--u))/1 Anton;text-transform:uppercase;le
 @media(max-width:290px),(max-height:280px){
  #stage[data-state=help] #utility{font-size:11px}
  #help>.back{font-size:10px}
+}
+
+/* Switch between basic and close-range moves without covering the strings. */
+#help .guidePages{display:flex;align-items:center;gap:.4em;margin-bottom:.8em}
+#help .guidePages button{background:#30304a;flex:1;padding:.48em .63em;font:1.05em/1 Heavy;letter-spacing:.045em;transform:skew(-7deg);white-space:nowrap}
+#help .guidePages button:nth-child(2){flex:1.6}
+#help .guidePages [aria-pressed=true]{background:var(--gold);color:var(--ink)}
+#help .guidePages button:focus-visible{outline:2px solid white;outline-offset:.1em}
+#help .guidePages kbd{white-space:nowrap;margin-left:.27em}
+#help #basicMoves h3{margin-top:.9em;color:#70e9ff}
+#help #combatMoves h3{font-size:1.1em}
+#help #combatMoves dl{display:grid;grid-template-columns:auto 1fr;gap:.6em .72em;align-items:center;margin:.8em 0}
+#help #combatMoves dl:last-child{margin-bottom:0}
+#help #combatMoves dt,#help #combatMoves dd{margin:0}
+#help #combatMoves dd{font:1em/1.11 Barlow;color:#d9d9ec}
+#help #combatMoves dd b{color:white;font-family:Heavy;font-weight:400;margin-right:.17em}
+#help #combatMoves kbd{white-space:nowrap;font-size:.91em}
+#help #combatMoves dl:last-child kbd:not(.face){background:#70e9ff;box-shadow:0 .13em #178acb}
+@media (max-aspect-ratio:9/10),(min-aspect-ratio:3/2) and (max-height:500px){
+ #help .guidePages{margin-bottom:.68em}
+ #help #combatMoves dl{gap:.51em .56em;margin-top:.65em}
+ #help #combatMoves dd{font-size:.96em}
+ #help #basicMoves h3{margin-top:.67em}
+}
+#response{
+ position:absolute;left:50%;top:calc(var(--top) + 8.65 * var(--unit));transform:translateX(-50%) skew(-7deg);
+ font:max(11px,1.3em)/1 Heavy;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap;
+ background:#0a0916f2;box-shadow:0 .15em .15em #06061166;border-bottom:.18em solid #72f0ff
+}
+#response span{display:flex;align-items:center;gap:.52em;padding:.35em .72em}
+#response b{font-weight:400;color:#87f2ff}
+#response kbd{background:white;color:var(--ink);font:.94em/1 Heavy;border:none;box-shadow:none;height:1.5em}
+#stage.pad #response .keyWord,#response .touchWord{display:none}
+@media (pointer:coarse){
+ #response .keyWord{display:none}
+ #stage:not(.pad) #response .touchWord{display:inline-flex}
 }

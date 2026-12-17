@@ -484,7 +484,8 @@ export function createSpecials(T,scene) {
     const dir=f.facing,side=V(-dir.z,0,dir.x);
     const kick=f.act==='kick',lift=f.act==='uppercut',heavy=kick||lift;
     const {variant,finisher}=f.attack,style=live&&!powered?sweeps[f.id]:null;
-    const width=style?.width||1;
+    const linking=!!f.attack.link
+    const width=(style?.width||1)*(linking?.68:1);
     const holder=kick?rig?.footR:f.act==='punch'?rig?.handL:rig?.handR;
     let u=f.phase,a=smooth((u-.13)/.24)*(1-smooth((u-.51)/.29));
     let tip=holder?.getWorldPosition(V())||f.p.clone().addScaledVector(UP,1.25).addScaledVector(dir,.92);
@@ -492,6 +493,7 @@ export function createSpecials(T,scene) {
     if(!samples.length||samples[samples.length-1].t!==time)samples.push({p:tip,t:time});
     while(samples.length>16||samples[0]?.t<time-.17)samples.shift();
     if(a<=0)return;
+    if(linking)a*=.66
     let size=(powered?.355:heavy?.23:.154)*width;
     for(let j=1;j<samples.length;j++){
       let p=samples[j-1].p,q=samples[j].p,w=(j/samples.length)**.84;
@@ -520,7 +522,11 @@ export function createSpecials(T,scene) {
     }
     if((f.connected===true||f.connected==='blocked')&&u>=f.attack.contact){
       let age=clamp((u-f.attack.contact)/.31);
-      let pos=f.p.clone().addScaledVector(dir,.85).addScaledVector(UP,lift?1.54:1.28);
+      // The contact sample is pinned to the instant the hand or foot met the
+      // defender. Only a heavy finish or block gets a full pressure ring.
+      if(linking&&f.connected===true)return
+      const anchor=rig?.contact?.position||tip
+      const pos=anchor.clone()
       ring(pos,(.18+.58*age)*(heavy?1.32:1),f.connected==='blocked'?cyan:c,
         heavy?.084:.066,(1-age)*a,0,tau,side,UP);
       if(live&&finisher&&f.connected===true&&age<1)
@@ -755,13 +761,20 @@ export function createSpecials(T,scene) {
     index=0;sheen.count=0;
     music.start();
     shell.visible=shock.visible=chips.visible=smoke.visible=shards.visible=false;
+    // Leave the inked impact frame free of the luminous shell. The two
+    // fighters hold at contact, then colour and the shockwave return.
+    if(g?.finisher?.special&&g.finisher.elapsed<.122){
+      root.visible=false;
+      return;
+    }
     // Part the streaks over the launched fighter, even as the camera orbits.
     rival.w=0;
-    if(s?.struck||s?.t>=1.15&&(s.type==='fall'||s.type==='crossfire')){
+    if(s?.struck||s?.t>=1.15&&s.type!=='rush'){
       const rig=actors?.[g?.pair?.indexOf(s.target)];
       if(rig?.chest){
         rig.chest.localToWorld(centre.set(0,.36,0));
-        const clear=(s.type==='fall'||s.type==='crossfire') ? .76*smooth((s.t-1.15)/.2) : 0;
+        const clear=s.type==='sonic'?.78*smooth((s.t-1.31)/.32):
+          (s.type==='fall'||s.type==='crossfire') ? .76*smooth((s.t-1.15)/.2) : 0;
         rival.set(centre.x,centre.y,centre.z,clear+(.98-clear)*smooth((s.t-1.95)/.045));
       }
     }

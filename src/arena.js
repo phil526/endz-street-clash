@@ -1,3 +1,5 @@
+import {contactAnchors} from './contact.js'
+import {createAfterimages} from './afterimage.js'
 import {createDamage} from './damage.js'
 import {film,streetLight} from './film.js'
 import {makeShade} from './shadow.js'
@@ -34,6 +36,7 @@ export function createArena(el,overlay,art){
  const damage=createDamage(T,scene),{frame,right}=director(camera)
  const powers=createSpecials(T,scene),ink=createInk(overlay,camera,art)
  const impacts=createImpactFX(T,scene),boundary=createBoundary(T,scene)
+ const resolveContacts=contactAnchors(),echoes=createAfterimages(scene,software||navigator.maxTouchPoints>0)
  const actors=new Map(),shadows=[makeShade(scene),makeShade(scene)]
  let size=0,quality=software?.54:1,frames=0,totalTime=0
  function resize(){
@@ -76,11 +79,16 @@ export function createArena(el,overlay,art){
        if(q<1){act=s.guard?'block':'hit';phase=q}
      }
      const attack=act===f.act?f.attack:null
+     // Attack type objects can be reused by the combo book on replay.
+     if(!f.connected||rig.contact?.attack!==attack)rig.contact=null
+     rig.root.userData.fighter=f
      rig.pose(act,phase,g.time+.28*f.id,act==='sidestep'?f.stepSide:attack?.variant,attack,cast)
-     rig.setFlash(f.flash)
+     rig.setFlash(f.flash*(s||g.finisher?.special?1:f.act==='tumble'?.61:.28))
      shadows[i](f,rig)
      return rig
    })
+   resolveContacts(g,actors)
+   echoes(g,rigs)
    const target=frame(g,dt)
    sky.position.copy(camera.position)
    street(g.time,camera,target,g)

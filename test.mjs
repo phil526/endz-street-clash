@@ -90,7 +90,7 @@ for(let i=0;i<365;i++){
  height=Math.max(height,Math.min(...g.pair.map(f=>f.p.y)))
  for(const f of g.pair)poses.add(f.act)
 }
-assert.equal(combo,12);assert.ok(height>11)
+assert.equal(combo,12);assert.ok(height>1.7&&height<7)
 for(const state of ['tumble','pursue','skid'])assert.ok(poses.has(state),state)
 assert.ok(g.impacts.some(e=>e.type==='crash'))
 const durations=new Set()
@@ -439,7 +439,7 @@ for(const [id,style] of styles.entries()){
    assert.equal(a.chain,'');assert.equal(a.airAttacks,0)
    assert.equal(a.p.y,0);assert.equal(b.p.y,0)
    if(!floor){
-     assert.ok(height>11)
+     assert.ok(height>1.7&&height<7)
      assert.ok(fight.impacts.some(e=>e.type==='crash'))
    }
  }
@@ -568,4 +568,89 @@ for(const id of [2,DOUBLE_E])for(const aspect of [390/844,844/390,16/9,4/3]){
  assert.ok(max>=12)
  g.reset();assert.equal(g.impacts.length,0);assert.equal(g.playback,null)
 }
-console.log(`Passed all ${names.length*routes.length} fighter routes, ${names.length*3} special moves, ${names.length} victory poses, ${names.length*(names.length-1)} showcase pairings, sidesteps, counters, wall hits, Encore, movement, guards, rounds, match-winning hits, Super K.O.s, replay and camera framing.`)
+// A single-frame direction must work even if it falls in hitstop. Exercise
+// both branches with the player on either side and across the contact clock.
+for(const [id,s] of styles.entries())for(const side of [0,1]){
+ const other=(id+1)%names.length
+ function setup(){
+   const sim=match(true,side?other:id,side?id:other)
+   sim.fight.playback=sim.pads[1] // Feed the second controller through hitstop and throw escapes.
+   return {...sim,a:sim.fight.pair[side],b:sim.fight.pair[1-side],pad:sim.pads[side],rival:sim.pads[1-side]}
+ }
+ for(const index of [2,4])for(const cross of [true,false]){
+   const {fight,pad,ticks,a,b}=setup()
+   const keys=s.launch.slice(0,index)+'D'+s.launch.slice(index)+' '+s.air
+   let switched=false,stepped=false,n=0,firstAir=0,launch=0,peak=0
+   for(let t=0;t<720;t++){
+     const k=keys[t/17]
+     if(k==='D'){
+       pad.axis.set(cross?(side?-1:1):0,0,cross?0:1)
+       pad.buttons.add('dash')
+     }else if(k)pad.buttons.add(k===' '?'jump':buttonFor(k))
+     ticks(1);pad.axis.set(0,0,0)
+     if(a.act===(cross?'crossstep':'sidestep')){stepped=true;assert.equal(a.combo,index)}
+     if((a.p.x-b.p.x)*(side?-1:1)>0)switched=true
+     if(a.combo>n){
+       n=a.combo
+       if(n===6){assert.equal(a.route,'launch');launch=t}
+       if(n===7)firstAir=t
+     }
+     peak=Math.max(peak,a.p.y)
+   }
+   assert.ok(stepped&&(!cross||switched))
+   assert.equal(n,12)
+   assert.ok(peak>2&&peak<6&&firstAir>launch&&firstAir-launch<=63)
+   assert.ok(fight.pair.every(f=>f.p.y===0))
+ }
+ for(const end of ['launch','ground'])for(const dir of [-1,1]){
+   const {a,b,pad,ticks}=setup()
+   for(const [n,key] of [...s[end]].entries()){
+     pad.buttons.add(buttonFor(key));pad.axis.z=n===5?dir:0
+     ticks(1);pad.axis.z=0;ticks(32)
+   }
+   for(let i=0;i<130&&a.combo!==6;i++)ticks(1)
+   assert.equal(a.route,end)
+   assert.ok(dir*b.v.z>.1)
+ }
+ {
+   const {a,b,pad,ticks,fight}=setup()
+   a.p.set(14.6,0,0);b.p.set(15.8,0,0)
+   for(const k of s.ground){pad.buttons.add(buttonFor(k));ticks(17)}
+   for(let i=0;i<300&&b.act!=='splat';i++)ticks(1)
+   assert.equal(b.act,'splat')
+   pad.buttons.add('dash');ticks(19)
+   pad.buttons.add('light');ticks(80)
+   assert.equal(fight.notice.type,'relaunch')
+   assert.equal(a.combo,7);assert.ok(a.follow>0&&b.wallLock>0)
+ }
+ for(const escape of [false,true]){
+   const {fight,pad,rival,ticks,a,b}=setup()
+   pad.guard=true;pad.buttons.add('light');rival.guard=true;ticks(1)
+   assert.equal(fight.grab.a,a);assert.equal(fight.grab.b,b)
+   ticks(18);if(escape)rival.buttons.add('light')
+   ticks(16)
+   if(escape){assert.equal(fight.notice.type,'escape');assert.equal(b.hp,100)}
+   ticks(120)
+   assert.equal(fight.grab,null);assert.equal(b.hp<100,!escape);ticks(160);assert.equal(b.p.y,0)
+ }
+}
+// Practice must produce a genuine parry or break against every opponent.
+for(const id of styles.keys())for(const type of ['parry','break']){
+ const {fight,pads,ticks}=match(true,(id+1)%styles.length,id)
+ delete fight.ai;fight.exerciseStart(type)
+ const [a,b]=fight.pair
+ if(type==='parry'){
+   ticks(204);pads[0].guard=true;ticks(1);pads[0].guard=false;ticks(15)
+   assert.equal(fight.exercise.parried,true);assert.equal(a.hp,100)
+   assert.ok(b.exposed>0)
+ }else{
+   for(let i=0;i<400&&!fight.canBreak(a,b);i++)ticks(1)
+   assert.ok(fight.canBreak(a,b))
+   a.power=49;assert.ok(!fight.canBreak(a,b));a.power=100
+   pads[0].guard=true;pads[0].buttons.add('dash')
+   for(let i=0;i<40&&!fight.exercise.broken;i++)ticks(1)
+   assert.equal(fight.exercise.broken,true);assert.equal(a.power,50)
+   assert.equal(a.act,'burst');assert.equal(b.combo,0);assert.equal(b.queue.length,0)
+ }
+}
+console.log(`Passed all ${names.length*routes.length} fighter routes, ${names.length*3} special moves, ${names.length} victory poses, ${names.length*(names.length-1)} showcase pairings, step cancels, throws, escapes, parries, breakers, angled enders, counters, wall relaunches, Encore, movement, guards, rounds, match-winning hits, Super K.O.s, replay and camera framing.`)

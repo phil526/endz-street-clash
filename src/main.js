@@ -1,5 +1,5 @@
 import {replay} from './demo.js'
-import {showGuide,changeGuide} from './guide.js'
+import {showGuide,changeGuide,guidePage,flipGuide} from './guide.js'
 import {styles} from './combos.js'
 import {trainingGuide} from './practice.js'
 import {Vector3} from 'three'
@@ -26,10 +26,16 @@ function specialKeys(kit){
  return powers.map(({key,letter})=>'<span><kbd>'+letter+'</kbd><kbd class="padKey">'+powerLabels[key]+'</kbd>'+kit[key].name+'</span>').join('')
 }
 const held=new Set(),touched=new Set()
+// A quick tap can begin and end before the next render. Keep it until
+// combat has sampled guard, including during a short impact freeze.
+let guardTap=false
 // Keep repeated taps distinct, even between two animation frames.
 class Taps extends Array{
- add(key){if(this.length<5)this.push(key)}
- clear(){this.length=0}
+ axes=[]
+ add(key,axis){if(this.length<5){this.axes.push(axis);this.push(key)}}
+ get size(){return this.length}
+ has(key){return this.includes(key)}
+ clear(){this.length=this.axes.length=0}
 }
 const input={axis:new Vector3(),guard:false,buttons:new Taps()}
 const drill=trainingGuide($('#drill'))
@@ -40,7 +46,7 @@ const portraits=Promise.all(['trio','originalPair','double','dizzee'].map(id=>do
 const ready=Promise.all([portraits,$('#sky').decode().catch(()=>null)])
 function clear(){
  controller.stop()
- held.clear();input.buttons.clear();input.axis.set(0,0,0);input.guard=false;input.dashAxis=null
+ held.clear();guardTap=false;input.buttons.clear();input.axis.set(0,0,0);input.guard=false;input.dashAxis=null
  touched.clear();stickReset();all('[data-key]').forEach(el=>el.classList.remove('held'))
 }
 function highlight(n,noise=false){
@@ -149,6 +155,16 @@ function callout(v,drawnOnCanvas){
    if(v&&!drawnOnCanvas)e.animate([{scale:'1.55',opacity:.15},{scale:'.95',offset:.65},{scale:'1',opacity:1}],{duration:180})
  }
 }
+const response=$('#response'),breakCue=$('#breakCue'),escapeCue=$('#escapeCue')
+function defencePrompt(){
+ const [hero,rival]=game.pair
+ const active=!demo&&!training&&game.state==='live'&&!game.super&&!game.finisher
+ const escape=active&&game.grab?.b===hero&&game.grab.t<game.grab.breakWindow
+ const breaker=active&&game.canBreak(hero,rival)
+ response.hidden=!escape&&!breaker
+ escapeCue.hidden=!escape
+ breakCue.hidden=!breaker
+}
 function hud(){
  const s=game.state
  const victory=s==='outro'&&game.winner>=0&&game.age>=.65
@@ -163,6 +179,7 @@ function hud(){
  else if(s==='outro'&&game.age<1.8&&!victory)msg=game.winner===-1?'DRAW':game.clock===0?'TIME!':'K.O.!'
  callout(game.finisher?'':msg,s==='intro'||s==='live')
  if(training&&!demo)drill.update(game.pair[0],game)
+ defencePrompt()
  all('.vitals').forEach((v,i)=>{
    const f=game.pair[i]
    const encore=encoreReady(f)
@@ -243,7 +260,8 @@ function go(key,id){
    case 'next':view(poster+1);break
    case 'view':view(id);break
    case 'fullscreen':full();break
-   case 'help':before=state;showGuide(pair[0]);screen('help');break
+   case 'help':before=state;guidePage(0);showGuide(pair[0]);screen('help');break
+   case 'page':guidePage(id);break
    case 'drill':drill.cycle(game);break
    case 'back':screen(state==='help'?before:'menu');break
    case 'quit':screen('menu');break
@@ -335,7 +353,8 @@ document.addEventListener('keydown',e=>{
    if(demo)return
    held.add(k)
    const action=controls[k]
-   if(action&&action!=='guard')tap(action)
+   if(action==='guard')guardTap=true
+   else if(action)tap(action)
  }else if(state==='choose'){
    if(k==='ArrowLeft'||k==='KeyA'||k==='ArrowRight'||k==='KeyD'){
      const d=k==='ArrowLeft'||k==='KeyA'?-1:1
@@ -346,6 +365,7 @@ document.addEventListener('keydown',e=>{
  }else if(state==='help'){
    if(k==='ArrowLeft'||k==='KeyA')changeGuide(-1)
    if(k==='ArrowRight'||k==='KeyD')changeGuide(1)
+   if(k==='ArrowUp'||k==='ArrowDown'||k==='KeyW'||k==='KeyS')flipGuide()
    if(k==='Enter'||k==='Space')go('back')
  }else{
    if(k==='ArrowUp'||k==='KeyW')highlight(cursor-1,true)
@@ -358,11 +378,11 @@ const stick=$('#stick')
 // On a slow display a quick stick flick can end before the next frame.
 // Remember its direction at the exact instant the dash button goes down.
 function tap(key){
- if(key==='dash'&&arena){
+ if((key==='light'||key==='dash')&&(held.has('KeyL')||touched.has('guard')||padMode&&controller.state.guard))guardTap=true
+ if(arena&&['dash','light','heavy'].includes(key)){
    controlsFrame()
-   input.dashAxis=input.axis.clone()
- }
- input.buttons.add(key)
+   input.buttons.add(key,input.axis.clone())
+ }else input.buttons.add(key)
 }
 function stickReset(){joy={x:0,y:0};stick.firstChild.style.transform=''}
 function drag(e){
@@ -378,7 +398,8 @@ for(const b of all('button[data-key]')){
  const key=b.dataset.key
  b.onpointerdown=e=>{
    e.preventDefault();b.setPointerCapture(e.pointerId);touched.add(key);b.classList.add('held')
-   if(key!=='guard')tap(key)
+   if(key==='guard')guardTap=true
+   else tap(key)
  }
  b.onlostpointercapture=()=>{touched.delete(key);b.classList.remove('held')}
 }
@@ -434,6 +455,7 @@ function pollController(now){
    if(hit('Menu'))return pause()
    if(demo)return
    if(training&&hit('View'))return go('drill')
+   if(hit('LT'))guardTap=true
    for(const key in bindings)if(hit(key))tap(bindings[key])
    return
  }
@@ -455,6 +477,7 @@ function pollController(now){
  }else if(state==='help'){
    if(hit('A'))return go('back')
    if(step)changeGuide(step)
+   if(vertical||hit('Y'))flipGuide()
  }else if(state==='gallery'){
    if($('#viewer').hidden){
      if(hit('A')||step)go('view',step<0?all('.prints img').length-1:0)
@@ -477,7 +500,7 @@ function controlsFrame(){
  const z=test('S','Down')-test('W','Up')+joy.y+(padMode?pad.y:0)
  const d=arena.right
  input.axis.set(x*d.x-z*d.z,0,x*d.z+z*d.x).clampLength(0,1)
- input.guard=held.has('KeyL')||touched.has('guard')||padMode&&pad.guard
+ input.guard=guardTap||held.has('KeyL')||touched.has('guard')||padMode&&pad.guard
 }
 function loop(now){
  requestAnimationFrame(loop)
@@ -490,7 +513,10 @@ function loop(now){
  const n=Math.ceil(dt*100)
  if(demo){
    if(demo(dt)){screen('menu');return}
- }else for(let j=0;j<n&&state==='game';j++)game.tick(dt/n,input)
+ }else for(let j=0;j<n&&state==='game';j++){
+   if(game.stop<=0)guardTap=false
+   game.tick(dt/n,input)
+ }
  if(state==='game'){impactFeedback(dt);sound.syncVoice(game.super);arena.render(game,dt);hud()}
 }
 screen('menu')

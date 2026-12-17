@@ -1,3 +1,5 @@
+import {tryGrab,tickGrab} from './grapple.js'
+import {turn,linkAt,reachStep,carry,hitDirection,reaction,redirect,stepPath,advanceStep,crossDuration} from './flow.js'
 import {Vector3} from 'three'
 import {styles,nextStrike,buttonFor,setupHits} from './combos.js'
 import {specialFor} from './moves.js'
@@ -43,14 +45,18 @@ function fighter(id,side){
  act:'idle',phase:0,actionTime:0,timer:0,moveTime:0,attack:null,connected:false,flash:0,invul:0,dashCD:0,step:0,
  queue:[],aiRoute:'',aiTime:.55,aiGuard:0,intent:0,superCD:8,airAttacks:0,breakTime:0,
  rail:0,launch:0,hover:0,falling:false,drift:0,follow:0,wall:false,chased:false,
- recoverable:0,encoreUsed:false,stepSide:0,evasion:0,wallLock:0,wallSource:null,exposed:0}
+ recoverable:0,encoreUsed:false,stepSide:0,evasion:0,wallLock:0,wallSource:null,exposed:0,
+ parryCD:0,parry:0,heldGuard:false,branch:0,flight:false,chainStep:false,path:null,reaction:null}
 }
 function action(f,name,dur=0){
- if(f.act!==name||dur){f.actionTime=0;f.phase=0}
+ if(f.act!==name||dur){
+   f.prevAct=f.act;f.prevPhase=f.phase;f.prevAttack=f.attack
+   f.actionTime=0;f.phase=0
+ }
  f.act=name;f.timer=f.moveTime=dur;f.attack=null;f.connected=false
 }
 function clearChain(f){
- f.chain='';f.chainLeft=0;f.aiRoute=''
+ f.chain='';f.chainLeft=0;f.aiRoute='';f.chainStep=false
 }
 function breakString(f){
  clearChain(f)
@@ -59,22 +65,27 @@ function breakString(f){
 function commands(f,input,dt){
  for(const cmd of f.queue)cmd.ttl-=dt
  while(f.queue.length&&f.queue[0].ttl<=0)f.queue.shift()
- for(const key of input.buttons){
+ let index=-1
+ for(const button of input.buttons){
+   index++
+   const key=input.guard&&button==='light'?'grab':button
+   if(input.guard&&button==='dash')continue
    // Rapid inputs can cover the chase and the whole airborne string
    // while a slower fighter is still finishing the launcher.
    const jump=f.queue.some(cmd=>cmd.key==='jump')
    const chase=jump||f.act==='pursue'||f.hover>0
-   if(f.queue.length>=(jump?setupHits+2:chase?setupHits+1:4))continue
-   const lifetime=chase ? .56 : f.attack ? .36 : .245
-   const axis=key==='dash'?(input.dashAxis||input.axis).clone():null
-   f.queue.push({key,axis,ttl:lifetime+f.queue.length*.29})
+   // Allow a buffered sixth hit, chase and air string at a rapid cadence.
+   if(f.queue.length>=(jump?setupHits+4:chase?setupHits+1:setupHits+1))continue
+   const lifetime=chase ? .76 : f.attack||f.chainStep ? .53 : .26
+   const axis=(input.buttons.axes?.[index]||(key==='dash'&&input.dashAxis)||input.frozenAxis||input.axis).clone()
+   f.queue.push({key,axis,ttl:lifetime+f.queue.length*.39})
  }
- input.dashAxis=null
+ input.dashAxis=input.frozenAxis=null
  input.buttons.clear()
 }
 function resetAir(f){
  f.lift=f.hover=f.launch=f.follow=f.drift=0
- f.falling=f.wall=f.chased=false;f.wallSource=null
+ f.flight=f.falling=f.wall=f.chased=false;f.wallSource=null
 }
 export class Battle {
  constructor(sound,onEnd){
@@ -86,14 +97,19 @@ export class Battle {
  reset(){
    this.pair=[fighter(this.id,-1),fighter(this.rival,1)];this.state='intro';this.age=0;this.clock=60;this.stop=0;this.super=null
    this.finisher=null;this.playback=null;this.particles.length=0;this.shake=0;this.seq++;this.lastHit=0;this.impacts=[];this.focus=null
-   this.notice=null;this.exercise=null
+   this.notice=null;this.exercise=null;this.grab=null
    this.sound.play('round')
  }
- burst(kind,pos,color,scale=1,life=.37,dir){
-   this.particles.push({kind,p:pos.clone(),color,scale,t:0,life,seed:Math.random()*100,dir:dir?.clone()})
+ burst(kind,pos,color,scale=1,life=.37,dir,origin){
+   this.particles.push({kind,p:pos.clone(),color,scale,t:0,life,seed:Math.random()*100,dir:dir?.clone(),origin})
  }
  accent(type,hero){
    this.notice={type,hero,age:0}
+   if(['parry','throw','escape','switch','break','relaunch'].includes(type))this.sound.play(type,undefined,hero?.id)
+   if(this.exercise&&hero===this.pair[0]){
+     if(type==='parry')this.exercise.parried=true
+     if(type==='break')this.exercise.broken=true
+   }
    if(this.exercise&&hero===this.pair[0]&&type==='evade')this.exercise.slipped=true
    if(this.exercise?.slipped&&hero===this.pair[0]&&type==='punish')this.exercise.punished=true
  }
@@ -103,18 +119,27 @@ export class Battle {
  // Short, repeatable situations in Training. Reset both fighters so a
  // previous launch, power buff or edge position cannot affect the drill.
  exerciseStart(type){
-   if(!this.training||this.playback||this.super)return
+   if(!this.training||this.playback||this.super||this.grab)return
    const [a,b]=this.pair=[fighter(this.id,-1),fighter(this.rival,1)]
    this.focus=this.notice=null;this.particles.length=0;this.stop=this.shake=0
    this.exercise=type?{type,age:0,slipped:false}:null
-   if(type==='step'){a.p.x=-.6;b.p.x=.6}
+   if(['step','parry','break'].includes(type)){a.p.x=-.6;b.p.x=.6}
    if(type==='encore'){a.hp=25;a.power=0}
  }
  practice(f,other,input,dt){
    const drill=this.exercise
    if(!drill)return input
    drill.age+=dt
-   if(drill.type==='step'){
+   if(drill.type==='break'){
+     if(!drill.swung&&drill.age>=1.25){
+       drill.swung=true
+       f.aiRoute=styles[f.id].ground
+       input.buttons.add(buttonFor(f.aiRoute[0]))
+     }else if(f.chain&&f.aiRoute&&!f.queue.length&&f.actionTime>.12){
+       input.buttons.add(buttonFor(f.aiRoute[f.chain.length]))
+     }
+     drill.repeat=drill.age>4.6
+   }else if(drill.type==='step'||drill.type==='parry'){
      if(!drill.swung){
        // Align the prompt to the rival's actual contact time. Ren's
        // spinning opener tracks a sidestep, so he demonstrates with a jab.
@@ -137,7 +162,10 @@ export class Battle {
    const d=range(f,other),level=this.level,k=[.68,.36,.19][level]
    f.aiTime-=dt;f.aiGuard-=dt;f.superCD-=dt
    const style=styles[f.id]
-   if(f.follow>0&&f.actionTime>.32&&level>0&&!f.queue.length){
+   if(level&&this.canBreak(f,other)&&other.combo>=4&&f.timer>.14&&Math.random()<dt*(level===2?1.1:.35)){
+     i.guard=true;i.buttons.add('dash');return i
+   }
+   if(f.follow>0&&f.actionTime>.29&&level>0&&!f.queue.length){
      i.buttons.add('jump');f.aiTime=.41;f.intent=1
    }else if(f.chain&&f.aiRoute&&!f.queue.length&&f.aiTime<=0){
      i.buttons.add(buttonFor(f.aiRoute[f.chain.length]))
@@ -147,7 +175,9 @@ export class Battle {
      f.aiTime=k*(.78+Math.random()*.68)
      f.intent=d>1.52?1:0
      if(f.timer<=0||f.attack?.link&&f.phase>.58){
-       if(encoreReady(f)&&!f.p.y&&d<5&&r<.32){
+       if(d<1.38&&other.act==='block'&&!f.p.y&&r<[.11,.28,.47][level]){
+         i.buttons.add('grab');f.intent=0
+       }else if(encoreReady(f)&&!f.p.y&&d<5&&r<.32){
          i.buttons.add('crossfire');f.superCD=10
        }else if(f.power>=100&&f.superCD<=0&&r<.34&&!f.hover){
          i.buttons.add(['rush','fall','crossfire'][Math.floor(Math.random()*3)])
@@ -174,6 +204,8 @@ export class Battle {
          }
          else if(r>.91)f.intent=-1
          else f.aiGuard=.43
+       }else if(level&&d<2.54&&r<.14&&!f.dashCD){
+         i.axis.copy(dirTo(f,other));i.buttons.add('dash');return i
        }else if(d>3&&(r<.32||d>6)) i.buttons.add('dash')
        else if(r>.89&&d<4)i.buttons.add('jump')
      }
@@ -198,37 +230,40 @@ export class Battle {
      this.sound.play('splat',undefined,source.id)
      this.accent('splat',source)
      this.stop=.095;this.shake=.125
-     source.dashCD=0;source.comboLeft=1.34
+     source.dashCD=0;source.comboLeft=1.34;f.wallBounce=source.combo>=6&&['ground','remix'].includes(source.route)
      resetAir(f);f.v.set(0,0,0);f.p.y=Math.min(.46,f.p.y)
      f.wallLock=2.25;action(f,'splat',.88)
      return
    }
-   this.damage('crash',f.p,dir)
+   this.damage(!wall&&f.reaction?.pose==='grab'?'slam':'crash',f.p,dir)
    this.shake=Math.max(this.shake,wall?.12:.085)
    this.sound.play('heavy')
    this.burst('dust',f.p,'#e8d4ba',1.52,.57)
    if(wall){
-     f.wall=true;f.v.x*=-.19;f.v.z*=-.19;f.v.y=Math.min(1.9,f.v.y)
+     f.wall=true;f.v.x*=-.39;f.v.z*=-.39;f.v.y=2.45
    }else{
-     f.falling=false;f.drift=0
+     f.falling=false;f.drift=.32
+     // Keep sliding along the ground after the shoulder first makes contact.
+     f.v.x*=.79;f.v.z*=.79
      if(this.state==='live')action(f,'skid',.42)
    }
  }
  physics(f,dt){
    // Coasting after a launch permits pursuit. The air finisher breaks the hang.
    if(f.hover>0){
-     if(f.lift&&f.p.y<f.lift)f.p.y+=(f.lift-f.p.y)*(1-Math.exp(-6*dt))
-     f.hover=Math.max(0,f.hover-dt);f.v.y=0
+     if(f.flight)f.v.y=Math.max(-3.7,f.v.y-11.2*dt)
+     else f.v.y=0
+     f.hover=Math.max(0,f.hover-dt)
    }
    f.p.addScaledVector(f.v,dt)
    if(!f.hover)f.v.y-=22*dt
    if(f.launch&&f.v.y<=0){
-     f.launch=0;f.hover=.86;f.v.y=0
+     f.launch=0;f.hover=.65;f.v.y=0
    }
    if(f.p.y<=0){
      if(f.falling&&f.v.y<-2)this.crash(f,false)
      else if(f.v.y<-4){this.burst('dust',f.p,'#fff3d3',.78);this.sound.play('land')}
-     f.p.y=f.v.y=f.lift=0;f.airAttacks=0;f.hover=0;f.chased=false
+     f.p.y=f.v.y=f.lift=0;f.airAttacks=0;f.hover=0;f.chased=f.flight=false
    }
    if(f.falling&&!f.wall&&(Math.abs(f.p.x)>18||Math.abs(f.p.z)>4.8)){
      bound(f);this.crash(f,true)
@@ -239,15 +274,57 @@ export class Battle {
  pursue(f,b){
    f.follow=0;clearChain(f);f.chased=true;f.airAttacks=0;f.invul=.26
    f.takeoff=f.p.clone();f.v.set(0,0,0)
-   action(f,'pursue',.39);this.sound.play('dash')
+   action(f,'pursue',.204);this.sound.play('dash')
    this.burst('dust',f.p,'#ffebc1',1.2)
    this.focus={hero:f,age:0,type:'up'}
+ }
+ canBreak(f,b){
+   return !this.super&&!this.grab&&!this.finisher&&f.hp>0&&f.power>=50&&b.combo>=2&&
+     ['hit','counter','tumble','splat'].includes(f.act)
+ }
+ defense(f,b,input,dt){
+   const edge=input.guard&&!f.heldGuard
+   f.heldGuard=!!input.guard
+   f.parry=Math.max(0,f.parry-dt);f.parryCD=Math.max(0,f.parryCD-dt)
+   if(input.guard&&input.buttons.has('dash')&&this.canBreak(f,b)){
+     f.power-=50
+     const away=dirTo(f,b)
+     for(const v of [f,b]){
+       resetAir(v);breakString(v);v.aiGuard=0;v.parry=0;v.evasion=0
+       v.v.copy(away).multiplyScalar(v===f?-4:10)
+       v.route='';v.labelLeft=0
+     }
+     action(f,'burst',.28);f.invul=.35
+     action(b,'counter',.41);b.reaction=reaction(f,b,{act:'body'},away,true)
+     this.stop=.085;this.shake=.08;this.focus=null;this.accent('break',f)
+     this.burst('evade',f.p.clone().add(V(0,1,0)),styles[f.id].color,1.68,.39,away)
+     input.buttons.clear()
+     return true
+   }
+   if(edge&&!f.parryCD&&!f.timer&&!f.p.y&&!f.falling&&!input.buttons.size){
+     f.parry=.115;f.parryCD=.44
+   }
+   return false
+ }
+ deflect(f,b){
+   // f committed the strike. b caught it with a fresh guard.
+   breakString(f);breakString(b)
+   f.v.copy(f.facing).multiplyScalar(-1.9)
+   f.exposed=.49;f.reaction=reaction(b,f,{act:'cross'},b.facing,false)
+   action(f,'counter',.49);action(b,'parry',.23)
+   b.parry=0;b.power=Math.min(100,b.power+9);b.dashCD=0
+   this.accent('parry',b);this.stop=.074;this.shake=.049
+   this.burst('guard',f.p.clone().lerp(b.p,.5).add(V(0,1.47,0)),'#e8faff',1.08,.29,f.facing)
  }
  control(f,b,input,dt){
    const d=range(f,b),axis=input.axis
    // Straight attacks commit to a line. A moving target can leave that line
    // during startup. Sweeping hooks and spins track until the contact frame.
-   if(d>.015&&f.act!=='tumble'&&(!f.attack||sweeping(f)||f.phase>f.attack.contact+.15))f.facing.copy(dirTo(f,b))
+   if(d>.015&&f.act!=='tumble'&&(!f.attack||sweeping(f)||f.phase>f.attack.contact+.15&&!f.exposed)){
+     const target=dirTo(f,b)
+     if(f.act==='crossstep'||f.act==='sidestep'||b.act==='crossstep'||f.exposed||f.facing.dot(target)<.96&&f.act!=='idle')turn(f,target,dt)
+     else f.facing.copy(target)
+   }
    f.flash=Math.max(0,f.flash-7.4*dt)
    for(const key of ['chainLeft','comboLeft','invul','dashCD','step','labelLeft','breakTime','rail','follow','wallLock','exposed','evasion'])f[key]=Math.max(0,f[key]-dt)
    if(this.exercise?.type!=='encore')f.power=Math.min(100,f.power+dt*(this.training?250:2.75))
@@ -258,21 +335,30 @@ export class Battle {
    f.actionTime+=dt;f.timer=Math.max(0,f.timer-dt)
    if(f.moveTime)f.phase=1-f.timer/f.moveTime
    if(f.act==='pursue'){
-     const dest=b.p.clone().addScaledVector(f.facing,-1.12)
-     f.p.lerpVectors(f.takeoff,dest,ease(f.phase));bound(f)
+     const dest=b.p.clone().addScaledVector(f.facing,-1.06)
+     f.p.lerpVectors(f.takeoff,dest,ease(f.phase))
+     f.p.y+=.18*Math.sin(Math.PI*f.phase)
+     bound(f)
      if(f.timer)return
-     f.hover=1.18;b.hover=Math.max(b.hover,1.05);b.launch=0
-     f.lift=b.lift=Math.max(11.85,b.p.y)
-     f.v.y=b.v.y=0;action(f,'hover')
+     f.hover=b.hover=1.02;b.launch=0
+     f.flight=b.flight=true
+     f.v.y=b.v.y=clamp(b.v.y,2.7,4.45)
+     f.v.x=b.v.x;f.v.z=b.v.z;action(f,'hover')
      if(f===this.pair[1]){f.aiTime=.04;f.aiGuard=0}
    }
    const key=f.queue[0]?.key,queuedAxis=f.queue[0]?.axis
    const direction=queuedAxis?.lengthSq()>.09?queuedAxis:axis
+   const normal=key==='light'||key==='heavy'
+   const linked=(f.chain.length===2||f.chain.length===4)&&!f.p.y&&!f.chainStep
    const cancel=f.attack&&f.connected===true&&(
-     f.phase>.58&&(f.attack.link||f.attack.finisher==='launch'&&key==='jump')||
-     b.act==='splat'&&key==='dash')||f.act==='sidestep'&&f.phase>.62&&(key==='light'||key==='heavy')
+     f.attack.link&&(f.phase>=linkAt(f)||key==='dash'&&linked&&f.phase>=f.attack.contact+.045)||
+     f.attack.finisher==='launch'&&key==='jump'&&f.phase>=f.attack.contact+.065||
+     b.act==='splat'&&(key==='dash'||key==='light'&&b.wallBounce))||
+     normal&&(f.act==='sidestep'&&f.phase>.62||f.act==='crossstep'&&f.phase>.85||
+       f.act==='parry'&&f.phase>.54)
    if(key&&(!f.timer||cancel)&&!f.falling){
      f.queue.shift()
+     if(key==='grab'&&tryGrab(this,f,b))return
      if(specials.has(key)&&(f.power>=100||key==='crossfire'&&encoreReady(f))){
        this.cast(f,b,key);return
      }
@@ -281,39 +367,58 @@ export class Battle {
      }else if(key==='jump'&&!f.p.y){
        clearChain(f);f.v.y=9.2;this.sound.play('jump');this.burst('dust',f.p,'#ffedcc')
        action(f,'jump')
-     }else if(key==='dash'&&!f.dashCD&&!f.p.y&&d<4.8&&Math.abs(lateral(f).dot(direction))>.68){
-       clearChain(f)
-       f.stepSide=Math.sign(lateral(f).dot(direction))
-       f.slide=lateral(f,f.stepSide)
-       const path=f.p.clone().addScaledVector(f.slide,.74)
-       f.evasion=Math.abs(path.x)<=18&&Math.abs(path.z)<=4.8 ? .32 : 0
-       f.dashCD=.47;f.v.x=f.v.z=0
-       action(f,'sidestep',.29)
-       this.sound.play('dash');this.burst('dust',f.p,'#eee3d9',.73,.27)
-     }else if(key==='dash'&&!f.dashCD){
-       clearChain(f);f.slide=direction.lengthSq()>.09?direction.clone().normalize():f.facing.clone()
-       f.homing=f.slide.dot(f.facing)>.72&&d>2.6
-       f.travel=f.homing?clamp(d-1.04,2.2,14):2.12
-       f.dashCD=.56;f.invul=.135;action(f,'dash',.21+f.travel*.013)
-       this.sound.play('dash');this.burst('dash',f.p.clone().setY(f.p.y+.83),f.rail?'#ffe33c':f.id?'#ff3258':'#ffdc09')
+     }else if(key==='dash'&&(!f.dashCD||linked)){
+       const side=lateral(f).dot(direction),forward=direction.dot(f.facing)
+       const cross=forward>.68&&d<2.6&&!f.p.y&&b.act!=='splat'
+       const sidestep=!f.p.y&&d<4.8&&Math.abs(side)>.68
+       const toward=cross?(f.p.z*f.facing.x>0?1:-1):Math.sign(side)
+       f.path=null
+       if((sidestep||cross)&&stepPath(f,b,toward,cross,linked)){
+         if(linked){
+           f.chainStep=true;f.chainLeft=.75;f.comboLeft=1.1
+           if(b.act==='hit'||b.act==='counter'){
+             // Extend the recovery without rewinding an existing recoil.
+             const remaining=Math.max(.5,b.timer)
+             b.moveTime+=remaining-b.timer;b.timer=remaining
+           }
+         }else clearChain(f)
+         f.slide=lateral(f,f.stepSide)
+         f.evasion=cross?0:.32;f.invul=cross?.105:0
+         f.dashCD=cross?.64:.47;f.v.x=f.v.z=0
+         action(f,cross?'crossstep':'sidestep',crossDuration(f)+(cross?.03:0))
+         if(cross)this.accent('switch',f)
+         else this.sound.play('dash')
+         this.burst(cross?'dash':'dust',f.p,styles[f.id].color,.78,.27,f.slide)
+       }else if(!sidestep){
+         clearChain(f);f.slide=direction.lengthSq()>.09?direction.clone().normalize():f.facing.clone()
+         f.homing=f.slide.dot(f.facing)>.72&&d>2.6
+         f.travel=f.homing?clamp(d-1.04+clamp(b.v.dot(f.facing)*.24,0,1.65),2.2,17):2.12
+         f.dashCD=.56;f.invul=.135;action(f,'dash',.21+f.travel*.013)
+         this.sound.play('dash');this.burst('dash',f.p.clone().setY(f.p.y+.83),styles[f.id].color)
+       }
      }else if((key==='light'||key==='heavy')&&(!f.p.y||f.airAttacks<styles[f.id].air.length)){
        if(f.p.y){
          f.airAttacks++
          if(f.hover>0)f.hover=Math.max(f.hover,.54)
          else f.v.y=Math.abs(b.p.y-f.p.y)<1.5&&d<2.65?clamp((b.p.y-f.p.y)*4+1,-3,4):2.25
        }
-       const attack=nextStrike(f,key)
+       if(f.act==='crossstep'||f.act==='sidestep'||f.act==='parry')f.facing.copy(dirTo(f,b))
+       // Only an earned heavy wall splat can convert directly into a relaunch.
+       const relaunch=key==='light'&&b.act==='splat'&&b.wallBounce&&!f.p.y
+       const attack=relaunch?{...styles[f.id].book.floor[styles[f.id].launch],dmg:4,relaunch:true}:nextStrike(f,key)
+       const lean=lateral(f).dot(direction)
+       f.branch=attack.finisher&&Math.abs(lean)>.5?Math.sign(lean):0
+       f.parry=0;f.chainStep=false
        // Only a clean hit unlocks the next step. A whiff ends the string.
        f.chain='';f.chainLeft=0
-       action(f,attack.act,attack.length)
+       action(f,attack.act,reachStep(f,attack))
        f.attack=attack
        this.sound.play('swing')
      }
    }
    if(f.timer){
-     if(f.act==='sidestep'){
-       const advance=ease(f.phase/.86)-ease((f.phase-dt/f.moveTime)/.86)
-       f.p.addScaledVector(f.slide,advance*1.22);bound(f)
+     if(f.act==='sidestep'||f.act==='crossstep'){
+       advanceStep(f);bound(f)
      }else if(f.act==='dash'){
        if(f.homing)f.slide.copy(f.facing)
        let length=dt*Math.PI*.5*f.travel/f.moveTime*Math.sin(Math.PI*f.phase)
@@ -325,7 +430,11 @@ export class Battle {
          f.connected='miss'
          breakString(f)
        }
-       if(f.phase<f.attack.contact)f.p.addScaledVector(f.facing,Math.min(Math.max(0,d-1.06),dt*(f.p.y?5:3.5)))
+       if(f.phase<f.attack.contact){
+         // Ease off the planted foot before extending the striking limb.
+         const drive=Math.sin(Math.PI*f.phase/f.attack.contact)
+         f.p.addScaledVector(f.facing,Math.min(Math.max(0,d-1.06),dt*drive*(f.p.y?10:7.6)))
+       }
        if(!f.connected&&f.phase>=f.attack.contact&&f.phase<f.attack.contact+.15&&d<f.attack.reach+(f.rail?.32:0)&&!b.invul&&Math.abs(f.p.y-b.p.y)<1.34){
          const slip=slips(f,b)
          if(slip||!onLine(f,b)){
@@ -342,8 +451,12 @@ export class Battle {
            // together so the first control slot has no priority on ties.
            this.clash(f,b)
          }else{
-           f.connected=true
-           this.strike(f,b,f.attack,b.act==='block')
+           if(b.parry>0&&!b.timer&&!b.p.y&&!b.attack){
+             this.deflect(f,b)
+           }else{
+             f.connected=true
+             this.strike(f,b,f.attack,b.act==='block')
+           }
          }
        }
      }
@@ -376,6 +489,8 @@ export class Battle {
  }
  strike(a,b,data,guard,superHit=false){
    const big=superHit||data.push>=3,charged=a.rail>0&&!superHit
+   const line=hitDirection(a,data)
+   const pose=data.variant||data.act
    const punish=b.exposed>0||b.attack&&b.connected!==true&&(b.connected==='blocked'||b.phase>=b.attack.contact)
    const accent=guard||superHit?null:punish?'punish':b.attack&&!b.connected?'counter':null
    const bonus=accent==='counter'?3:accent==='punish'?2:superHit&&this.super?.encore?5:0
@@ -397,6 +512,9 @@ export class Battle {
    if(!guard){
      if(b.wallLock)b.wallLock=2.25
      if(accent)this.accent(accent,a)
+     if(data.relaunch)this.accent('relaunch',a)
+     b.reaction=reaction(a,b,data,line,big)
+     b.parry=0;b.wallBounce=false
      b.exposed=b.evasion=0
      action(b,accent==='counter'?'counter':big?'tumble':'hit',data.stun+(accent ? .14 : 0));breakString(b)
      b.follow=0;b.labelLeft=0;b.route='';b.chased=false
@@ -419,21 +537,23 @@ export class Battle {
      }
      if(big)resetAir(b)
      if(data.finisher==='launch'){
-       b.v.y=styles[a.id].speed;b.launch=1;a.follow=1.39;a.comboLeft=1.98
+       b.v.y=styles[a.id].speed;b.launch=1;a.follow=1.21;a.comboLeft=1.98
+       b.drift=.36;b.wall=true
+       if(data.relaunch)b.wallLock=2.25
        this.focus={hero:a,age:0,type:'up'}
      }else if(big){
        const away=data.finisher==='alt'
        const slam=!superHit&&!away&&(data.finisher==='air'||b.p.y>1.1)
        b.falling=true;b.drift=.76
        b.v.y=slam?styles[a.id].drop:away?2.7:superHit?8.6:6.45
-       if(slam||away){a.hover=.15;a.v.y=0}
+       if(slam||away){a.hover=.15;a.flight=false;a.v.y=0}
        if(!superHit&&!slam&&!away){
-         this.damage('kick',b.p,a.facing)
+         this.damage('kick',b.p,line)
          if(!a.p.y&&!b.p.y)b.wallSource=a
        }
        this.focus={hero:a,age:0,type:slam?'slam':'away'}
      }else if(b.p.y>.05){
-       if(a.hover){b.hover=a.hover=.74;b.launch=0;b.v.y=0;b.falling=false}
+       if(a.hover)redirect(a,b,data)
        else b.v.y=2.3
      }
    }else{
@@ -443,12 +563,12 @@ export class Battle {
        b.queue=[{key:'light',ttl:.18}];b.aiGuard=0;b.aiTime=.28
      }
    }
-   b.v.addScaledVector(a.facing,data.push*(guard?.39:charged&&big?1.16:1))
+   b.v.addScaledVector(line,carry(a,data)*(guard?.39:charged&&big?1.16:1))
    this.shake=superHit?.195:guard?.022:big?.093:.048
    if(!superHit){
-     this.stop=(guard?.035:big?.083:.045)+(accent ? .046 : 0)
+     this.stop=(guard?.035:big?(data.finisher==='launch'?.067:.103):data.keys?.length===2?.058:.038)+(accent ? .046 : 0)
      if(accent)this.sound.play(accent,big?'heavy':'weak',a.id)
-     else this.sound.play(guard?'block':big?'heavy':'hit')
+     else this.sound.play(guard?'block':big?'heavy':'hit',pose,a.id)
      // Save the line for the end of a pursuit. A launcher can itself be the KO.
      if(a.id===GIGGS&&!guard&&a.combo>setupHits&&data.finisher&&
         (data.finisher!=='launch'||b.hp===0)){
@@ -456,8 +576,9 @@ export class Battle {
      }
    }
    const tint=guard?'#54ebff':accent==='counter'?'#ff3c37':accent==='punish'?'#ffaa25':charged?'#ffcd0d':styles[a.id].color
-   const point=b.p.clone().add(V(0,1.26,0)).addScaledVector(a.facing,-.22)
-   this.burst(guard?'guard':accent||'hit',point,tint,superHit?1.6:accent?1.42:big?1.32:1,accent ? .39 : .32,a.facing)
+   const point=b.p.clone().add(V(0,guard||superHit?1.26:b.reaction.height,0)).addScaledVector(line,-.22)
+   const origin=superHit?null:{a,b,pose,link:!!data.link,big,combo:a.combo}
+   this.burst(guard?'guard':accent||'hit',point,tint,superHit?1.6:accent?1.24:big?1.32:.87,accent ? .39 : .32,line,origin)
    if(decisive){
      const type=superHit?this.super.type:'normal'
      this.finisher=closingHit(a,b,type,point)
@@ -489,7 +610,7 @@ export class Battle {
    if(type!=='rush')makeSpace(this.super)
    for(const f of [a,b]){
      resetAir(f);clearChain(f);f.v.set(0,0,0);f.queue.length=0;f.labelLeft=0;f.route=''
-     f.exposed=f.evasion=0
+     f.parry=f.exposed=f.evasion=0
      action(f,f.p.y?'hover':'idle')
    }
    a.power=0;this.sound.play('charge',type,a.id)
@@ -607,10 +728,17 @@ export class Battle {
      dt*=close.speed
      if(!dt)return
    }
-   if(this.stop>0){this.stop-=dt;return}
+   if(this.stop>0){
+     // Preserve a one-frame stick flick during hitstop for replay inputs.
+     for(const pad of [input,this.playback])if(pad?.buttons.size&&!pad.frozenAxis)pad.frozenAxis=pad.axis.clone()
+     this.stop-=dt;return
+   }
    // Stretch only a confirmed dodge. A brief half-speed beat leaves time
    // to release the stick and buffer the reply before the rival recovers.
-   if(this.state==='live'&&this.notice?.type==='evade'&&this.notice.age<.115)dt*=.5
+   if(this.state==='live'&&this.notice&&!this.super&&!this.grab){
+     if(this.notice.type==='evade'&&this.notice.age<.115)dt*=.5
+     if(this.notice.type==='parry'&&this.notice.age<.11)dt*=.55
+   }
    this.shake*=Math.exp(-dt*10)
    this.time+=dt;this.age+=dt
    if(this.notice&&(this.notice.age+=dt)>.79)this.notice=null
@@ -631,23 +759,29 @@ export class Battle {
      }
    }else if(this.state==='live'){
      if(this.super)this.animateSuper(dt,input)
+     else if(this.grab)tickGrab(this,dt,input)
      else{
        if(!this.training)this.clock=Math.max(0,this.clock-dt)
        else if(!this.playback&&this.time-this.lastHit>1.35){
          b.hp=Math.min(100,b.hp+dt*125)
          b.recoverable=Math.min(100-b.hp,b.recoverable)
        }
+       const rival=this.playback||this.ai(b,a,dt)
+       // Sample both defensive edges before either slot can resolve a hit.
+       if(this.defense(a,b,input,dt)||this.defense(b,a,rival,dt)){
+         input.buttons.clear();rival.buttons.clear();return
+       }
        this.control(a,b,input,dt)
-       if(!this.super&&b.hp>0)this.control(b,a,this.playback||this.ai(b,a,dt),dt)
+       if(!this.super&&!this.grab&&b.hp>0)this.control(b,a,rival,dt)
        const gap=range(a,b)
-       if(!this.super&&gap<.89&&Math.abs(a.p.y-b.p.y)<1.8){
+       if(!this.super&&!this.grab&&gap<.89&&Math.abs(a.p.y-b.p.y)<1.8){
          const dir=dirTo(a,b),spread=(.89-gap)/2
          if(!dir.lengthSq())dir.x=1
          a.p.addScaledVector(dir,-spread);b.p.addScaledVector(dir,spread);bound(a);bound(b)
        }
        if(this.exercise?.repeat)this.exerciseStart(this.exercise.type)
      }
-     if(!this.finisher&&!this.super&&(a.hp<=0||b.hp<=0||!this.clock))this.finish()
+     if(!this.finisher&&!this.grab&&!this.super&&(a.hp<=0||b.hp<=0||!this.clock))this.finish()
    }
  }
 }

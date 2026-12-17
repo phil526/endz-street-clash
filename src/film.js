@@ -6,7 +6,7 @@ import {styles} from './combos.js'
 export function streetLight(scene,sky){
  const uniforms={
    ignition:{value:0}, lamp:{value:new T.Vector3()}, hue:{value:new T.Color()},
-   distanceScale:{value:.4}, eclipse:{value:0}
+   distanceScale:{value:.4}, eclipse:{value:0}, focusStreet:{value:new T.Vector3()}, focusDim:{value:0}
  }
  const used=new Set()
  scene.traverse(obj=>{
@@ -28,14 +28,32 @@ export function streetLight(scene,sky){
      `)
      shader.fragmentShader=`
        varying vec3 streetPos;
-       uniform float ignition,distanceScale,eclipse;
+       uniform float ignition,distanceScale,eclipse,focusDim;
+       uniform vec3 focusStreet;
        uniform vec3 lamp,hue;
      `+shader.fragmentShader.replace('#include <opaque_fragment>',`
        vec3 range=(streetPos-lamp)*distanceScale;
        float spill=ignition/(1.+dot(range,range));
        vec3 dusk=vec3(.125,.105,.24)+hue*.048;
+       // A soft depth cut to keep baked shop signs from competing with
+       // the two actors. The wet fight lane keeps its daylight colour.
+       vec3 fromActors=streetPos-focusStreet;
+       float remote=smoothstep(10.,77.,dot(fromActors,fromActors))*focusDim;
+       float luma=dot(outgoingLight,vec3(.2126,.7152,.0722));
+       outgoingLight=mix(outgoingLight,vec3(.76,.84,1.22)*luma,remote*.47);
+       outgoingLight*=mix(vec3(1.),vec3(.50,.54,.65),remote);
        outgoingLight*=mix(vec3(1.),dusk,eclipse);
        outgoingLight+=hue*spill*(.38+outgoingLight*1.6);
+       // Project the lamp below the road and stretch the reflected light
+       // towards the eye. Break it up with the asphalt's existing grain.
+       if(streetPos.y<.04 && ignition>.01){
+         vec3 eye=normalize(cameraPosition-streetPos);
+         vec3 path=lamp-streetPos;
+         path.y=-lamp.y-streetPos.y;
+         float align=clamp(dot(normalize(path+vec3(.00001)), -eye),0.,1.);
+         float glint=pow(align,16.)*(.34+min(.64,luma*2.));
+         outgoingLight+=hue*glint*spill*1.47;
+       }
        #include <opaque_fragment>
      `)
    }
@@ -45,6 +63,10 @@ export function streetLight(scene,sky){
  const lamp=uniforms.lamp.value
  return (g,rigs)=>{
    const s=g.super
+   const [left,right]=g.pair
+   uniforms.focusStreet.value.lerpVectors(left.p,right.p,.5)
+   const duel=1-T.MathUtils.smoothstep(left.p.distanceToSquared(right.p),5,56)
+   uniforms.focusDim.value=.27+duel*.6
    let power=0,dim=0,hue=0,scale=.44
    if(s){
      const {t,a,b,dir,type}=s
@@ -74,13 +96,21 @@ export function streetLight(scene,sky){
    }else{
      const spark=g.particles.findLast(p=>p.kind!=='dust'&&p.kind!=='dash'&&p.kind!=='evade')
      const active=g.pair.find(f=>f.rail>0)
+     const moving=g.pair.find(f=>f.act==='crossstep'||f.act==='pursue'||f.act==='dash')
      if(g.state==='outro'&&g.winner>=0){
        const winner=g.pair[g.winner]
        hue=styles[winner.id].color;lamp.copy(winner.p).addScaledVector(winner.facing,-.72)
        lamp.y+=1.42;power=.32;dim=.27;scale=.57
      }else if(spark){
-       hue=spark.color;lamp.copy(spark.p);power=.45*(1-spark.t/spark.life)**2
-       dim=power*(spark.kind==='hit'||spark.kind==='guard'?.36:1.18)
+       const linking=spark.origin?.link&&spark.kind==='hit',guard=spark.kind==='guard'
+       hue=spark.color;lamp.copy(spark.p)
+       power=(linking?.255:guard?.315:.55)*(1-spark.t/spark.life)**2
+       dim=power*(linking?.41:guard?.3:.94)
+       scale=linking?.79:.46
+     }else if(moving){
+       hue=styles[moving.id].color
+       lamp.copy(moving.p).addScaledVector(moving.facing,-.24);lamp.y+=.45
+       power=.26*Math.sin(Math.PI*moving.phase);scale=.74;dim=power*.72
      }else if(active){
        hue=styles[active.id].color;power=.19+.055*Math.sin(g.time*12)
        lamp.copy(active.p).addScaledVector(active.facing,.5);lamp.y+=1.32;scale=1.1
@@ -107,13 +137,15 @@ export function film(renderer,software){
  const image=make({depthBuffer:true,colorSpace:T.SRGBColorSpace,samples:software||navigator.maxTouchPoints?0:Math.min(4,renderer.capabilities.maxSamples)})
  const blur=make(),temp=make()
  const uniforms={src:{value:image.texture},shine:{value:blur.texture},texel:{value:new T.Vector2()},
-   angle:{value:new T.Vector2()},freeze:{value:0},drama:{value:0},accent:{value:new T.Color()},motion:{value:0},glow:{value:.125},origin:{value:new T.Vector2(.5,.5)}}
+   angle:{value:new T.Vector2()},freeze:{value:0},drama:{value:0},accent:{value:new T.Color()},motion:{value:0},glow:{value:.125},origin:{value:new T.Vector2(.5,.5)},manga:{value:0}}
+ const focus=new T.Vector3()
+ const page=new T.Color(0xdedede),hidden=[]
  const pass=body=>new T.ShaderMaterial({
    uniforms,depthTest:false,depthWrite:false,
    vertexShader:'varying vec2 pt; void main(){pt=uv;gl_Position=vec4(position.xy,0.,1.);}',
    fragmentShader:`
    varying vec2 pt; uniform sampler2D src,shine;
-   uniform vec2 texel,angle,origin; uniform float motion,glow,freeze,drama; uniform vec3 accent;
+   uniform vec2 texel,angle,origin; uniform float motion,glow,freeze,drama,manga; uniform vec3 accent;
    void main(){
      ${body}
    }`
@@ -168,7 +200,23 @@ export function film(renderer,software){
      col=mix(col,grey,drama*.55*(1.-smoothstep(.075,.58,spread)));
      col*=1.-.51*drama*smoothstep(.03,.47,edge);
    }
-   if(freeze>0.){
+   if(manga>0.){
+     // One inked exposure at the decisive hit. Sample actual scene edges so
+     // the outline follows limbs, geometry and debris through the freeze.
+     vec2 pixel=pt/texel;
+     float size=clamp(.0075/max(texel.x,texel.y),4.,11.);
+     vec2 dots=mat2(.866,.5,-.5,.866)*pixel/size;
+     float ink=length(fract(dots)-.5);
+     float value=smoothstep(.025,.25,l);
+     float tone=1.-smoothstep(.52*value,.52*value+.11,ink);
+     tone=mix(tone,1.,smoothstep(.185,.375,l));
+     vec3 dx=texture2D(src,pt+vec2(texel.x,0.)*1.3).rgb-texture2D(src,pt-vec2(texel.x,0.)*1.3).rgb;
+     vec3 dy=texture2D(src,pt+vec2(0.,texel.y)*1.3).rgb-texture2D(src,pt-vec2(0.,texel.y)*1.3).rgb;
+     float line=smoothstep(.06,.42,max(length(dx),length(dy)));
+     float paper=mix(.004,.68,tone)*(1.-.94*line);
+     paper*=1.-.6*smoothstep(.085,.42,edge);
+     col=mix(col,vec3(paper),manga);
+   }else if(freeze>0.){
      vec3 paper=mix(vec3(.004,.003,.014),accent*.54,smoothstep(.078,.119,l));
      paper=mix(paper,vec3(1.,.98,.90),smoothstep(.255,.34,l));
      col=mix(col,paper,freeze);
@@ -184,10 +232,16 @@ export function film(renderer,software){
    },
    render(scene,camera,g,light){
      const s=g.super,cast=s?.t||0
-     const accel=g.pair.some(f=>f.act==='dash'||f.act==='pursue'||f.act==='sidestep')
-     const speed=accel?.076:cast>1.91&&cast<2.2?.078:cast>1.15&&cast<1.4?.044:g.stop>0?.033:Math.min(.038,g.shake*.46)
+     const accel=g.pair.some(f=>f.act==='dash'||f.act==='pursue'||f.act==='sidestep'||f.act==='crossstep')
+     const speed=accel?.057:cast>1.91&&cast<2.2?.078:cast>1.15&&cast<1.4?.044:g.stop>0?.024:Math.min(.038,g.shake*.46)
      const f=g.finisher
-     uniforms.freeze.value=f?1-T.MathUtils.smoothstep(f.elapsed,.045,.184):0
+     uniforms.origin.value.set(.5,.5)
+     if(f){
+       focus.copy(f.point).project(camera)
+       uniforms.origin.value.set(T.MathUtils.clamp(.5+focus.x*.5,.26,.74),T.MathUtils.clamp(.5+focus.y*.5,.31,.69))
+     }
+     uniforms.manga.value=f?.special?1-T.MathUtils.smoothstep(f.elapsed,.108,.236):0
+     uniforms.freeze.value=f&&!f.special?1-T.MathUtils.smoothstep(f.elapsed,.045,.184):0
      const accent=g.notice?.age??1
      uniforms.drama.value=f?1-T.MathUtils.smoothstep(f.elapsed,f.titleAt,f.titleAt+.81):
        s?.encore ? .69*(1-T.MathUtils.smoothstep(cast,1.2,2.52)) : .55*(1-T.MathUtils.smoothstep(accent,.03,.33))
@@ -195,7 +249,22 @@ export function film(renderer,software){
      const shutter=.07*(1-T.MathUtils.smoothstep(f ? f.elapsed-f.titleAt : 0,0,.18))
      uniforms.motion.value=f?.released ? shutter : f?.special ? .014 : speed
      uniforms.glow.value=.094+Math.min(.78,light*.67)
-     renderer.setRenderTarget(image);renderer.render(scene,camera)
+     renderer.setRenderTarget(image)
+     if(f?.special&&f.elapsed<.122){
+       // Isolate the actual fighter meshes for one high-contrast panel.
+       // Keep the same camera, light and pose. No extra WebGL render pass.
+       const background=scene.background
+       scene.background=page
+       for(const obj of scene.children){
+         if(obj.isLight||obj.userData.fighter||!obj.visible)continue
+         hidden.push(obj);obj.visible=false
+       }
+       try{renderer.render(scene,camera)}
+       finally{
+         for(const obj of hidden)obj.visible=true
+         hidden.length=0;scene.background=background
+       }
+     }else renderer.render(scene,camera)
      const show=(m,target,source)=>{
        plane.material=m;uniforms.src.value=source.texture
        renderer.setRenderTarget(target);renderer.render(view,cam)

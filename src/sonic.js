@@ -108,19 +108,23 @@ export function sonicWaves(T,root,fx){
   }
   function blast(s,t,range){
     const u=clamp((t-1.25)/.7),age=clamp((t-1.95)/.7);
-    const gain=smooth(u*6)*(1-smooth((age-.12)/.68));
+    // Two consonants compress the cone into a thin line before the
+    // stressed syllable opens it out. Use the same clock as the captions.
+    const throat=(at)=>smooth((t-at+.082)/.083)*(1-smooth((t-at)/.112));
+    const stutter=throat(1.55)+throat(1.72);
+    const gain=smooth(u*6)*(1-smooth((age-.12)/.68))*(1-.25*stutter);
     if(!gain)return;
     // Compress against a guard. Otherwise the wave passes through contact
     // as the victim is carried away and the cone opens out behind them.
     const impact=1-(1-age)**3;
     const span=range*(.04+.96*u)+(s.guard?0:impact*7.7);
-    const radius=(s.guard ? .89 : 1.15)*(.16+u*.84)+impact*(s.guard ? .18 : 1.11);
+    const radius=(s.guard ? .78 : .97)*(.16+u*.84)*(1-.45*stutter)+impact*(s.guard ? .18 : 1.23);
     front.copy(mouth).addScaledVector(axis,span);
     shell.visible=true;
     shell.position.copy(mouth).lerp(front,.5);
     shell.quaternion.setFromUnitVectors(UP,axis);
     uniforms.span.value=span;uniforms.radius.value=radius;
-    uniforms.time.value=t;uniforms.power.value=gain;
+    uniforms.time.value=t;uniforms.power.value=gain*(.59+.37*impact);
     const lengthFactor=Math.min(1.9,Math.sqrt(span*.28));
     const strength=gain*Math.min(1,.3+.22*span);
     const beats=.82+.18*sin(47*t);
@@ -130,8 +134,8 @@ export function sonicWaves(T,root,fx){
     aura(front,aqua,1.6*radius,gain*.34);
     // Cadenced fronts fan out from the lips. Real planes preserve the
     // spacing and the changing elliptical silhouettes during the orbit.
-    for(let j=0;j<6;j++){
-      const k=(j/6+(t-1.25)*1.12)%1,r=.06+radius*k;
+    for(let j=0;j<5;j++){
+      const k=(j/5+(t-1.25)*1.12)%1,r=.06+radius*k;
       hub.copy(mouth).lerp(front,k);
       const alpha=strength*smooth(k*12)*smooth((1-k)*6);
       ring(hub,r,j%3?aqua:gold,(.054+.13*k)*beats,alpha,0,tau,side,vertical);

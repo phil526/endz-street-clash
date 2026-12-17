@@ -1,5 +1,6 @@
 import {comboMotion} from './combo_motion.js'
-import {ready,shuffle,shuffleWeight,strideLength,sidestep,splat,counter} from './footwork.js'
+import {ready,shuffle,shuffleWeight,strideLength,sidestep,splat,counter,pivot,crossstep,parry,breaker} from './footwork.js'
+import {grabPose} from './grab_pose.js'
 import {stagePose} from './stage_pose.js'
 
 // Pose refinements in fighter-local metres (+Z forward). The existing IK solver
@@ -42,8 +43,9 @@ function fromShoulder(p,hand,s,x,y,z,w=1) {
 
 // A buffered attack may start while the previous arm is still extended.
 // Keep its outgoing pose and blend only during anticipation, before contact.
-const transitions={run:.106,idle:.105,jump:.076,dash:.052,block:.044,
-  punch:.062,cross:.068,kick:.083,uppercut:.088,hit:.035,tumble:.052,
+const transitions={parry:.036,burst:.052,crossstep:.047,grab:.051,caught:.032,release:.071,whiff:.083,
+  run:.106,idle:.105,jump:.076,dash:.052,block:.044,
+  punch:.082,cross:.088,kick:.112,uppercut:.11,hit:.035,tumble:.052,
   sidestep:.046,splat:.064,counter:.042,skid:.069,pursue:.083,hover:.118,down:.136,win:.18}
 function track(p) {
   const {root,action,time,t}=p
@@ -55,11 +57,25 @@ function track(p) {
     histories.set(root,h)
   }
   const dt=time-h.time
-  const repeat=t<h.t-.16 && (['hit','tumble','counter','splat','punch','cross','uppercut','kick'].includes(action))
-  if(h.last.posL && (action!==h.action || p.variant!==h.variant || repeat)) {
+  const repeat=(p.attack&&p.attack!==h.attack)||
+    (t<h.t-.16&&['hit','tumble','counter','splat','punch','cross','uppercut','kick'].includes(action))
+  const changed=action!==h.action||p.variant!==h.variant||repeat
+  if(changed)h.plant=false
+  if(h.last.posL && changed) {
     save(h.source,h.last)
-    h.changed=time-min(dt,.03)
+    // A frame may skip most of the wind-up. The previous hand must
+    // never be blended in past the actual contact frame.
+    const elapsed=p.attack?t*(root.userData?.fighter?.moveTime||p.attack.length):0
+    h.changed=time-max(elapsed,min(dt,.03))
     h.blend=transitions[action]??.079
+    if(p.attack?.length)h.blend=min(h.blend,p.attack.length*p.attack.contact*.85)
+    // A shoulder roll travels a full turn. Unwind it before blending to
+    // the skid, or the fighter flips back on the recovery frames.
+    if(h.action==='tumble'){
+      h.source.lean=Math.atan2(sin(h.source.lean),cos(h.source.lean))
+      h.source.tilt=Math.atan2(sin(h.source.tilt),cos(h.source.tilt))
+      for(const toe of [h.source.toeL,h.source.toeR])toe.x=Math.atan2(sin(toe.x),cos(toe.x))
+    }
     if(action==='hit'||action==='counter')h.kickback*=-1
   }
   if(dt>0) {
@@ -79,7 +95,7 @@ function track(p) {
       }
     }
   }
-  h.time=time;h.action=action;h.variant=p.variant;h.t=t;h.pos.copy(pos)
+  h.time=time;h.action=action;h.attack=p.attack;h.variant=p.variant;h.t=t;h.pos.copy(pos)
   return h
 }
 
@@ -548,10 +564,138 @@ function flight(p) {
   p.gripR.set(-.223*p.build-.132*blast,1.406-.376*blast-.194*tuck-.036*bob,.204-.468*blast)
 }
 
+// A leading edge of a glove should reach the victim before their body
+// recoils. Delay the arms, hips and trailing foot behind the contact.
+function struck(p,reaction,air,interrupted){
+  const t=p.t,s=reaction.side<0?-1:1
+  const low=reaction.height<.9
+  const fold=!low&&(reaction.pose==='body'||reaction.height<1.23)
+  const lateral=reaction.pose==='hook'||reaction.pose==='spin'
+  const rise=reaction.pose==='rise'||reaction.pose==='uppercut'||reaction.pose==='drive'
+  const hard=interrupted?1.18:1
+  const contact=(1-ramp(.08,.432,t))*hard
+  const follow=peak(t,.018,.219,.287,.683)*hard
+  const catchStep=peak(t,.066,.295,.339,.602)
+  const returnGuard=peak(t,.291,.532,.642,.981)
+  const recover=peak(t,.496,.709,.749,1)
+  const behind=reaction.dir===-1
+  const strength=low?.13:fold?.19:lateral?.82:.37
+  const twist=s*(strength*contact+.327*follow-.17*recover)
+  // Replace the generic recoil authored into the base rig. Shin checks
+  // buckle one knee, jabs snap the chin, hooks pull across the shoulders.
+  p.hip=.895-(low?.136:fold?.081:-.019)*contact-.117*returnGuard
+  p.dx=-s*((low?.116:.048)*contact+.046*follow)
+  p.dz=-(fold?.148:.081)*contact-.085*follow+.034*recover
+  p.waist=-.466+.317*twist
+  p.turn=-.54+twist
+  p.lean=.103+(low?.125:fold?.538:rise?-.664:-.539)*contact
+  p.lean+=(fold?.231:low?.215:-.132)*follow+(fold?.193:.26)*returnGuard
+  p.roll=s*((low?.285:lateral?.333:.113)*contact+.136*follow)-.044
+  p.look=s*(lateral?.718:.175)*contact-.223*s*returnGuard
+  p.nod=.04+(low?.197:fold?.364:-.359)*contact-.144*returnGuard
+  if(behind){
+    p.lean=.13+.592*contact+.211*follow+.187*returnGuard
+    p.nod=.15+.249*contact-.101*returnGuard
+    p.dz+=.239*contact+.13*follow
+    p.look+=.374*s*follow
+  }
+  p.tilt-=.17*air*follow
+  for(const d of [1,-1]){
+    const hand=d>0?p.gripL:p.gripR,elbow=d>0?p.elbowL:p.elbowR
+    const foot=d>0?p.posL:p.posR,toe=d>0?p.toeL:p.toeR,knee=d>0?p.kneeL:p.kneeR
+    const outside=d===s
+    const catchArm=outside?1:.48
+    const flail=(low?.184:fold?.128:.339)*follow*catchArm
+    const lift=low ? (d===1 ? .413 : .068) : (d===1 ? .184 : .039)
+    const balance=(d===1?.064:-.18)*catchStep
+    foot.z+=balance+.098*air*follow
+    foot.y+=lift*catchStep+.13*air*follow
+    toe.x+=(d===1?-.415:.436)*catchStep
+    knee.x+=s*(low?.716:.294)*catchStep
+    if(low&&d>0)foot.x+=s*.228*catchStep
+    fromShoulder(p,hand,d,d*(.056+flail+.057*contact),.087-
+        (fold?.293:.101)*contact+(outside?.091:-.369)*follow-.19*returnGuard,
+        .286-.326*follow+.118*contact-.129*returnGuard)
+    elbow.x=d*(.61+flail);elbow.y=-.847;elbow.z=-.311
+  }
+}
+
+// A back roll through one shoulder on a grounded heavy. Place each joint
+// relative to the pelvis and rotate its pole with it. Leave launchers and
+// aerial slams on their own trajectories.
+function shoulderRoll(p,f){
+  const t=p.t,s=f.reaction?.side<0?-1:1
+  const whip=1-ramp(.024,.204,t)
+  const turn=ramp(.015,.798,t)
+  const a=-2*PI*turn,sy=sin(a),cy=cos(a)
+  const roll=sin(PI*turn),tuck=peak(t,.154,.346,.527,.763)
+  const brace=ramp(.574,.808,t)
+  p.hip=.861+.065*tuck-.233*brace
+  p.dz=-.086*whip+.089*brace
+  p.dx=-.083*s*roll
+  p.lean=a-.528*whip+.355*tuck+.48*brace
+  p.waist=-.375+.326*roll
+  p.tilt=a-.166*tuck
+  p.turn=-.54+s*(.568*whip+.931*tuck)-.14*brace
+  p.roll=s*(.239*whip+.457*roll)-.28*brace
+  p.look=-.211*s*whip
+  p.nod=-.314*whip+.354*tuck-.217*brace
+  for(const d of [1,-1]){
+    const arm=d===1?p.gripL:p.gripR,elbow=d===1?p.elbowL:p.elbowR
+    const leg=d===1?p.posL:p.posR,knee=d===1?p.kneeL:p.kneeR,toe=d===1?p.toeL:p.toeR
+    const front=d===1
+    const y=(front?-.682:-.741)+(front?.575:.436)*tuck
+    const z=(front?.391:-.124)+(front?.115:.627)*tuck
+    leg.set(d*(.236+.069*roll),p.hip+y*cy-z*sy,p.dz+z*cy+y*sy)
+    at(leg,front?.263:-.313,front?.11:.185,front?.522:-.407,brace)
+    toe.set(a+.457*tuck+(front?-.141:.363)*brace,d*.312,0)
+    knee.set(d*.301,-sy,cy)
+    const up=(front?.539:.278)+.083*d*tuck
+    const out=(front?.261:-.172)+.493*tuck
+    arm.set(d*(.491-.227*tuck),p.hip+up*cy-out*sy,p.dz+out*cy+up*sy)
+    at(arm,front?.441:-.569,front?.835:.152,front?.445:-.28,brace)
+    elbow.set(d*.76,-cy,-sy)
+  }
+}
+
+// Capture the shoe in world space for the duration of the push, including
+// when an opponent's sidestep changes the attack line. Release at toe-off.
+function plantFoot(p,h){
+  const a=p.attack
+  if(!a?.keys||a.airborne||p.root.position.y>.001||p.id===5||
+    (p.id===0&&a.keys.length===5))return
+  const {root,t}=p,contact=a.contact
+  const k=contact*(p.action==='kick'?.32:.48)
+  if(t<k)return
+  const pos=root.position,scale=root.scale.x
+  const yaw=root.rotation.y,c=cos(yaw),s=sin(yaw)
+  const shoe=p.posL
+  if(!h.plant){
+    h.plant=true
+    h.footX=pos.x+scale*(shoe.x*c+shoe.z*s)
+    h.footZ=pos.z+scale*(shoe.z*c-shoe.x*s)
+  }
+  const off=a.finisher==='launch'?contact-.084:contact+.098
+  const w=1-ramp(off,off+.178,t)
+  if(!w)return
+  const x=(h.footX-pos.x)/scale,z=(h.footZ-pos.z)/scale
+  const dx=x*c-z*s-shoe.x,dz=x*s+z*c-shoe.z
+  const reachable=min(1,.31/max(.001,Math.hypot(dx,dz)))
+  shoe.x+=dx*w*reachable;shoe.z+=dz*w*reachable
+  shoe.y=mix(shoe.y,.1,w*ramp(0,k,t))
+  // Bend the support knee before the IK chain runs out of length.
+  const anchorX=p.dx+.107*p.build*cos(p.waist)
+  const anchorZ=p.dz-.107*p.build*sin(p.waist)
+  const reach2=(shoe.x-anchorX)**2+(shoe.z-anchorZ)**2
+  const maxHeight=shoe.y+Math.sqrt(max(.28,.925**2-reach2))
+  p.hip-=min(.082,max(0,p.hip-maxHeight))*w
+}
+
 const tools={peak,at,fromShoulder}
 
 export function animateRig(p) {
-  const h=track(p)
+  const h=track(p),f=p.root.userData?.fighter
+  const reaction=f?.act===p.action?f.reaction:null
   const {action,time,t}=p,air=ramp(0,.38,p.root.position.y)
   switch(action) {
     case 'idle':ready(p);break
@@ -561,15 +705,26 @@ export function animateRig(p) {
       if(weight>0)shuffle(p,h,weight)
       break
     }
-    case 'sidestep':sidestep(p);break
-    case 'counter':counter(p,h.kickback,air);break
+    case 'sidestep':sidestep(p);pivot(p,f);break
+    case 'grab':case 'caught':case 'release':case 'whiff':grabPose(p);break
+    case 'parry':parry(p,f);break
+    case 'burst':breaker(p,air);break
+    case 'crossstep':crossstep(p,f);break
+    case 'counter':reaction?struck(p,reaction,air,true):counter(p,h.kickback,air);break
     case 'splat':splat(p);break
     case 'dash':dash(p,h);break
     case 'jump':case 'air':jump(p);break
     case 'punch':case 'cross':case 'kick':case 'uppercut':
       strike(p,air);comboMotion(p,air,tools);break
-    case 'hit':recoil(p,h,air);break
-    case 'tumble':tumble(p);break
+    case 'hit':reaction?struck(p,reaction,air,false):recoil(p,h,air);break
+    case 'tumble':
+      // Keep the slam horizontal until pavement contact takes over the pose.
+      if(reaction?.pose==='grab'&&f.falling&&(f.thrower===3||f.thrower===4)){
+        grabPose(p);break
+      }
+      if(f?.falling&&f.wallSource&&!f.wall)shoulderRoll(p,f)
+      else tumble(p)
+      break
     case 'skid':skid(p);break
     case 'pursue':case 'hover':flight(p);break
     case 'sonic':sonic(p,air);break
@@ -588,10 +743,11 @@ export function animateRig(p) {
   }
   stagePose(p)
   if(h.blend>0 && time-h.changed<h.blend) {
-    const snap=action==='counter' ? .74 : action==='hit' ? .64 : action==='tumble'||action==='splat' ? .59 : 0
+    const snap=action==='parry'? .78 : action==='counter' ? .74 : action==='hit' ? .64 : action==='tumble'||action==='splat' ? .59 : 0
     const fade=(1-snap)*(1-ramp(0,h.blend,time-h.changed))
     blend(p,h.source,fade)
   }
+  plantFoot(p,h)
   save(h.last,p)
   return p
 }

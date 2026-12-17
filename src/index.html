@@ -98,6 +98,10 @@
 <section id="hud" class="screen" hidden aria-label="Fight">
 <div id="status"></div>
 <div id="clock"><strong>60</strong><small>ROUND 1</small></div>
+<div id="response" hidden>
+  <span id="breakCue"><b>Break combo</b><kbd class="keyWord">L + Shift</kbd><kbd class="padOnly">LT + B</kbd><kbd class="touchWord">Guard + Dash</kbd></span>
+  <span id="escapeCue"><b>Escape throw</b><kbd class="keyWord">L + J</kbd><kbd class="padOnly">LT + X</kbd><kbd class="touchWord">Guard + Punch</kbd></span>
+</div>
 <div id="combo"></div>
 <div id="rivalCombo"></div>
 <button id="drill" data-go="drill" title="Next training drill (C)" aria-label="Next training drill" hidden></button>
@@ -146,7 +150,12 @@
     </div>
   </article>
   <article class="reference">
-    <h3>Basics <small>First to two rounds wins</small></h3>
+    <nav class="guidePages" aria-label="Controls pages">
+      <button data-go="page" data-id="0" aria-controls="basicMoves" aria-pressed="true">Basics</button>
+      <button data-go="page" data-id="1" aria-controls="combatMoves" aria-pressed="false">Close combat</button>
+      <kbd class="keyWord" title="Change controls page">↑ ↓</kbd><kbd class="padKey face Y" title="Change controls page">Y</kbd>
+    </nav>
+    <div id="basicMoves">
     <div class="bindings">
       <div><kbd>WASD</kbd><kbd class="padKey">LS</kbd> <strong>Move<span class="padOnly"> / D-pad</span></strong></div>
       <div><kbd>J</kbd><kbd class="padKey face X">X</kbd> <strong>Punch</strong></div>
@@ -165,7 +174,7 @@
       <div><kbd>Punch</kbd> Light hit</div>
       <div><kbd>Kick</kbd> Heavy hit</div>
     </div>
-    <p>Up close, <span class="keyWord">press W or S + Shift</span><span class="touchWord">hold up or down + Dash</span><span class="padOnly">hold up or down + B</span> to sidestep. Clean punches and kicks restore pale HP.</p>
+    <p>First to two rounds wins. Clean strikes restore pale HP. See Close combat for parries, throws and combo breaks.</p>
     <h3>Specials <svg><use href="#bolt"/></svg><small>Full blue bar</small></h3>
     <div class="supers">
       <div data-special="rush"><kbd class="keyWord">U</kbd><kbd class="padKey">LB</kbd><kbd class="touchWord"></kbd><b></b><span></span></div>
@@ -173,6 +182,31 @@
       <div data-special="crossfire"><kbd class="keyWord">O</kbd><kbd class="padKey">RT</kbd><kbd class="touchWord"></kbd><b id="specialName"></b><span id="specialTip"></span></div>
     </div>
     <p><b id="boost"></b> boosts damage for 6s. At 25 HP or less, use <b id="lastMove"></b> with any meter for one Encore per round.</p>
+    </div>
+    <div id="combatMoves" hidden>
+      <h3>Defence <small>Time your response</small></h3>
+      <dl>
+        <dt><kbd class="keyWord">L</kbd><kbd class="padKey">LT</kbd><kbd class="touchWord">Guard</kbd></dt>
+        <dd><b>Parry</b> Tap just before a strike lands.</dd>
+        <dt><kbd class="keyWord">L + J</kbd><kbd class="padKey">LT + X</kbd><kbd class="touchWord">Guard + Punch</kbd></dt>
+        <dd><b id="throwName"></b> Throw up close. Use the same input to escape.</dd>
+        <dt><kbd class="keyWord">L + Shift</kbd><kbd class="padKey">LT + B</kbd><kbd class="touchWord">Guard + Dash</kbd></dt>
+        <dd><b>Break</b> Escape a combo after two hits. Costs half the blue bar.</dd>
+      </dl>
+      <h3>Footwork <small>Stay on the attack</small></h3>
+      <dl>
+        <dt><kbd class="keyWord">↑ or ↓ + Shift</kbd><kbd class="padKey">↑ or ↓ + B</kbd><kbd class="touchWord">↑ or ↓ + Dash</kbd></dt>
+        <dd><b>Sidestep</b> Slip past a straight strike. Hooks and spins can catch you.</dd>
+        <dt><kbd class="keyWord">Fwd + Shift</kbd><kbd class="padKey">Fwd + B</kbd><kbd class="touchWord">Fwd + Dash</kbd></dt>
+        <dd><b>Switch</b> Dash towards a close rival to cross to the other side.</dd>
+        <dt><kbd class="keyWord">Shift</kbd><kbd class="padKey face B">B</kbd><kbd class="touchWord">Dash</kbd></dt>
+        <dd><b>Step cancel</b> Sidestep or switch after hit 2 or 4 to keep the string.</dd>
+        <dt><kbd>↑ or ↓</kbd></dt>
+        <dd><b>Aim</b> Hold on hit 6 to angle your launch or heavy.</dd>
+        <dt><kbd class="keyWord">J</kbd><kbd class="padKey face X">X</kbd><kbd class="touchWord">Punch</kbd></dt>
+        <dd><b>Relaunch</b> After a heavy wall hit, punch to send your rival back up.</dd>
+      </dl>
+    </div>
   </article>
 </div>
 </section>

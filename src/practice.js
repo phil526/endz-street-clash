@@ -1,30 +1,33 @@
 import {styles,setupHits} from './combos.js'
 import {kits} from './moves.js'
 
-// The display follows confirmed hits, so a blocked or missed input will
-// never advance a drill. The selected drill has no effect on combat.
-const targets=['air','alt','ground','remix','step','encore']
+// Advance only on a confirmed hit or a successful technique.
+const drills={
+ step:{keys:'DJ',name:'Sidestep'},encore:{keys:'O',name:'Encore · 25 HP'},
+ parry:{keys:'L',name:'Parry'},break:{keys:'B',name:'Combo break'}
+}
+const targets=['air','alt','ground','remix',...Object.keys(drills)]
 export function trainingGuide(el){
  let style,signature,index,caps,ground,air,mode
  function show(){
    const target=targets[index]
-   mode=target==='step'||target==='encore'?target:null
+   mode=drills[target]?target:null
    air=target==='air'||target==='alt'?style[target]:''
-   ground=mode==='step'?'DJ':mode==='encore'?'O':air?style.launch:style[target]
+   ground=mode?drills[mode].keys:air?style.launch:style[target]
    const group=(name,keys,phase)=>{
      const items=Array.from(keys,(key,i)=>{
-       const touch={J:'Punch',K:'Kick',' ':'Jump',D:'↑ or ↓ + Dash',O:signature}[key]
-       const pad={J:'X',K:'Y',' ':'A',D:'B',O:'RT'}[key]
-       const button='<kbd class="padKey'+(pad==='RT'?'':' face '+pad)+'">'+pad+'</kbd>'
+       const touch={J:'Punch',K:'Kick',' ':'Jump',D:'↑ or ↓ + Dash',O:signature,L:'Guard',B:'Guard + Dash'}[key]
+       const pad={J:'X',K:'Y',' ':'A',D:'B',O:'RT',L:'LT',B:'B'}[key]
+       const button='<kbd class="padKey'+(pad.length>1?'':' face '+pad)+'">'+pad+'</kbd>'
        const finisher=i===setupHits
-       return '<i'+(finisher?' class="finisher"':'')+'><span>'+({' ':'Space',D:'↑ or ↓ + Shift'}[key]||key)+'</span><em>'+touch+'</em>'+
-         (key==='D'?'<u class="padOnly">↑ or ↓ + </u>':'')+button+'</i>'
+       return '<i'+(finisher?' class="finisher"':'')+'><span>'+({' ':'Space',D:'↑ or ↓ + Shift',B:'L + Shift'}[key]||key)+'</span><em>'+touch+'</em>'+
+         (key==='D'?'<u class="padOnly">↑ or ↓ + </u>':key==='B'?'<u class="padOnly">LT + </u>':'')+button+'</i>'
      })
      return '<span class="drillPart '+phase+'"><b>'+name+'</b>'+items.join('')+'</span>'
    }
    el.style.setProperty('--accent',style.color)
    el.classList.toggle('dual',!!air)
-   const title=mode==='step'?'Sidestep':mode==='encore'?'Encore · 25 HP':air?'Launch':target==='remix'?style.remixName:'Heavy'
+   const title=mode?drills[mode].name:air?'Launch':target==='remix'?style.remixName:'Heavy'
    el.innerHTML=group(title,ground,'floor')+
      (air?group('Chase',' ','chase')+group(target==='alt'?'Air heavy':'Air slam',air,'sky'):'')+
      '<span class="drillNext"><strong>C</strong><kbd class="padKey system"><svg aria-hidden="true"><use href="#viewIcon"/></svg>View</kbd> '+(index+1)+'/'+targets.length+' <svg><use href="#chev"/></svg></span>'
@@ -37,7 +40,7 @@ export function trainingGuide(el){
    style=styles[id];signature=kits[id].crossfire.short;index=0;show()
  }
  function cycle(game){
-   if(game.super)return
+   if(game.super||game.grab)return
    const previous=mode
    index=(index+1)%targets.length;show()
    if(mode||previous)game.exerciseStart(mode)
@@ -48,7 +51,17 @@ export function trainingGuide(el){
    const current=connected?f.attack.keys.slice(0,f.connected?undefined:-1):f.chain
    const airborne=connected?f.attack.airborne:f.chainAir
    let count=0
-   if(mode==='step'){
+   if(mode==='parry'||mode==='break'){
+     const drill=game.exercise
+     if(!drill)return
+     const parry=mode==='parry'
+     count=(parry?drill.parried:drill.broken)?1:0
+     const title=parry?
+       count?'Parried!':drill.age<1.51?'Parry · Wait':drill.age<1.78?'Parry · Tap now!':'Parry · Try again':
+       count?'Combo broken!':game.canBreak(f,game.pair[1])?'Break now!':drill.age<2.8?'Break · Wait for 2 hits':'Break · Try again'
+     const heading=el.querySelector('b')
+     if(heading.textContent!==title)heading.textContent=title
+   }else if(mode==='step'){
      const drill=game.exercise
      count=drill.punished?2:drill.slipped?1:0
      const title=count===2?'Punish!':count&&game.pair[1].exposed?'Strike!':drill.age<1.48?'Sidestep':drill.age<1.77?'Step now!':'Try again'

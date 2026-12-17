@@ -139,15 +139,29 @@ export function sidestep(p){
   p.lean+=.311*low-.083*brake;p.nod-=.395*low
   p.look+=s*.122*slip
   // The lead foot leaves first, the trailing leg pushes, then catches up.
-  // Subtract the same eased 1.22 m travel used by the sidestep action so
-  // the planted shoe stays on its mark even on slower animation frames.
-  const distance=s*1.22/p.root.scale.x,move=ease(t,0,.86)
+  // Project start and finish shoe positions onto the circular path in
+  // flow.js. Interpolate each foot independently in the original frame,
+  // then rotate back into the local frame for the IK solver.
+  const path=p.root.userData?.fighter?.path,scale=p.root.scale.x
+  const distance=s*1.22/scale,move=ease(t,0,.87)
+  const angle=path?.angle||0,cu=cos(angle*move),su=sin(angle*move)
   for(const side of [1,-1]){
     const ankle=side>0?p.posL:p.posR,toe=side>0?p.toeL:p.toeR
     const knee=side>0?p.kneeL:p.kneeR,lead=s===side
     const step=lead?ease(t,.018,.55):ease(t,.285,.855)
     const lift=sin(PI*step)
-    ankle.x+=distance*(step-move)
+    if(path){
+      const x=ankle.x*scale,z=ankle.z*scale
+      const ex=x*cos(angle)+(z-path.end)*sin(angle)
+      const ez=(z-path.end)*cos(angle)-x*sin(angle)
+      const ax=mix(x,ex,step),az=mix(z-path.radius,ez,step)
+      const offset=mix(path.radius,path.end,move)
+      const localX=(ax*cu-az*su)/scale
+      const localZ=(az*cu+ax*su+offset)/scale
+      ankle.x=max(-.671,min(.671,localX))
+      ankle.z=max(-.62,min(.62,localZ))
+      toe.y+=angle*(step-move)
+    }else ankle.x+=distance*(step-move)
     ankle.y+=(lead?.149:.179)*lift
     toe.x+=(lead?.118:.511)*lift
     toe.y+=s*(lead?.349:.194)*low
@@ -210,5 +224,100 @@ export function counter(p,side,air){
     grip.z+=.123*whip-.581*flail-.105*fold
     const elbow=s>0?p.elbowL:p.elbowR
     elbow.x+=s*.379*flail
+  }
+}
+
+// On the second half of a slip the hips turn first. The outside shoe
+// brakes while the inside knee follows the new line of attack.
+export function pivot(p,f) {
+  const {t,id}=p,side=f?.stepSide||p.variant||1
+  const reach=peak(t,.23,.54,.68,.99),turn=peak(t,.33,.69,.82,1)
+  const low=peak(t,.07,.39,.5,.81),weight=id===3?1.22:id===2?.78:1
+  p.waist+=side*(.54*reach-.26*turn)
+  p.turn+=side*(.29*low-.42*turn)
+  p.lean+=.137*low*weight
+  p.hip-=.061*low*weight
+  p.nod-=.153*low;p.look-=.21*side*turn
+  p.dz+=.112*reach
+  const post=side>0?p.posL:p.posR,trail=side>0?p.posR:p.posL
+  post.z+=.106*reach
+  trail.z-=.133*reach
+  const lead=side>0?p.toeL:p.toeR
+  lead.y-=.56*side*turn
+  const hand=side>0?p.gripL:p.gripR
+  hand.z+=.16*turn;hand.y-=.12*turn
+}
+
+// Keep the centre of mass close to the pavement on a switch. The rear arm
+// stays extended during the pass and whips back into guard on the plant.
+export function crossstep(p,f){
+  const {t,id}=p,side=f?.stepSide||1
+  const dash=peak(t,.01,.21,.58,.86),turn=peak(t,.39,.68,.78,.98)
+  const stop=peak(t,.61,.8,.85,1),high=id===3||id===2
+  const swing=Math.sin(2*PI*t)
+  p.hip-=(high?.18:.264)*dash+.185*stop
+  p.lean+=(high?.54:.782)*dash-.23*stop
+  p.nod-=.685*dash-.138*stop
+  p.roll-=side*(.346*dash-.21*stop)
+  p.turn+=side*(.416*dash-.84*turn)
+  p.waist+=side*(.66*dash-.55*turn)
+  p.look+=side*.43*turn
+  p.dz+=.131*dash-.092*stop
+  p.dx+=side*.099*dash
+  for(const s of [1,-1]){
+    const foot=s>0?p.posL:p.posR,knee=s>0?p.kneeL:p.kneeR
+    const toe=s>0?p.toeL:p.toeR,arm=s>0?p.gripL:p.gripR
+    const sweep=s*side*swing,trail=s===side
+    foot.z=mix(foot.z,.61*sweep,dash)
+    foot.y+=dash*(.139-.092*sweep)
+    toe.x+=dash*(.469-.397*sweep);toe.y-=.61*turn*side
+    knee.x-=.538*turn*side
+    arm.x=mix(arm.x,s*(trail?.51:.26)*p.build,dash)
+    arm.y=mix(arm.y,p.hip+(trail?.21:.406),dash)
+    arm.z=mix(arm.z,trail?-.285:.851,dash)
+    arm.x+=s*.183*turn
+    arm.z+=.24*turn
+  }
+  guard(p,peak(t,.69,.882,.907,1),.07,0,.58)
+}
+
+// The palm crosses the attack line, catches, then guides the blow past
+// the temple. The opposite hand chambers for the player's reply.
+export function parry(p,f){
+  const t=p.t,s=f?.reaction?.side<0?-1:1
+  const tap=1-ease(t,.09,.48),roll=peak(t,.01,.42,.61,.964),stay=1-ease(t,.49,1)
+  const arm=s>0?p.gripL:p.gripR,elbow=s>0?p.elbowL:p.elbowR
+  p.turn+=s*(-.372*tap+.83*roll)
+  p.waist+=s*(-.221*tap+.46*roll)
+  p.roll+=s*(.15*tap+.243*roll)
+  p.dx-=s*.115*stay;p.dz-=.09*roll
+  p.lean-=.244*tap-.153*roll;p.nod+=.139*tap-.119*roll
+  p.hip-=.123*stay;p.posR.z-=.137*stay
+  p.posL.x+=.104*roll;p.toeR.y-=s*.48*roll
+  guard(p,stay,-.038,0,.45)
+  arm.x=mix(arm.x,s*(.084*tap+.625*roll)*p.build,stay)
+  arm.y=mix(arm.y,p.hip+.727+.086*roll,stay)
+  arm.z=mix(arm.z,.603*tap+.332*roll,stay)
+  elbow.x=s*.84;elbow.y=-.52;elbow.z=.165
+}
+
+export function breaker(p,air){
+  const t=p.t,compress=1-ease(t,.114,.304)
+  const pop=peak(t,.121,.292,.493,.94),brace=peak(t,.42,.691,.73,.98)
+  p.hip+=.088*pop-.201*compress-.186*brace
+  p.turn+=.53*pop;p.waist+=.326*pop
+  p.lean+=.49*compress-.416*pop+.214*brace
+  p.nod-=.12*compress+.086*pop
+  p.dz-=.086*pop
+  for(const s of [1,-1]){
+    const arm=s>0?p.gripL:p.gripR,elbow=s>0?p.elbowL:p.elbowR
+    const foot=s>0?p.posL:p.posR,toe=s>0?p.toeL:p.toeR
+    arm.x+=s*(.652*pop-.285*compress+.216*brace)
+    arm.y+=s*(.116*pop+.103*compress)-.184*brace
+    arm.z+=.11*compress-.415*pop
+    elbow.x+=s*.49*pop
+    foot.x+=s*.134*(pop+brace)
+    foot.y+=.082*pop+air*(.345+.14*s)
+    toe.x+=air*.517
   }
 }

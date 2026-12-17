@@ -123,6 +123,22 @@ export function fighterCue(id, name, move, emit) {
   if (!track || move==='sonic') return;
   const {voice, level, bpm} = track, step = 15/bpm;
   const note = (n, at, vol, gate, pan=0) => emit(voice,at,vol*level,tune(n),gate,pan);
+  // The call to break a grip ends before the escape window closes. Each
+  // fighter keeps their own instrument, including the bass under Big Narstie.
+  if (name==='throw') {
+    note(id===3 ? -5 : 0,.018,.61,.18);
+    return;
+  }
+  if (name==='break') {
+    note(12,.05,.59,step,-.31);
+    note(0,.05+step,.71,step*1.76,.31);
+    return;
+  }
+  if (name==='relaunch') {
+    note(7,.013,.48,step,-.26);
+    note(12,.013+step*.75,.6,step*1.53,.28);
+    return;
+  }
   if (name==='combo') {
     // Keep the bass underneath Giggs's existing Mmm / Uh on clean finishes.
     comboNotes[move]?.forEach((n,i)=>{

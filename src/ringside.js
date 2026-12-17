@@ -6,7 +6,13 @@ const labels={
  evade:['SIDESTEP','#4becff'],
  clash:['CLASH','#fff9db'],
  punish:['PUNISH','#ffc116'],
- splat:['WALL HIT','#ffab23']
+ splat:['WALL HIT','#ffab23'],
+ parry:['PARRY','#74f6ff'],
+ break:['COMBO BREAK','#79dfff'],
+ switch:['SIDE SWITCH','#58ffbb'],
+ escape:['ESCAPE','#51ffc7'],
+ throw:['THROW','#ffaa52'],
+ relaunch:['RELAUNCH','#ffdd4d']
 }
 function pane(c,tint,x,y,w,h){
  c.beginPath()
@@ -104,6 +110,7 @@ export function feedback(c,g,w,h){
  const message=g.notice
  if(g.state!=='live'||!message||g.finisher||g.super)return
  const {hero,age,type}=message
+ if(!labels[type])return
  const [title,accent]=labels[type]
  const small=w<h,other=hero!==g.pair[0],sign=other?-1:1
  const offset=1-clamp(age/.123)

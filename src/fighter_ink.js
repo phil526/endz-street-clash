@@ -108,8 +108,11 @@ const shading = `
     float textile=clamp(gloss.y,0.,1.);
     float shine=gloss.x;
     // An indigo shadow plane, warm hard sun, bounce from the pavement.
-    vec3 light=mix(vec3(.32,.245,.46),vec3(.91,.845,.924),band(-.142,key));
-    light+=band(.446,key)*vec3(.36,.321,.176);
+    vec3 light=mix(vec3(.23,.187,.36),vec3(.935,.846,.875),band(-.115,key));
+    // Split the cool core shadow from the lighter bounce. Near-black
+    // costumes keep a separate ink edge even against an unlit shop.
+    light+=band(-.61,key)*vec3(.057,.065,.11);
+    light+=band(.446,key)*vec3(.37,.32,.163);
     light+=band(.83,key)*vec3(.079,.054,.01);
     light+=vec3(.15,.068,.035)*bounce;
     vec3 rgb=base*light;
@@ -118,9 +121,15 @@ const shading = `
     float bright=band(.90,glow)*.32+band(.979,glow)*.5+band(.992,glow)*.48;
     float side=band(.825,dot(n,normalize(view+vec3(.6,.4,-1.))));
     rgb+=(vec3(1.,.85,.66)*bright+vec3(.43,.51,.74)*side*.22)*shine;
-    vec3 rimCol=mix(vec3(.10,.25,.54),vec3(1.,.603,.247),band(.09,key));
-    float edge=(1.-band(.26,facing))*.09+(1.-band(.123,facing))*.26;
-    rgb+=rimCol*edge*clamp(.61+n.y*.64,.14,1.);
+    // Broad cool reflected light opposite the sun. Reserve the hard line
+    // for the outside contour. Keep the flatter ink around lips and eyes.
+    float back=dot(n,normalize(vec3(.74,.25,-.52)));
+    vec3 rimCol=mix(vec3(.11,.345,.82),vec3(1.,.61,.209),band(.03,key));
+    float edge=(1.-band(.29,facing))*.157+(1.-band(.139,facing))*.44;
+    float cloth=clamp(textile+.28,.46,1.);
+    rgb+=rimCol*edge*clamp(.68+n.y*.52,.18,1.)*cloth;
+    rgb+=vec3(.023,.045,.112)*band(.46,back)*cloth*(1.-facing);
+    rgb+=vec3(.022,.012,.006)*band(.78,n.y)*cloth;
     rgb+=vec3(.012,.016,.039)*max(0.,n.y)*(1.-facing);
     #ifdef FACE
       // A small cool catch light above the eye line keeps a strong silhouette
@@ -165,7 +174,10 @@ const shading = `
         rgb+=boost*eye*vec3(1.,.71,.136)*smoothstep(.011,.024,o.x)*(1.-smoothstep(.053,.078,o.x));
       #endif
     }
-    gl_FragColor=vec4(mix(rgb,vec3(1.,.88,.63),flash),1.);
+    // Localise the hit flash. Retain the shadow on the far side so the
+    // defender's turn remains legible through an entire string.
+    float flashMask=min(1.,.19+.7*falloff+.21*max(facingStrike,0.));
+    gl_FragColor=vec4(mix(rgb,vec3(1.,.88,.63),flash*flashMask),1.);
     #include <colorspace_fragment>
   }`;
 

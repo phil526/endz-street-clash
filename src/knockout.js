@@ -31,8 +31,16 @@ export function lastShot(f,origin,aim,aspect,right){
  if(winnerShot(f))return winnerCamera(hero,origin,aim,aspect,release-.84)
  if(type==='fall'){
    const sign=point.x>0?-1:1
-   aim.copy(point);aim.y+=1.55+3.6*k
-   origin.copy(aim).add(V(sign*(11.8+4.9*k)*fit,3.4+8.6*k,5.1-8.5*k))
+   const open=ease(.09,.61,t),lens=3.1+.79*p.distanceTo(q)
+   aim.copy(p).lerp(q,.5);aim.y+=1.02
+   aim.lerp(point.clone().add(V(0,1.55+3.6*k,0)),open)
+   origin.copy(aim).addScaledVector(V(-dir.z,0,dir.x),lens*fit);origin.y+=.45
+   const wide=aim.clone().add(V(sign*(11.8+4.9*k)*fit,3.4+8.6*k,5.1-8.5*k))
+   // Avoid interpolating through the performers on a reverse-angle lift.
+   if(wide.clone().sub(aim).dot(origin.clone().sub(aim))<0){
+     wide.x=2*aim.x-wide.x;wide.z=2*aim.z-wide.z
+   }
+   origin.lerp(wide,open)
    return [56+5*k,-.12+.20*k]
  }
  if(type==='crossfire'){
@@ -67,12 +75,13 @@ export function lastShot(f,origin,aim,aspect,right){
 
 // The canvas pass follows the contact in screen space. The ink, glints
 // and lettering keep their proportions on both wide and portrait displays.
-export function drawFinish(c,f,move,project){
+export function drawFinish(c,f,move,project,cast){
  const {type,special,point,elapsed:t,titleAt}=f
  const w=c.canvas.width,h=c.canvas.height,u=Math.min(w,h),col=styles[f.hero.id].color,rim=trim[type]
  const time=t-titleAt
  const [x,y]=project(point)
- const black='#09081a'
+ const print=special&&t<.154
+ const black=print?'#030303':'#09081a'
  function shape(col,points){
    c.fillStyle=col;c.beginPath()
    for(let j=0;j<points.length;j+=2)c.lineTo(points[j],points[j+1])
@@ -83,9 +92,30 @@ export function drawFinish(c,f,move,project){
  c.fillStyle='#070613'
  const bars=h*(special?.073:.047)*widescreen
  c.fillRect(0,0,w,bars);c.fillRect(0,h-bars,w,bars)
- c.fillStyle=col;c.globalAlpha=.82*widescreen
+ c.fillStyle=print?'#fff':col;c.globalAlpha=.82*widescreen
  c.fillRect(0,bars,w,.0025*u);c.fillRect(0,h-bars,w,-.0025*u)
  c.globalAlpha=1
+ if(print){
+   // Redraw the force of the blow in pen while the neon shell is off.
+   // The shout originates at the rig's moving jaw even on an aerial KO.
+   const voice=type==='sonic',lift=type==='fall'
+   const source=voice&&cast?.mouth?cast.mouth.getWorldPosition(V()):
+     lift?point.clone().setY(Math.max(0,point.y-1.32)):
+     f.hero.p.clone().addScaledVector(f.dir,.45).add(V(0,1.05,0))
+   const [sx,sy]=project(source),span=Math.hypot(x-sx,y-sy)
+   c.save();c.translate(sx,sy);c.rotate(Math.atan2(y-sy,x-sx))
+   for(let i=-5;i<6;i++){
+     const h=u*(voice?.018:.013)*i,k=rnd(i+8)
+     const peak=span*(.48+.35*k)
+     shape(black,[span*.032,0,peak,h,span,.6*h,peak,h+u*(.004+k*.01)])
+   }
+   if(voice)for(let i=1;i<5;i++){
+     const r=Math.min(span*.31,u*.158)*i/4
+     c.beginPath();c.strokeStyle=black;c.lineWidth=u*.005
+     c.ellipse(span*i*.2,0,.29*r,r,0,0,TAU);c.stroke()
+   }
+   c.restore()
+ }
  if(time<.1){
    c.save();c.translate(x,y)
    const flare=1-ease(.025,.53,t),edge=(.13+.47*flare+.22*ease(-.35,-.09,time))*(1-ease(0,.1,time))
@@ -93,14 +123,14 @@ export function drawFinish(c,f,move,project){
      c.rotate(2.4)
      const len=(w+h),gap=u*(.31+.42*rnd(i+33)-flare*.135+.045*Math.sin(i+t*5))
      c.globalAlpha=edge*(.3+rnd(i)*.7)
-     shape(i%5?i%2?'#fcf9e5':black:col,[gap,0,len,-u*(.012+rnd(i)*.12),len,.012*u])
+     shape(print?(i%3?black:'#fff'):i%5?i%2?'#fcf9e5':black:col,[gap,0,len,-u*(.012+rnd(i)*.12),len,.012*u])
    }
    c.globalAlpha=.9*flare
    for(let i=0;i<34;i++){
      c.rotate(2.37)
      const r=u*(.04+t*(.84+.85*rnd(i)))
      const size=u*(.01+rnd(i+9)*.025)*(1-.6*t)
-     shape(i%4?col:'#ffffff',[r,0,r+size,size*.36,r+size*(2+rnd(i)*4),0,r+size,-size*.42])
+     shape(i%4?(print?black:col):'#ffffff',[r,0,r+size,size*.36,r+size*(2+rnd(i)*4),0,r+size,-size*.42])
    }
    c.restore()
  }

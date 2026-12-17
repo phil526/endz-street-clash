@@ -159,6 +159,44 @@ const instruments = {
       return Math.sin(p)+.46*Math.sin(2.008*p);
     });
   }],
+  // A dry click and a pair of closely detuned chimes. The high ring marks a
+  // perfect guard even on speakers that lose the bass of a regular block.
+  deflect: [.44, (layer, thump, hiss) => {
+    thump(0,.084,.69,60,2920,530,.003);
+    hiss(0,.062,1.37,.0005,56,1560,10000,.24);
+    for (const [f,v] of [[1046,.32],[1055,.24],[1568,.22],[3150,.15],[4280,.06]]) {
+      layer(.004,.43,v,.002,8+f*.001,t=>Math.sin(TAU*f*(t+.002*(1-Math.exp(-98*t)))));
+    }
+    hiss(.028,.23,.47,.04,8,430,3100,.11);
+  }],
+  // A grip sounds like a double snap of cloth. It fits inside the escape
+  // window so a successful release never leaves a rumbling throw behind.
+  grip: [.219, (_, thump, hiss) => {
+    hiss(0,.109,1.32,.005,29,280,5300,.23);
+    thump(.003,.146,.94,25,349,106,.012);
+    hiss(.049,.129,1.25,.002,25,530,7210,.14);
+    thump(.053,.166,.51,22,243,77,.014);
+    hiss(.094,.122,1.06,.034,8,190,1550,2.65);
+  }],
+  // A rising whistle peels away from the initial hit as the rival lifts.
+  rebound: [.38, (layer, thump, hiss) => {
+    thump(0,.146,.76,22,399,103,.012);
+    hiss(.008,.35,1.15,.064,5.4,186,1630,4.3);
+    for(const f of [174.61,261.63,349.23]){
+      layer(.005,.37,.23,.019,7.5,t=>Math.sin(TAU*f*(t+6*t*t)));
+    }
+  }],
+  // Short suction, then a pressure front and a descending buzz. This
+  // two-part sound signals a meter break.
+  rupture: [.53, (layer, thump, hiss) => {
+    hiss(0,.05,1.52,.046,.04,310,1630,5.5);
+    hiss(.048,.215,1.25,.0006,16,210,9300,.12);
+    thump(.05,.47,1.13,8.45,350,48,.019);
+    layer(.05,.47,.54,.003,7.22,t=>{
+      const p=TAU*(87.307*t+13*(1-Math.exp(-24*t)));
+      return Math.sin(p+1.52*Math.sin(2.37*p))+.48*Math.sin(3*p);
+    });
+  }],
   // A high, short ascending ring marks the instant the rival is interrupted.
   counter: [.336, (layer, thump, hiss) => {
     thump(0,.15,.62,29,1910,377,.006);
@@ -436,12 +474,17 @@ export function createAudio() {
     line = {bus,start:now-offset};
     if (offset>=(vocal?.duration ?? 4.28)) return;
     duck.gain.cancelScheduledValues(now);
-    duck.gain.setTargetAtTime(.16,now,.012);
-    duck.gain.setTargetAtTime(1,Math.max(now,line.start+4),.13);
+    // Fade the beat under the stutter, independently of the dry voice and
+    // its echoes. Resume at the appropriate level even on the last syllable.
+    const envelope = [[0,.16,.012],[2.83,.024,.034],[3.46,.12,.042],[4,1,.13]];
+    for (const [i,[at,level,fade]] of envelope.entries()) {
+      if (envelope[i+1]?.[0]<=offset) continue;
+      duck.gain.setTargetAtTime(level,Math.max(now,line.start+at),fade);
+    }
     if (vocal) speak();
     // Lock the two calls and the stutter to the audio clock through hit-stop.
-    for (const [at,level,note] of [[.11,.23,0],[1.27,.27,3],[2.55,.26,7],
-        [2.95,.19,12],[3.15,.2,15],[3.36,.29,0]]) {
+    for (const [at,level,note] of [[.11,.23,0],[1.27,.27,3],[2.55,.22,7],
+        [2.95,.14,12],[3.15,.11,15],[3.36,.29,0]]) {
       if (at>=offset) sound('wave',line.start+at,level,pitch(note),bus);
     }
   }
@@ -696,25 +739,32 @@ export function createAudio() {
     const side = r<1 ? -.72 : .72;
     const playFx = (kind,level,rate=1,after=0,send=0,pan=0) =>
       sound(kind,t+after,level,rate,current==='battle' ? cueBus() : fx,0,pan,send);
-    function dip(release) {
+    function dip(release, floor=.36) {
       duck.gain.cancelScheduledValues(t);
-      duck.gain.setTargetAtTime(.36,t,.013);
+      duck.gain.setTargetAtTime(floor,t,.013);
       duck.gain.setTargetAtTime(1,t+release,.11);
     }
     function contact(heavy) {
       const voice = line || adlib;
       const volume = voice ? .53 : 1;
+      const body = move==='body' || move==='hammer' || move==='grab';
+      const kick = move==='kick' || move==='spin' || move==='axe' || move==='dive';
+      const lifting = move==='uppercut' || move==='drive' || move==='rise';
+      const speed = body ? .8 : move==='flick' ? 1.24 : move==='hook' ? .91 : kick ? .95 : 1;
       // Mono contact stays centred. The reflection arrives off to the side.
-      playFx('contact',volume*(heavy ? .93 : .82),r*(heavy ? .82 : 1));
-      playFx('contact',volume*(heavy ? .22 : .14),r*1.17,.023,0,side);
+      playFx('contact',volume*(heavy ? .87 : .72),r*speed*(heavy ? .84 : 1));
+      playFx('contact',volume*(heavy ? .22 : .14),r*1.17,kick ? .042 : .023,0,side);
       if (!voice) {
-        if (name==='counter' || name==='punish') dip(.154);
-        else if (heavy) dip(.11);
+        if (name==='counter' || name==='punish') dip(.154,.2);
+        else if (heavy) dip(.12,.26);
+        else if (body || kick) dip(.049,.67);
       }
       if (heavy) {
-        playFx('weight',volume*.7,r,.006);
+        playFx('weight',volume*.66,r,.006);
         playFx('air',volume*.38,.89*r,.042,0,-side);
-      }
+      } else if (body || kick) playFx('weight',volume*.32,1.21*r,.009);
+      if (lifting) playFx('rebound',volume*.37,r,.04,0,side*.6);
+      if (move==='grab') playFx('rubble',volume*.54,id===3 ? .75 : r,.024);
     }
     switch (name) {
       case 'decisive': case 'finish': closingCue(name,move,t,id); break;
@@ -736,7 +786,7 @@ export function createAudio() {
       case 'land': playFx('step',.46,r); break;
       case 'hit':
         contact(false);
-        motif(id,name,move,t);
+        if (move==='rush' || move==='crossfire' || move==='fall') motif(id,name,move,t);
         break;
       case 'giggs': giggsCombo(move,t); break;
       case 'heavy': contact(true); break;
@@ -748,6 +798,38 @@ export function createAudio() {
         if (!line && !adlib) dip(.105);
         playFx('slip',.58,1.17*r,0,0,side);
         playFx('slip',.44,.74*r,.053,0,-side);
+        break;
+      case 'parry':
+        if (!line && !adlib) dip(.16,.115);
+        playFx('deflect',.69);
+        playFx('step',.46,.87,.019);
+        break;
+      case 'throw':
+        if (!line && !adlib) dip(.138,.42);
+        playFx('grip',.72,id===3 ? .93 : r);
+        motif(id,name,move,t);
+        break;
+      case 'escape':
+        playFx('grip',.45,1.54*r,0,0,side);
+        playFx('air',.52,1.12*r,.014,0,-side);
+        playFx('rim',.28,1.28,.047);
+        break;
+      case 'switch':
+        playFx('slip',.5,1.54*r,0,0,side);
+        playFx('dash',.44,.87*r,.045,0,-side);
+        playFx('step',.4,1.13*r,.14,0,-side);
+        break;
+      case 'break':
+        if (!line && !adlib) dip(.245,.1);
+        playFx('rupture',.8);
+        playFx('slip',.34,.7,.055,0,side);
+        playFx('slip',.33,.73,.07,0,-side);
+        motif(id,name,move,t);
+        break;
+      case 'relaunch':
+        playFx('rebound',.56,1.25*r);
+        playFx('rubble',.34,1.44*r,.018,0,-side);
+        motif(id,name,move,t);
         break;
       case 'splat':
         if (!line && !adlib) dip(.158);
@@ -780,6 +862,7 @@ export function createAudio() {
           // Let the consonant cut through, then widen the impact behind it.
           const bus = line?.bus || fx;
           sound('punch',t,.24,.8,bus);
+          sound('weight',t+.041,.47,.79,bus);
           sound('air',t+.06,.45,.64,bus,0,-.52);
           sound('air',t+.13,.45,.59,bus,0,.52);
           sound('crash',t+.25,.43,.94,bus);

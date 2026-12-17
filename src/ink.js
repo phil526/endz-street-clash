@@ -65,6 +65,61 @@ export function createInk(canvas,camera,art){
    }
    c.restore()
  }
+ // Keep the strobe local to the point of defence. During a side switch
+ // the corresponding ink follows the arc of the foot along the road.
+ function defence(g){
+   const n=g.notice,attacker=g.pair.find(f=>f.act==='crossstep')
+   if(attacker?.path){
+     const {centre,angle,vector,radius,end}=attacker.path
+     const phase=clamp(attacker.phase/.94),tip=phase*phase*(3-2*phase)
+     const colour=styles[attacker.id].color
+     const at=new Vector3()
+     c.save()
+     c.globalAlpha=.73*Math.sin(Math.PI*phase)
+     for(let j=0;j<2;j++){
+       c.lineWidth=u*(j?.003:.009)
+       c.strokeStyle=j?'white':colour
+       c.beginPath()
+       for(let i=0;i<=26;i++){
+         const q=tip*i/26,sn=Math.sin(q*angle),cs=Math.cos(q*angle)
+         const r=radius+(end-radius)*q+j*.064
+         at.set((vector.x*cs+vector.z*sn)*r,.022,(vector.z*cs-vector.x*sn)*r).add(centre)
+         const [x,y]=project(at)
+         c.lineTo(x,y)
+       }
+       c.stroke()
+     }
+     c.restore()
+   }
+   if(!n?.hero||n.age>.31||!['parry','switch','counter'].includes(n.type))return
+   const other=g.pair[n.hero===g.pair[0]?1:0],k=n.age/.31
+   const flip=n.type==='switch',parry=n.type==='parry'
+   const col=flip?'#65ffc3':parry?'#70edff':'#ff6e45'
+   const p=n.hero.p.clone().lerp(other.p,.48)
+   p.y+=1.27
+   const [x,y]=project(p)
+   const power=(1-k)**2
+   c.save()
+   c.translate(x,y)
+   if(!flip){
+     c.rotate(parry?-.23:.27)
+     const span=u*(parry?.39:.255)*(1+.31*k)
+     c.globalAlpha=.78*power
+     for(let j=0;j<2;j++){
+       const r=j?span*.81:span,h=(j?.005:.018)*u
+       poly(j?'#fff':col,-r,0,0,-h,r,0,0,h)
+     }
+   }
+   // Two narrow fans of perspective lines frame the reaction. Leave the
+   // middle clear for limbs, the edge labels and the touch controls.
+   c.globalAlpha=.52*power
+   for(let j=0;j<18;j++){
+     const edge=j%2?w-x:-x,y1=h*(.28+rng(43+j)*.47)-y
+     const len=.69+.18*rng(j+3)
+     poly(j%4?col:'#fff',edge,y1,edge*len,y1*len,edge,y1+u*.009)
+   }
+   c.restore()
+ }
  // Punch in a letter on each consonant. Captions follow the same audio clock
  // as the pressure fronts, even with the game's sound muted.
  function shout(time){
@@ -123,9 +178,18 @@ export function createInk(canvas,camera,art){
        c.restore()
      }
    }
-   if(!sonic&&t>1.1&&t<1.31)solid('#fff',.76*(1-Math.abs(t-1.18)/.13))
-   if(t>1.18&&t<2.4)speed(t,col,.8*clamp((2.4-t)*3))
-   if(t>=1.95&&t<2.08)solid('#fff',.64*clamp(1-(t-1.95)/.13))
+   if(!sonic&&t>1.1&&t<1.31)solid('#fff',.22*(1-Math.abs(t-1.18)/.13))
+   if(t>1.18&&t<2.4){
+     // Narrow the field of light before the final note, then release.
+     const pause=clamp((t-1.71)/.13)*(1-clamp((t-1.88)/.07))
+     if(pause){
+       const shade=c.createRadialGradient(w*.5,h*.5,u*.077,w*.5,h*.5,Math.max(w,h)*.56)
+       shade.addColorStop(0,'#05062200');shade.addColorStop(1,'#06031fb3')
+       solid(shade,pause)
+     }
+     speed(t,col,(.45+.19*clamp((t-1.92)*21))*(1-pause)*clamp((2.4-t)*3))
+   }
+   if(t>=1.95&&t<2.08)solid('#fff',.22*clamp(1-(t-1.95)/.13))
    if(sonic)shout(s.elapsed)
    const k=eyeCut(s)
    if(k>0&&k<1){
@@ -194,7 +258,7 @@ export function createInk(canvas,camera,art){
      const point=tip.getWorldPosition(new Vector3())
      const [x,y]=project(point),[x0,y0]=project(f.p.clone().add(new Vector3(0,f.act==='kick'?.89:1.34,0)))
      c.save();c.translate(x,y)
-     c.globalAlpha=clamp((.71-f.phase)*3)*.9
+     c.globalAlpha=clamp((.71-f.phase)*3)*(f.attack.link?.36:.74)
      c.rotate(Math.atan2(y-y0,x-x0));const l=Math.hypot(x-x0,y-y0)
      for(let i=0;i<5;i++){
        let off=(i-2)*u*.014
@@ -202,6 +266,7 @@ export function createInk(canvas,camera,art){
      }
      c.restore()
    }
+   if(!g.super&&!g.finisher&&g.state==='live')defence(g)
    for(let p of g.particles){
      if(g.finisher?.special&&p.kind!=='dust')continue
      if(!g.super&&p.kind!=='dust'&&p.kind!=='dash')continue
@@ -209,8 +274,8 @@ export function createInk(canvas,camera,art){
    }
    if(g.finisher){
      const f=g.finisher
-     drawFinish(c,f,specialFor(f.hero.id,f.type)?.name,project)
-     if(g.finisher.type==='sonic')shout(3.42+g.finisher.elapsed)
+     drawFinish(c,f,specialFor(f.hero.id,f.type)?.name,project,g.super)
+     if(g.finisher.type==='sonic'&&g.finisher.elapsed>=.154)shout(3.42+g.finisher.elapsed)
    }
    else if(g.super){cinematic(g.super);encoreTitle(c,g.super,w,h)}
    else if(g.pair.some(f=>f.act==='dash'||f.act==='pursue'))speed(g.time,'#ffd526',.39)

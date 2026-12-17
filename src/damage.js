@@ -151,9 +151,33 @@ export function createDamage(T, scene) {
   stoneGeo.setAttribute('color',new T.Float32BufferAttribute(bevel,3))
   stoneGeo.computeVertexNormals()
   const stones=pool(stoneGeo,new T.MeshLambertMaterial({vertexColors:true}),240)
+  // Broken asphalt plates are hinged on the outside of the impact. The
+  // pale aggregate seam under the top face stays visible as they settle.
+  const plateGeo=new T.BufferGeometry(),vtx=[],tints=[]
+  const lip=[[-.49,-.28],[-.14,-.49],[.48,-.53],[.55,.25],[.12,.54],[-.53,.32]]
+  function plateVertex(i,level){
+    const [x,z]=lip[i%lip.length]
+    return [x-(level===0?.015:0),[.32,.17,-.55][level]-.32*x,z]
+  }
+  function triangle(a,b,c,tint){
+    vtx.push(...a,...b,...c)
+    for(let k=0;k<9;k++)tints.push(tint)
+  }
+  for(let j=0;j<lip.length;j++){
+    triangle(plateVertex(j+1,0),plateVertex(j,0),[0,.34,0],j%3===1?1.22:1.03)
+    for(let h=0;h<2;h++){
+      const tint=h===0?2.3:.4
+      triangle(plateVertex(j,h),plateVertex(j+1,h),plateVertex(j,h+1),tint)
+      triangle(plateVertex(j+1,h),plateVertex(j+1,h+1),plateVertex(j,h+1),tint)
+    }
+  }
+  plateGeo.setAttribute('position',new T.Float32BufferAttribute(vtx,3))
+  plateGeo.setAttribute('color',new T.Float32BufferAttribute(tints,3))
+  plateGeo.computeVertexNormals()
+  const plates=pool(plateGeo,new T.MeshLambertMaterial({vertexColors:true}),120)
   // A fast chase camera can pass right through the moving rubble. Compress
   // fragments near the lens so they never momentarily obscure both players.
-  for(const m of [brick,stones,glass]){
+  for(const m of [brick,stones,glass,plates]){
     m.material.onBeforeCompile=shader=>{
       shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>', `
         #include <begin_vertex>
@@ -162,9 +186,9 @@ export function createDamage(T, scene) {
       `)
     }
   }
-  const shadow=pool(new T.CircleGeometry(.5,6),new T.MeshBasicMaterial({transparent:true,depthWrite:false,color:0x170f2e,opacity:.32}),372)
+  const shadow=pool(new T.CircleGeometry(.5,6),new T.MeshBasicMaterial({transparent:true,depthWrite:false,color:0x170f2e,opacity:.32}),492)
   shadow.renderOrder=-1
-  const pools=[glass,brick,stones,clouds,shadow,marks,embers]
+  const pools=[glass,brick,stones,plates,clouds,shadow,marks,embers]
   function push(m,color) {
     if(m.count===m.instanceMatrix.count)return
     M.updateMatrix()
@@ -184,16 +208,28 @@ export function createDamage(T, scene) {
   }
   function fragment(m,x,y,z,vx,vy,vz,size,t,color,keep=false) {
     const gl=m===glass,block=m===brick
-    pieces.push({m,x,y,z,vx,vy,vz,size,t:-t,color,life:keep?13:gl?1.77:rand(2.4,5.3),
+    pieces.push({m,x,y,z,vx,vy,vz,size,t:-t,color,life:keep?20:gl?3.2:rand(4.5,8.1),
       w:size,h:size*(gl?1.45:block?.45:rand(.26,.56)),d:size*(block?.51:rand(.57,1)),
       turn:rand(-pi,pi), spin:rand(4,13)*choose([-1,1])})
   }
   function burst(o) {
     const {type,p,dir}=o, {x,z}=p
-    const radius={kick:.95,crash:2.36,rush:2.91,fall:4.8,crossfire:4.21,sonic:3.8}[type]||1.5
-    const force={kick:1.86,crash:4.82,rush:6.75,fall:11,crossfire:10.74,sonic:9.5}[type]||2
+    const radius={kick:.95,slam:3.16,crash:2.49,rush:2.91,fall:4.8,crossfire:4.21,sonic:3.8}[type]||1.5
+    const force={kick:1.86,slam:5.96,crash:4.82,rush:6.75,fall:11,crossfire:10.74,sonic:9.5}[type]||2
     const large=force>5,angle=Math.atan2(dir.z,dir.x)
-    decals.push({x,z,type,travel:angle,angle:angle+rand(-.77,.77),radius,t:0})
+    const rim=[]
+    if(radius>2){
+      const n=large?14:10
+      for(let j=0;j<n;j++){
+        const a=angle+(j+rand(-.11,.11))*TAU/n,dist=rand(.248,.32)*radius
+        const dx=Math.cos(a),dz=Math.sin(a)
+        const floor=Math.abs(z+dz*dist)>5.4?.159:0
+        rim.push({x:x+dx*dist,z:z+dz*dist,angle:a,floor,dx,dz,
+          colour:choose(roadCols),h:radius*rand(.023,.061),size:radius*rand(.147,.215),
+          width:dist*TAU/n*rand(.76,1.08),lag:rand(.01,.095)})
+      }
+    }
+    decals.push({x,z,type,travel:angle,angle:angle+rand(-.77,.77),radius,t:0,rim})
     if(decals.length>20)decals.shift()
     const count=Math.round(radius*10)
     for(let i=0;i<count;i++){
@@ -238,6 +274,27 @@ export function createDamage(T, scene) {
     plumeAt(x,.05,z,radius*.95,Math.ceil(radius*3.4),0)
     if(pieces.length>550)pieces=pieces.slice(-550)
     if(dust.length>80)dust=dust.slice(-80)
+  }
+  function liftRim(decal) {
+    for(const sector of decal.rim){
+      const {x,z,angle,floor,dx,dz,h,size,width,lag,colour}=sector
+      const t=decal.t-lag
+      if(t<=0||plates.count>=plates.instanceMatrix.count)continue
+      const rise=ease(t*8.1),fall=ease((t-.137)*2.3)
+      const rock=Math.sin(clamp((t-.47)*4)*pi)*.12
+      const k=rise-fall+rock
+      const lift=h*(rise*.29+k*1.14)
+      const drift=k*size*.23
+      const px=x+dx*drift,pz=z+dz*drift
+      M.position.set(px,floor+lift,pz)
+      M.scale.set(size*rise,h*rise*1.45,width*rise)
+      M.rotation.set(0,-angle,-.43*k,'YXZ')
+      push(plates,colour)
+      M.position.set(px+.044,floor+.013,pz-.049)
+      M.scale.set(size*1.31,width*1.29,1)
+      M.rotation.set(-pi/2,0,-angle,'XYZ')
+      push(shadow)
+    }
   }
   // Fracture a real glazing quad. Retain its painted UVs around a ragged
   // opening and fold inward the shutter or the exposed edges of the glass.
@@ -359,7 +416,9 @@ export function createDamage(T, scene) {
     // Analytic flight and restitution keep rapid impact sequences stable even
     // when the display skips a frame. Spin stops when a fragment settles.
     pieces=pieces.filter(o=>(o.t+=dt)<o.life)
-    for(const o of pieces){
+    // Recent events take priority if overlapping explosions exhaust a pool.
+    for(let i=pieces.length-1;i>=0;i--){
+      const o=pieces[i]
       const {t,vy,m}=o
       if(t<0||m.count===m.instanceMatrix.count)continue
       const h0=Math.abs(o.z)>5.4?.16:0
@@ -420,17 +479,22 @@ export function createDamage(T, scene) {
       if(o.replacement)o.replacement.visible=!scene.userData.streetHidden?.(o.x,o.y,o.z)
     }
     for(const m of pools)m.count=0
-    for(const o of decals){
+    for(let i=decals.length-1;i>=0;i--){
+      const o=decals[i]
       const r=2*o.radius*ease((o.t+=step)*9)
       M.position.set(o.x,.006,o.z);M.scale.set(r,r,1);M.rotation.set(-pi/2,0,o.angle)
       push(marks)
+      liftRim(o)
       const heat=clamp(1-o.t/3.8)**2*(.92+.08*Math.sin(o.t*27))
       if(!heat)continue
       function burn(w,h,a,color,lum){
         M.position.y=.017;M.scale.set(w*r,h*r,1);M.rotation.z=a
         push(embers,C.set(color).multiplyScalar(heat*lum))
       }
-      if(o.type==='fall'){
+      if(o.type==='slam'){
+        const wave=clamp(1-o.t/.79)**2
+        if(wave)burn(.88,.88,o.angle,0xff8c27,wave*1.7)
+      }else if(o.type==='fall'){
         burn(.85,.85,o.angle,0xff4815,2.6)
         burn(.39,.39,-o.angle,0xffcf35,1.4)
       }else if(o.type==='crossfire'){

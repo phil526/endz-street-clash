@@ -19,6 +19,13 @@ export function makeShade(scene){
    mesh.rotation.order='YXZ';mesh.rotation.x=-Math.PI/2;mesh.renderOrder=3
    scene.add(mesh);return mesh
  })
+ // Broad skylight occlusion follows the pelvis, independently from the
+ // longer sun shadow. A falling body spreads the contact area as it rolls.
+ const under=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({
+   color:0x21142d,map:spot,transparent:true,depthWrite:false
+ }))
+ under.rotation.order='YXZ';under.rotation.x=-Math.PI/2;under.renderOrder=1
+ scene.add(under)
  const pt=new T.Vector3()
  function xy(bone,x=0,y=0,z=0){
    bone.localToWorld(pt.set(x,y,z))
@@ -29,6 +36,16 @@ export function makeShade(scene){
  }
  return (f,rig)=>{
    plane.visible=rig.root.visible&&f.p.y<4
+   under.visible=rig.root.visible&&f.p.y<5
+   if(under.visible){
+     rig.chest.localToWorld(pt.set(0,.13,0))
+     const low=1-T.MathUtils.smoothstep(pt.y,.24,1.05)
+     const width=f.id===3?1.24:1,air=T.MathUtils.smoothstep(f.p.y,0,5)
+     under.position.set(pt.x*.45+f.p.x*.55,.014,pt.z*.45+f.p.z*.55)
+     under.rotation.y=rig.root.rotation.y
+     under.scale.set((1.12+air*.67)*width,1.68+low*1.13+air*.5,1)
+     under.material.opacity=(.24+low*.31)*(1-air)
+   }
    contacts.forEach((m,i)=>{
      m.visible=plane.visible&&f.p.y<.7
      if(!m.visible)return

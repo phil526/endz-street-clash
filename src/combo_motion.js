@@ -553,11 +553,93 @@ export function comboMotion(p,air,tools){
   const kick=p.action==='kick'
   const tip=kick ? p.posR : p.action==='punch' ? p.gripL : p.gripR
   const pickup=!end&&(step===4||step===5)
-  performers[id](p,{prep,drive,hit,release,air,step,end,kick,tip,pickup},tools)
+  const beat={prep,drive,hit,release,air,step,end,kick,tip,pickup}
+  performers[id](p,beat,tools)
+  carry(p,beat,tools)
   if(end){
     // Tuck the chin on the wind-up of the last blow. The extra extension
     // peaks at the same instant as hit-stop, including slow-motion KOs.
     tip.z+=.077*hit
     p.nod+=.097*prep-.041*hit
+  }
+}
+
+// Wind the pelvis ahead of the shoulder and let the momentum continue
+// after contact. The lead foot is locked separately in world space.
+const impulse=[.96,1.12,.85,1.22,.9,1.06,1]
+function carry(p,b,tools){
+  const {attack,t,id}=p
+  const {air,step,end,kick}=b,{peak}=tools
+  const k=attack.contact
+  const spin=p.variant==='spin',rear=p.action!=='punch'
+  const heavy=end==='ground'||end==='remix'||end==='alt'
+  const up=end==='launch',s=rear?1:-1
+  const weight=impulse[id]*(heavy?1.23:step===3?.8:1)
+  const load=peak(t,0,k*.39,k*.46,k*.96)
+  const push=peak(t,k*.27,k*.83,k*.938,k+.153)
+  const over=peak(t,k-.068,k+.133,k+.171,k+.377)
+  const coil=peak(t,k+.103,k+.231,k+.31,k+.467)
+  const override=p.root.userData?.fighter?.branch||0
+  const bias=end?override:0
+  if(!spin){
+    p.waist+=s*weight*(-.34*load+.235*push+.126*over)
+    p.turn+=s*weight*(-.318*load+.219*over-.138*coil)
+    p.roll+=s*weight*(.093*load-.066*push-.119*over)
+    p.dx+=s*weight*(.057*load+.042*push-.048*over)
+    // Pass the hands on opposite sides of the guard. Let the free arm
+    // lag behind the hips, leaving the attacker's silhouette open.
+    if(!kick){
+      const free=rear?p.gripL:p.gripR
+      free.x+=s*(.088*push+.157*over)
+      free.z-=.108*over
+      free.y-=.09*over
+      b.tip.x-=s*.125*load
+      if(p.variant!=='hook')b.tip.x+=s*.104*over
+    }
+  }
+  p.hip-=weight*(.077*load+.041*coil)
+  p.dz+=weight*(-.091*load+.038*push+.072*over)
+  p.lean+=weight*((kick?.09:-.115)*load+(up?-.156:kick?-.05:.093)*over)
+  p.nod-=weight*(.09*load-.055*push+.093*over)
+  p.roll-=bias*.204*over;p.dx+=bias*.128*over
+  p.turn+=bias*(.185*push+.312*over)
+  if(air){
+    // One knee leads as the fighter climbs. Extend the trailing leg on
+    // recovery. Avoid the effect of standing upright in mid-air.
+    const arc=peak(t,.034,k-.08,k+.12,.933)*air
+    if(!kick){
+      const knee=step%2?p.posL:p.posR,tail=step%2?p.posR:p.posL
+      knee.y+=.139*arc;knee.z+=.126*arc
+      tail.z-=.15*arc;tail.y-=.054*arc
+    }
+    p.tilt+=s*.195*arc
+    p.roll+=s*.134*arc
+    if(end==='air'){
+      p.dz+=.142*over
+      p.lean+=.318*over
+      b.tip.y-=.232*over
+    }
+  }
+  if(heavy&&!air){
+    // Let a committed Y ender finish low. The shoulders stop last as the
+    // trailing foot comes through to catch the fighter's weight.
+    const finish=peak(t,k+.05,k+.293,k+.388,1.044)
+    const chase=peak(t,k+.165,k+.291,k+.32,.921)
+    p.hip-=.184*finish
+    p.lean+=.413*finish
+    p.nod-=.276*finish
+    p.dz+=.135*finish
+    p.roll+=s*.158*finish
+    p.posL.z+=.121*finish
+    p.posR.y+=.104*chase
+    p.toeR.x+=.352*finish
+    if(!kick){
+      p.posR.z+=.252*finish
+      b.tip.y-=.148*finish
+      // Pull the free elbow back toward the ribs as the chest stops.
+      // Keeping the fist near shoulder height avoids a raised victory pose.
+      const free=rear?p.gripL:p.gripR
+      tools.fromShoulder(p,free,s,.266*s,-.146,-.154,finish)
+    }
   }
 }

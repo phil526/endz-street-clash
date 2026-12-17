@@ -1,6 +1,6 @@
 # ENDZ — Street Clash
 
-A single-player 3D anime fighter on a fictionalised Brixton high street. Fight a CPU opponent on three difficulty levels or practise combos, sidesteps and comebacks in Training. The first fighter to win two 60-second rounds takes the match.
+A single-player 3D anime fighter on a fictionalised Brixton high street. Fight a CPU opponent on three difficulty levels or practise combos, sidesteps, parries, combo breaks and comebacks in Training. The first fighter to win two 60-second rounds takes the match.
 
 ## Play
 
@@ -8,7 +8,7 @@ A single-player 3D anime fighter on a fictionalised Brixton high street. Fight a
 
 Download [the standalone game](dist/index.html) using GitHub’s **Download raw file** button, then open it in a recent browser with WebGL 2 and hardware acceleration enabled. The game, gallery, soundtrack, sound effects and demo work offline. In the hosted version, Art Gallery also offers downloads of the complete game, source and original posters. Sound starts on the first interaction. The game includes flashing effects and rapid camera changes.
 
-Select **Watch Demo** or press **V** at the title screen to see your fighter's aerial combo, the rival's rush and powered ground combo, then your fighter's lift and signature Super K.O. above Brixton. To change the matchup, pick both fighters in Fighter Select, go back to the title screen and start the demo again.
+Select **Watch Demo** or press **V** on the title screen. Your fighter switches sides after the second hit and finishes a 12-hit combo with an air slam. The rival answers with a rush and powered ground combo. The demo closes with a lift and signature Super K.O. above Brixton. To change the matchup, pick both fighters in Fighter Select, go back to the title screen and start the demo again.
 
 On Fighter Select, choose a portrait for the highlighted side. Select the large left or right panel to change that side again. Use left and right to cycle fighters, up and down to change sides and Enter to start. On phones, landscape gives the fight and touch controls more room.
 
@@ -22,11 +22,15 @@ In Fighter Select, move left or right to browse the roster and up or down to swi
 | --- | --- | --- |
 | Left stick or D-pad | WASD or arrows | Move relative to the camera |
 | B | Shift | Dash. Release movement before dashing to chase a distant rival |
-| Up or down + B | W or S + Shift | Sidestep at close range |
+| Up or down + B | W or S + Shift | Sidestep around a nearby rival |
+| Towards rival + B | Towards rival + Shift | Dash through at close range to switch sides |
 | A | Space | Jump or pursue a launched rival |
 | X | J | Punch |
 | Y | K | Kick |
 | Hold LT | Hold L | Guard, including during a special wind-up |
+| Tap LT | Tap L | Parry just before a strike lands |
+| LT + X | L + J | Throw at close range or escape an incoming throw |
+| LT + B | L + Shift | Break an incoming combo for half the blue bar |
 | View | C | Cycle drills in Training |
 | LB | U | Rush into close range and become Amped for six seconds of extra reach and damage |
 | RB | I | Lift your rival above the rooftops for an air combo if the hit gets through |
@@ -47,6 +51,14 @@ The match-winning hit triggers slow motion for either fighter. Regular strikes g
 
 ## Close combat and Encore
 
+Choose **Controls** from the main menu or **Controls & combos** while paused. Select **Close combat** to see the commands and your fighter’s throw. Press **Y** on Xbox or use the up and down arrows to switch pages. Left and right change fighters.
+
+**Parry.** Tap Guard within the final 0.115 seconds before a normal strike connects. A successful parry leaves your rival open for a follow-up. Holding Guard early blocks instead. Against a special, keep Guard held.
+
+**Throw and escape.** At point-blank range, hold Guard and tap Punch. A throw can catch a blocking rival. If you’re grabbed, use the same two buttons in the first 0.24 seconds to escape. A throw misses against opponents already reeling from a hit.
+
+**Combo break.** When you’re caught in a combo of two or more hits, hold Guard and tap Dash while the **Break combo** cue is up. You spend half the blue bar to push the attacker away, even in midair. This escape is unavailable during a special.
+
 **Sidestep and punish.** Up close, hold **W** or **S** and tap **Shift** as the rival starts a straight attack. A successful dodge slows the action for a beat. Tap **J** as you slip past to punish the miss. Leave room to move at the edge of the street. A hook or spinning kick can follow a sidestep.
 
 | What you see | What happened |
@@ -54,33 +66,37 @@ The match-winning hit triggers slow motion for either fighter. Regular strikes g
 | Counter Hit | You interrupted the wind-up of a regular attack for 3 extra damage. |
 | Punish | You caught a recovering opponent after a miss or block for 2 extra damage. |
 | Clash | Two regular attacks landed on the same simulation step. Both fighters recoil without taking damage. |
-| Wall Hit | A grounded knockback sent the rival into a street barrier. Dash straight in to extend the combo. A second wall stun needs a break in the pressure. |
+| Wall Hit | A grounded knockback sent the rival into a street barrier. Dash straight in to extend the combo. If a sixth-hit heavy drives the rival into the wall, press Punch while they’re stunned to relaunch, then Jump to chase. A second wall stun needs a break in the pressure. |
 | Pale health | You lost health while guarding. Land clean punches or kicks to recover up to half the base damage of each hit, rounded up. |
 | Encore | At 25 HP or below, the red cue unlocks one enhanced **O** per round. The move uses whatever energy you have, even at zero. An unguarded Encore deals 5 extra damage. Blocking it still uses up the chance. |
 
-In **Training**, press **C** four times or tap the drill strip four times to practise the sidestep. Watch for **Step now!**, then dodge and punch. The rival repeats the attack until you switch drills. Press **C** once more to try Encore with 25 HP and an empty bar. Both situations reset automatically.
+In **Training**, press **C** four times or tap the drill strip four times to practise the sidestep. Watch for **Step now!**, then dodge and punch. The rival repeats the attack until you switch drills. Press **C** once more to try Encore with 25 HP and an empty bar. The last two drills teach parries and combo breaks. In drill 7, tap Guard just before contact. In drill 8, let the rival land two hits, then hold Guard and tap Dash. These drills reset automatically.
 
 ## Specials and victory poses
 
 Every fighter has a distinct rhythm, movement path and set of effects. Hold **L** or **Guard** during the wind-up to reduce the damage and prevent a launch. Win a round to see the fighter's pose and hear their victory music.
 
-| Fighter | Rush · U | Lift · I | Signature · O | Victory pose |
-| --- | --- | --- | --- | --- |
-| D Double E | Echo Step | Wheel Up | Sonic Shout | Mic Drop |
-| Giggs | Hollow Step | Tower Block | Landlord | Silent Nod |
-| Big Narstie | Buss Up | Bass Drop | BDL Quake | Crowd Roar |
-| Blade Brown | Trap Step | Prism Lift | Paper Storm | Watch Check |
-| Dizzee Rascal | Double Speed | Siren Rise | Radio Riot | On Air |
-| Jay | Break Rush | Air Current | Pulse Rail | Track Salute |
-| Ren | Scratch Run | Rewind | Vinyl Vortex | One Ear In |
+| Fighter | Rush · U | Lift · I | Signature · O | Throw · L + J | Victory pose |
+| --- | --- | --- | --- | --- | --- |
+| D Double E | Echo Step | Wheel Up | Sonic Shout | Echo Toss | Mic Drop |
+| Giggs | Hollow Step | Tower Block | Landlord | Peckham Pull | Silent Nod |
+| Big Narstie | Buss Up | Bass Drop | BDL Quake | Bass Scoop | Crowd Roar |
+| Blade Brown | Trap Step | Prism Lift | Paper Storm | Wrist Lock | Watch Check |
+| Dizzee Rascal | Double Speed | Siren Rise | Radio Riot | Pirate Spin | On Air |
+| Jay | Break Rush | Air Current | Pulse Rail | Kick Drum | Track Salute |
+| Ren | Scratch Run | Rewind | Vinyl Vortex | Reverse Spin | One Ear In |
 
 Giggs stomps a gold skyline across the road. Big Narstie's clap sends three shocks through a pair of speaker stacks. Blade Brown flicks banknotes into a cyclone to a trap beat, while Dizzee Rascal channels pirate radio through an antenna. Jay races an electric pulse down two rails, Ren pulls the opponent into a spinning record and D Double E times the final blast to his last syllable.
 
 ## Fighter combos
 
-Open **Moves** in Fighter Select or **Controls & combos** while paused. Tap a fighter's name or use the left and right arrows to browse. In **Training**, the strip lights up on each landed hit and turns green when you complete the drill. Tap the strip or press **C** to cycle through air slam, air knockback, ground knockback, Remix, sidestep and Encore. The highlighted sixth button is the finisher.
+Open **Moves** in Fighter Select or **Controls & combos** while paused. Tap a fighter's name or use the left and right arrows to browse. In **Training**, the strip lights up on each landed hit and turns green when you complete the drill. Tap the strip or press **C** to cycle through air slam, air knockback, ground knockback, Remix, sidestep, Encore, parry and combo break. The highlighted sixth button is the finisher.
 
 Dash into range and land **five hits** from either the main ground string or the Remix. Tap the next button as each hit lands. A block, miss, wrong input or long pause breaks the string.
+
+- **Change angle.** On a clean second or fourth ground hit, sidestep or switch sides, then continue with the next button. The step adds no extra hit. Leave room by the kerb for the movement.
+- **Aim the ender.** Hold up or down as you press the sixth button to angle your launch or heavy. Line up a wall hit or carry the rival into open space.
+- **Stay close.** Press Jump as the launcher connects. A regular chase takes a low diagonal arc over the road, so start the air string on the way up. The Lift special can take the fight above the roofs.
 
 | After five hits | Xbox | Keyboard | Touch |
 | --- | --- | --- | --- |
@@ -108,9 +124,9 @@ Ground and air finishes each alternate between **“Mmm”** and **“Uh!”** w
 
 ## Arena and rendering
 
-- The camera tracks fighters down the road, arcs around a close exchange and rises with aerial pursuit. It protects both fighters' screen space during normal play. Cinematics frame the caster, incoming attack and impact separately.
+- The camera tracks fighters down the road, arcs around a close exchange and rises with aerial pursuit. Cinematics frame the caster, incoming attack and impact separately. Match-winning supers briefly switch to a high-contrast manga frame.
 - The arena spans 36 metres along the main road and 9.6 metres across it. Side roads and rooftops are scenery. Aerial fights take place above the street.
-- Blasts and hard impacts crack tarmac, shatter windows, buckle shutters and topple street furniture. Damage resets each round. The buildings remain standing.
+- Blasts and hard impacts crack tarmac, scatter debris, shatter windows, buckle shutters and topple street furniture. Damage resets each round. The buildings remain standing.
 - Clothing and accessories use damped secondary motion, so fabric can intersect a limb in extreme poses. Wet road reflections use a baked shop atlas. The game adjusts rendering resolution on slower devices. Software-only WebGL can run slowly.
 
 ## Develop
@@ -126,7 +142,7 @@ npm run build
 Open `dist/index.html`. The build embeds all runtime resources. No game server is required.
 
 - Combat, CPU behaviour and attack timing live in `src/battle.js` and `src/beats.js`. Edit the strings, attack variants, damage and timings in `src/combos.js`. The move list in `src/guide.js`, Training prompts in `src/practice.js` and demonstration in `src/demo.js` all use the same strings.
-- Character geometry lives in `src/fighters.js`, `src/fighter_crew.js`, `src/fighter_detail.js` and `src/double_e.js`. Poses, shading and secondary motion are in `src/motion.js` and `src/fighter_ink.js`. Combo choreography is in `src/combo_motion.js`.
+- Character geometry lives in `src/fighters.js`, `src/fighter_crew.js`, `src/fighter_detail.js` and `src/double_e.js`. Poses, shading and secondary motion are in `src/motion.js` and `src/fighter_ink.js`. Combo choreography is in `src/combo_motion.js`. Throws use `src/grapple.js` and `src/grab_pose.js`. Fighter-specific rhythm, arc and step calculations live in `src/flow.js`.
 - `src/moves.js` defines the 21 specials and their contact times. `src/travel.js` positions both fighters and `src/stage_pose.js` animates the attacks and victory gestures.
 - `src/arena.js` connects the scene to the camera, lighting and post-processing in `src/camera.js`, `src/shadow.js` and `src/film.js`.
 - `src/footwork.js` adds evasions and stance changes. `src/impact_fx.js` renders the contact sparks, `src/boundary.js` draws the reactive street barriers and `src/ringside.js` handles round introductions and combat feedback.

@@ -232,6 +232,7 @@ export function createImpactFX(T,scene){
    const {kind,p}=event
    const guard=kind==='guard',splat=kind==='splat',counter=kind==='counter',punish=kind==='punish'
    const heavy=counter||punish||splat||event.scale>1.15
+   const light=event.origin?.link&&!heavy&&!guard
    seed=Math.floor((event.seed||0)*240871)
    tint.set(event.color)
    age=clamp(event.t/event.life)
@@ -246,9 +247,17 @@ export function createImpactFX(T,scene){
    side.set(-dir.z,0,dir.x)
    centre.copy(p)
    if(kind==='evade'){slip();return}
-   hub.copy(centre).addScaledVector(toward,.21)
+   hub.copy(centre).addScaledVector(toward,light?.17:.21)
    const core=guard?ice:counter?ember:splat?fire:punish?sun:tint
    const energy=(1-age)**3
+   if(light){
+     // Short contacts use a compact star and a few cut flecks. The longer
+     // phase on a heavy strike can then carry rings and forked trails.
+     cross(hub,scale*.61,sun,energy,random()*.8-.4)
+     flare(hub,scale*.32,hot,energy*.64,.78)
+     spray(event.scale<.7?24:38,false,false)
+     return
+   }
    cross(hub,scale*(guard?.49:.84),core,energy,random()*.68-.34)
    flare(hub,scale*.48,core,energy*.43,.4)
    if(guard)shield()
