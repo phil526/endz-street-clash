@@ -13,8 +13,8 @@ const signatureShots=[
  [2.93,.88,.58,-1], [1.71,1.55,-.33,1], [2.21,2.08,.76,-1], [1.95,1.66,-.38,1]
 ]
 
-// Right is also the input basis. Only the free-fight camera writes to it,
-// preventing cutaways from flipping movement when play resumes.
+// Right is also the input basis. Cutaways use the free camera's orientation
+// unless a grounded Rush locks the controls to its committed attack line.
 export function director(camera){
  const right=V(1,0,0),centre=V(),aim=V(),normal=V()
  let yaw=0,seq=-1,dist=4.3,zoom=0,chase=0,portrait=false,lensExtra=0
@@ -64,6 +64,12 @@ export function director(camera){
    // The pair rotates as one unit while the hands are locked. Sample the
    // physical line of the grip each frame, even if the throw skips a beat.
    if(g.grab)yaw=mix(yaw,axis,ease(.16,.43,hold))
+   // During a committed Rush, map up/down onto the exact lane normal.
+   // Keep the old left/right ordering through the overhead cut and slip.
+   if(g.super?.line){
+     const v=g.super.dir,sign=right.dot(v)<0?-1:1
+     yaw=Math.atan2(sign*v.z,sign*v.x)
+   }
    right.set(Math.cos(yaw),0,Math.sin(yaw))
    // Lift over the moving feet on a slip, dip under a parry or a throw,
    // then follow the fall. Let the ground slide below an air pursuit.
@@ -125,10 +131,23 @@ export function director(camera){
    normal.addScaledVector(vertical,shift).addScaledVector(away,extra)
    const s=g.super,origin=normal.clone(),freeAim=aim.clone(),freeFov=fov
    const victory=!g.finisher&&g.state==='outro'&&g.winner>=0&&g.age>=.65
-   if(victory){
+   if(g.lock){
+     // Cut to the point where the two limbs actually brace. The normal
+     // camera keeps tracking the feet underneath this short snap zoom.
+     const {point,t,hold,duration}=g.lock
+     const bind=ease(0,hold,t),away=1-ease(hold,duration,t)
+     const aimY=point.y+.073
+     aim.lerp(point.clone().setY(aimY),away)
+     const arm=V(-right.z,0,right.x)
+     const close=aim.clone().add(yawed(arm,right,.26-.44*bind,(2.54-.35*bind)*pov))
+     close.y-=.18+.11*bind
+     origin.lerp(close,away)
+     fov=mix(fov,portrait?51:39,away);roll=mix(roll,.091-.179*bind,away)
+   }else if(victory){
      const lens=winnerCamera(g.pair[g.winner],origin,aim,aspect,g.age-.65)
      fov=lens[0];roll=lens[1]
    }else if(g.finisher){
+     if(s?.line&&!g.finisher.side)g.finisher.side=s.dir.dot(right)<0?-1:1
      const lens=lastShot(g.finisher,origin,aim,aspect,right)
      fov=lens[0];roll=lens[1]
    }else if(s?.type==='sonic'){
@@ -164,6 +183,9 @@ export function director(camera){
    }else if(s){
      const {t,a:hero,target,type,dir}=s,id=s.f.id,victim=target.p
      const side=V(-dir.z,0,dir.x),fall=type==='fall',cross=type==='crossfire'
+     // Pull down on the same side of the road after the lane shot, even
+     // when the charge was fired right-to-left by an opposing fighter.
+     if(s.line&&dir.dot(right)<0)side.negate()
      let out=0
      if(t<1.15){
        const q=t/1.15
@@ -219,13 +241,35 @@ export function director(camera){
        fov=mix(fov,freeFov,out);roll*=1-out
      }
    }
+   // Cut from the illustrated eyes to a high side view. Keep the line
+   // of attack and the defender's lateral escape visible in the same shot.
+   if(s?.line&&s.elapsed>=.7&&s.elapsed<1.59&&!g.finisher){
+     const {from,to}=s.line
+     const release=s.dodge?ease(1.16,1.42,s.elapsed):0
+     const cut=s.dodge?1:1-ease(1.18,1.59,s.elapsed)
+     const drive=ease(.9,1.34,s.elapsed)
+     const target=s.target.p
+     const focus=from.clone().lerp(s.a,drive).lerp(target,.51)
+     focus.y+=.88
+     const reach=from.distanceTo(to)*(1-drive)
+     const far=3.27+reach*.41
+     const arm=V(-right.z,0,right.x)
+     const lens=focus.clone().add(yawed(arm,right,.41-.42*drive,far*Math.sqrt(pov)))
+     lens.y+=2.95+.19*reach+.28*drive
+     aim.lerp(focus,cut);origin.lerp(lens,cut)
+     fov=mix(fov,portrait?58:48,cut);roll=mix(roll,-.061+.114*drive,cut)
+     if(release){
+       origin.lerp(normal,release);aim.lerp(freeAim,release)
+       fov=mix(fov,freeFov,release);roll=mix(roll,bank,release)
+     }
+   }
    if(s?.encore&&s.t<1.15){
      const pull=.14*(1-ease(.21,1.15,s.t))
      origin.lerp(aim,pull);roll+=pull*.44
    }
    // Let the final note hang before pulling out with the strike. Use
    // the same beat map as the animation, including the Sonic Shout stutter.
-   if(s&&!g.finisher&&s.t>=1.15&&s.t<1.95){
+   if(s&&!s.dodge&&!g.finisher&&s.t>=1.15&&s.t<1.95){
      const hold=ease(1.67,1.86,s.t)*(1-ease(1.89,1.95,s.t))
      const hit=s.contact==null?0:1-ease(0,.135,s.t-s.contact)
      const weight=s.type==='rush'?.66:1
@@ -236,7 +280,7 @@ export function director(camera){
    origin.z=clamp(origin.z,-12,12);origin.x=clamp(origin.x,-27,27);origin.y=Math.max(origin.y,.29)
    // Track both ends of an attack. Keep the silhouettes in
    // the same shot even when the street edge limits the normal camera dolly.
-   if(s&&s.t>=(s.type==='sonic'?.43:1.15)&&!victory){
+   if(s&&(s.line&&s.elapsed>=.7||s.t>=(s.type==='sonic'?.43:1.15))&&!victory){
      const axis=origin.clone().sub(aim).normalize()
      const across=V(axis.z,0,-axis.x).normalize().applyAxisAngle(axis,roll)
      const up=V().crossVectors(axis,across)
@@ -260,7 +304,7 @@ export function director(camera){
    camera.lookAt(aim);camera.rotateZ(roll);camera.updateMatrixWorld()
    // At the pavement the camera stops behind the last visible foreground
    // object. Widen its lens for large height differences on narrow screens.
-   if(!s&&!g.finisher&&!victory){
+   if(!s&&!g.finisher&&!victory&&!g.lock){
      let slope=0
      for(const p of [a,b])for(let h of [-.04,2.02]){
        const edge=p.clone();edge.y+=h

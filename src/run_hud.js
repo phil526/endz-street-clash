@@ -1,3 +1,4 @@
+import {venues} from './venues.js'
 import {names} from './battle.js'
 import {specialFor} from './moves.js'
 const two=value=>String(Math.floor(value)).padStart(2,'0')
@@ -10,7 +11,7 @@ export function createRunHud(canvas,stats){
  const ctx=canvas.getContext('2d')
  const [kos,points]=stats.querySelectorAll('b')
  function summary(g,finished){
-   const key='endz.brixton.'+g.level
+   const key='endz.'+(g.tour?'tour':venues[g.venue].name.toLowerCase())+'.'+g.level
    let best=0
    try{
      best=Number(localStorage.getItem(key))||0
@@ -65,6 +66,15 @@ export function createRunHud(canvas,stats){
      }
      ctx.restore();return
    }
+   const place=venues[g.venue]
+   if(g.state==='travel'){
+     ctx.fillStyle='rgba(5,5,20,'+clamp(.46+g.age,0,1)+')'
+     ctx.fillRect(0,0,W,H)
+     text(place.name.toUpperCase()+' CLEAR',cx,H*.435,'italic 60px Heavy',place.color,5)
+     ribbon(cx,H*.435+64,380,43,'#19192d')
+     text('NEXT   /   '+venues[g.nextVenue].name.toUpperCase(),cx,H*.435+64,'italic 30px Heavy','#fff')
+     ctx.restore();return
+   }
    const pos=f=>{
      const p=arena.headPosition(f.id)
      p.y+=f.id<2?.41:.34
@@ -93,16 +103,23 @@ export function createRunHud(canvas,stats){
        occupied.push([tx,ty])
        tag(f,tx,ty,target,width)
      }
-     if(g.goX!==null&&g.remaining===0){
+     const incoming=g.pulse&&!g.pulse.fired&&g.remaining>0
+     if(incoming){
+       const keys=pad?'A':touch()?'JUMP':'SPACE'
+       const now=g.pulse.wind-g.pulse.t<.49
+       ribbon(cx,H*.232,315,39,now?gold:'#bd2442')
+       text(now?'JUMP NOW   /   '+keys:'SHOCKWAVE   /   GET READY',cx,H*.232,'italic 22px Heavy',now?dark:'#fff')
+     }else if(g.goX!==null&&g.remaining===0){
        const label=pad?'LEFT STICK UP':touch()?'STICK UP':'W  /  UP'
        const line=H*.24
-       ribbon(cx,line,224,38,dark)
-       text('GO    '+label,cx,line,'italic 22px Heavy',gold)
+       const next=g.venue===g.nextVenue?'GO':venues[g.nextVenue].name.toUpperCase()
+       ribbon(cx,line,310,38,dark)
+       text(next+'   /   '+label,cx,line,'italic 22px Heavy',gold)
      }else if(g.waveAge<.93){
        const t=g.waveAge
        ctx.save();ctx.globalAlpha=clamp((.91-t)*4,0,1)
        const ty=Math.min(H*.195,W*.13)
-       text(g.wave===g.waves?'BOSS WAVE':'WAVE '+g.wave,cx,ty,'italic 42px Heavy',gold,7)
+       text(g.localWave===g.stageWaves?'BOSS WAVE':'WAVE '+g.localWave+' / '+g.stageWaves,cx,ty,'italic 42px Heavy',gold,7)
        ctx.restore()
      }
      if(g.collected){
@@ -113,17 +130,20 @@ export function createRunHud(canvas,stats){
      }
      if(g.sweep&&g.hero.act==='burst'){
        text('CROWD SWEEP',cx,H*.27,'italic 30px Heavy','#62ecff',5)
-     }else if(g.waveAge>1.35&&g.waveAge<5&&g.remaining>=3&&g.hero.power>=25&&!g.collected){
+     }else if(!incoming&&g.waveAge>1.35&&g.waveAge<5&&g.remaining>=3&&g.hero.power>=25&&!g.collected){
        const keys=pad?'LT + B':touch()?'GUARD + DASH':'L + SHIFT'
        ribbon(cx,H*.205,304,32,dark)
        text(keys+'   /   CROWD SWEEP',cx,H*.205,'italic 19px Heavy','#72f0ff')
      }
    }else if(g.state==='intro'){
-     text('BRIXTON',cx,H*.4,'80px Brush',gold,10)
-     ribbon(cx,H*.4+55,200,30,dark)
-     text('STREET RUN',cx,H*.4+55,'italic 23px Heavy','#fff')
+     const name=place.name.toUpperCase()
+     const font=Math.min(80,W/(name.length*.9))
+     text(name,cx,H*.4,font+'px Brush',place.color,9)
+     ribbon(cx,H*.4+57,436,34,dark)
+     const intro=g.tour?'STAGE '+(g.venue+1)+' / 4     ·     '+place.cue.toUpperCase():place.area.toUpperCase()+'  /  '+place.code
+     text(intro,cx,H*.4+57,'italic 23px Heavy','#fff')
    }else if(g.state==='outro'){
-     text(g.winner===0?'STREET CLEAR':'K.O.',cx,H*.126,'56px Brush',g.winner===0?gold:'#fff',8)
+     text(g.winner===0?g.tour?'TOUR CLEAR':'STREET CLEAR':'K.O.',cx,H*.126,'56px Brush',g.winner===0?gold:'#fff',8)
    }
    ctx.restore()
  }

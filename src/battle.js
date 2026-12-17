@@ -1,3 +1,5 @@
+import {rewardParry,venueHit,rewardFinisher} from './venues.js'
+import {rushLine,readDodge,defendRush,response,simultaneous,approach} from './counterplay.js'
 import {tryGrab,tickGrab} from './grapple.js'
 import {turn,linkAt,reachStep,carry,hitDirection,reaction,redirect,stepPath,advanceStep,crossDuration} from './flow.js'
 import {Vector3} from 'three'
@@ -43,7 +45,7 @@ function makeSpace(s){
 function fighter(id,side){
  return {id,p:V(side*1.93,0,0),v:V(),facing:V(-side,0,0),hp:100,power:100,combo:0,chain:'',chainAir:false,chainLeft:0,comboLeft:0,route:'',labelLeft:0,
  act:'idle',phase:0,actionTime:0,timer:0,moveTime:0,attack:null,connected:false,flash:0,invul:0,dashCD:0,step:0,
- queue:[],aiRoute:'',aiTime:.55,aiGuard:0,intent:0,superCD:8,airAttacks:0,breakTime:0,
+ queue:[],aiRoute:'',aiTime:.55,aiGuard:0,intent:0,approach:null,scoutCD:0,lock:null,superCD:8,airAttacks:0,breakTime:0,
  rail:0,launch:0,hover:0,falling:false,drift:0,follow:0,wall:false,chased:false,
  recoverable:0,encoreUsed:false,stepSide:0,evasion:0,wallLock:0,wallSource:null,exposed:0,
  parryCD:0,parry:0,heldGuard:false,branch:0,flight:false,chainStep:false,path:null,reaction:null}
@@ -97,7 +99,7 @@ export class Battle {
  reset(){
    this.pair=[fighter(this.id,-1),fighter(this.rival,1)];this.state='intro';this.age=0;this.clock=60;this.stop=0;this.super=null
    this.finisher=null;this.playback=null;this.particles.length=0;this.shake=0;this.seq++;this.lastHit=0;this.impacts=[];this.focus=null
-   this.notice=null;this.exercise=null;this.grab=null
+   this.notice=this.bonus=this.exercise=this.grab=this.lock=null
    this.sound.play('round')
  }
  burst(kind,pos,color,scale=1,life=.37,dir,origin){
@@ -121,16 +123,31 @@ export class Battle {
  exerciseStart(type){
    if(!this.training||this.playback||this.super||this.grab)return
    const [a,b]=this.pair=[fighter(this.id,-1),fighter(this.rival,1)]
-   this.focus=this.notice=null;this.particles.length=0;this.stop=this.shake=0
+   this.focus=this.notice=this.bonus=this.lock=null;this.particles.length=0;this.stop=this.shake=0
    this.exercise=type?{type,age:0,slipped:false}:null
-   if(['step','parry','break'].includes(type)){a.p.x=-.6;b.p.x=.6}
+   if(['step','parry','break','clash'].includes(type)){a.p.x=-.6;b.p.x=.6}
+   if(type==='rush'){a.p.x=-4.5;b.p.x=4.5}
    if(type==='encore'){a.hp=25;a.power=0}
  }
  practice(f,other,input,dt){
    const drill=this.exercise
    if(!drill)return input
    drill.age+=dt
-   if(drill.type==='break'){
+   if(drill.type==='rush'||drill.type==='clash'){
+     const rush=drill.type==='rush'
+     // Compensate for each fighter's windup. Tap punch on the final count
+     // at 1.58 s to meet a slower or faster opponent at the same contact.
+     const lead=f=>{
+       const move=nextStrike(f,'light')
+       return move.contact*reachStep(f,move)
+     }
+     const at=rush?1.05:1.58+lead(other)-lead(f)
+     if(!drill.swung&&drill.age>=at){
+       drill.swung=true
+       input.buttons.add(rush?'rush':'light')
+     }
+     drill.repeat=drill.age>(rush?4.5:3.5)
+   }else if(drill.type==='break'){
      if(!drill.swung&&drill.age>=1.25){
        drill.swung=true
        f.aiRoute=styles[f.id].ground
@@ -158,9 +175,11 @@ export class Battle {
  }
  ai(f,other,dt){
    const i=neutral()
+   if(this.super)return this.training?i:defendRush(this.super,this.level,i)
    if(this.training)return this.practice(f,other,i,dt)
    const d=range(f,other),level=this.level,k=[.68,.36,.19][level]
-   f.aiTime-=dt;f.aiGuard-=dt;f.superCD-=dt
+   f.aiTime-=dt;f.aiGuard-=dt;f.superCD-=dt;f.scoutCD-=dt
+   if(approach(f,other,i,d,dt,level))return i
    const style=styles[f.id]
    if(level&&this.canBreak(f,other)&&other.combo>=4&&f.timer>.14&&Math.random()<dt*(level===2?1.1:.35)){
      i.guard=true;i.buttons.add('dash');return i
@@ -206,7 +225,7 @@ export class Battle {
          else f.aiGuard=.43
        }else if(level&&d<2.54&&r<.14&&!f.dashCD){
          i.axis.copy(dirTo(f,other));i.buttons.add('dash');return i
-       }else if(d>3&&(r<.32||d>6)) i.buttons.add('dash')
+       }else if(d>3&&!f.dashCD&&r<(d>6?.55:.32))i.buttons.add('dash')
        else if(r>.89&&d<4)i.buttons.add('jump')
      }
    }
@@ -315,6 +334,7 @@ export class Battle {
    b.parry=0;b.power=Math.min(100,b.power+9);b.dashCD=0
    this.accent('parry',b);this.stop=.074;this.shake=.049
    this.burst('guard',f.p.clone().lerp(b.p,.5).add(V(0,1.47,0)),'#e8faff',1.08,.29,f.facing)
+   rewardParry(this,b)
  }
  control(f,b,input,dt){
    const d=range(f,b),axis=input.axis
@@ -392,8 +412,12 @@ export class Battle {
        }else if(!sidestep){
          clearChain(f);f.slide=direction.lengthSq()>.09?direction.clone().normalize():f.facing.clone()
          f.homing=f.slide.dot(f.facing)>.72&&d>2.6
-         f.travel=f.homing?clamp(d-1.04+clamp(b.v.dot(f.facing)*.24,0,1.65),2.2,17):2.12
-         f.dashCD=.56;f.invul=.135;action(f,'dash',.21+f.travel*.013)
+         // Neutral dashes close one section of the road. A powered Rail
+         // chase or an earned wall follow-up retains its extra reach.
+         const neutralDash=f.homing&&!this.run&&!this.playback&&!f.rail&&b.act!=='splat'
+         f.travel=f.homing?clamp(d-1.04+clamp(b.v.dot(f.facing)*.24,0,1.65),2.2,neutralDash?5.25:17):2.12
+         f.longDash=neutralDash&&d>5.4
+         f.dashCD=.56;f.invul=.135;action(f,'dash',.21+f.travel*(f.longDash?.044:.013))
          this.sound.play('dash');this.burst('dash',f.p.clone().setY(f.p.y+.83),styles[f.id].color)
        }
      }else if((key==='light'||key==='heavy')&&(!f.p.y||f.airAttacks<styles[f.id].air.length)){
@@ -413,6 +437,16 @@ export class Battle {
        f.chain='';f.chainLeft=0
        action(f,attack.act,reachStep(f,attack))
        f.attack=attack
+       // A tap within the displayed punishment window gets the full windup
+       // of that first normal, even for a slower heavy. Keep the skid pose
+       // moving forwards without snapping to an earlier frame.
+       if(this.notice?.rush&&this.notice.hero===f&&b.act==='skid'&&b.exposed>0){
+         const need=attack.contact*f.moveTime+.025
+         if(need>b.timer){
+           b.moveTime=need/Math.max(.001,1-b.phase)
+           b.timer=b.exposed=need
+         }
+       }
        this.sound.play('swing')
      }
    }
@@ -420,7 +454,7 @@ export class Battle {
      if(f.act==='sidestep'||f.act==='crossstep'){
        advanceStep(f);bound(f)
      }else if(f.act==='dash'){
-       if(f.homing)f.slide.copy(f.facing)
+       if(f.homing&&(!f.longDash||f.phase<.3))f.slide.copy(f.facing)
        let length=dt*Math.PI*.5*f.travel/f.moveTime*Math.sin(Math.PI*f.phase)
        if(f.slide.dot(f.facing)>.65)length=Math.min(length,Math.max(d-1.03,0))
        f.p.addScaledVector(f.slide,length)
@@ -444,12 +478,11 @@ export class Battle {
              this.burst('evade',b.p.clone().add(V(0,1,0)),'#94faff',.92,.27,b.slide)
              this.stop=.038
            }
-         }else if(f===this.pair[0]&&b.attack&&!b.connected&&!f.invul&&
-            b.phase<b.attack.contact&&b.phase+dt/b.moveTime>=b.attack.contact&&
+         }else if(!this.run&&b.attack&&!b.connected&&!f.invul&&
+            simultaneous(f,b,f===this.pair[0]?dt:0)&&
             d<b.attack.reach+(b.rail?.32:0)&&!slips(b,f)&&onLine(b,f)){
-           // Both blows arrive on this simulation step. Resolve them
-           // together so the first control slot has no priority on ties.
            this.clash(f,b)
+           return
          }else{
            if(b.parry>0&&!b.timer&&!b.p.y&&!b.attack){
              this.deflect(f,b)
@@ -478,16 +511,48 @@ export class Battle {
  }
  clash(a,b){
    const axis=dirTo(a,b)
+   const point=a.p.clone().lerp(b.p,.5)
+   const half=clamp(range(a,b)*.5,.55,.7)
+   const lock=this.lock={a,b,point:point.clone().add(V(0,1.27,0)),t:0,hold:.22,duration:.39}
    for(const f of [a,b]){
-     breakString(f);action(f,'block',.19)
-     f.v.addScaledVector(axis,f===a?-3.3:3.3)
-     f.exposed=f.evasion=0
+     breakString(f)
+     f.lock=lock;f.exposed=f.evasion=f.dashCD=f.parry=0
+     f.facing.copy(axis).multiplyScalar(f===a?1:-1)
+     f.p.x=point.x-half*f.facing.x;f.p.z=point.z-half*f.facing.z;bound(f)
+     f.v.set(0,0,0)
+     f.phase=f.attack.contact;f.actionTime=f.phase*f.moveTime
+     f.timer=f.moveTime-f.actionTime;f.connected='clash'
    }
-   this.stop=.079;this.shake=.07
-   this.accent('clash',null);this.sound.play('block')
-   this.burst('guard',a.p.clone().lerp(b.p,.5).add(V(0,1.26,0)),'#e5faff',1.26,.31,axis)
+   this.shake=.099
+   this.accent('clash',null);this.sound.play('clash')
+   if(this.exercise?.type==='clash')this.exercise.clashed=true
+   this.burst('guard',lock.point,'#e5faff',1.46,.36,axis)
+ }
+ releaseClash(dt,input){
+   const lock=this.lock,prev=lock.t
+   lock.t+=dt
+   response(this.pair[0],input,true)
+   if(this.playback)response(this.pair[1],this.playback,true)
+   for(const f of this.pair){
+     if(lock.t<lock.hold)continue
+     const duration=lock.duration-lock.hold
+     if(prev<lock.hold){
+       action(f,'block',duration)
+       this.burst('dust',f.p,'#ffd998',.63,.25,f.facing)
+     }
+     const t=clamp((lock.t-lock.hold)/duration)
+     const last=clamp((prev-lock.hold)/duration)
+     f.phase=t;f.actionTime=t*duration;f.timer=duration-f.actionTime
+     f.p.addScaledVector(f.facing,-.28*((1-last)**2-(1-t)**2));bound(f)
+     if(lock.t>=lock.duration){
+       f.lock=null;action(f,f.p.y?'hover':'idle')
+       f.aiTime=.11;f.aiGuard=0
+     }
+   }
+   if(lock.t>=lock.duration)this.lock=null
  }
  strike(a,b,data,guard,superHit=false){
+   if(!guard&&!superHit)data=venueHit(this,a,b,data)
    const big=superHit||data.push>=3,charged=a.rail>0&&!superHit
    const line=hitDirection(a,data)
    const pose=data.variant||data.act
@@ -531,6 +596,7 @@ export class Battle {
      if(data.finisher){
        a.route=data.finisher;a.labelLeft=1.08
        this.sound.play('combo',data.finisher,a.id)
+       rewardFinisher(this,a,b,data)
      }
      if(!this.training&&b===this.pair[1]&&a.combo>=3&&big&&Math.random()<[.1,.76,1][this.level]){
        b.aiGuard=data.stun+.65;b.aiTime=data.stun+.55
@@ -608,6 +674,7 @@ export class Battle {
    this.super={type,move,encore,t:0,elapsed:0,f:a,target:b,a:a.p,b:b.p.clone(),dir,side:V(-dir.z,0,dir.x),
       color:move.color,from:a.p.clone(),to,guard,struck:false}
    if(type!=='rush')makeSpace(this.super)
+   else if(!this.run&&!this.playback&&!a.p.y&&!b.p.y)this.super.line=rushLine(this.super)
    for(const f of [a,b]){
      resetAir(f);clearChain(f);f.v.set(0,0,0);f.queue.length=0;f.labelLeft=0;f.route=''
      f.parry=f.exposed=f.evasion=0
@@ -616,17 +683,63 @@ export class Battle {
    a.power=0;this.sound.play('charge',type,a.id)
    if(encore){a.encoreUsed=true;this.sound.play('encore',undefined,a.id)}
  }
+ dodgeRush(s,sign){
+   const b=s.target,line=s.line
+   const side=s.side.clone().multiplyScalar(sign)
+   const end=line.to.clone().addScaledVector(side,1.22)
+   bound({p:end})
+   // No free invulnerability if the wall stops a step. The other direction
+   // remains available until the committed charge reaches the defender.
+   if(end.clone().sub(line.to).dot(side)<.86)return
+   s.dodge={start:s.elapsed,side,end}
+   b.path=null;b.stepSide=sign;b.dashCD=.29
+   action(b,'sidestep',Math.min(.29,1.38-s.elapsed))
+   this.accent('evade',b);this.notice.rush=true
+   this.sound.play('evade','rush',b.id)
+   this.burst('evade',b.p.clone().add(V(0,1.1,0)),'#8ffaff',1,.32,side)
+ }
+ missRush(s,input,dt){
+   const {f:a,target:b,dodge,elapsed,dir,line}=s
+   response(b,input)
+   windup(s)
+   // Sample from the fixed attack line. The attacker overshoots the old
+   // target, never the new one, and carries momentum into a short skid.
+   const travel=ease((elapsed-line.close)/.25)
+   a.p.addScaledVector(dir,(s.to.distanceTo(line.to)+.43)*travel);bound(a)
+   b.actionTime=Math.min(b.moveTime,elapsed-dodge.start)
+   b.phase=b.actionTime/b.moveTime;b.timer=b.moveTime-b.actionTime
+   b.p.lerpVectors(line.to,dodge.end,ease(b.phase/.83))
+   turn(b,dirTo(b,a),dt)
+   if(elapsed<1.42)return
+   this.super=null
+   a.p.y=0;a.v.copy(dir).multiplyScalar(1.18)
+   a.exposed=.52;a.rail=0
+   action(a,'skid',.52)
+   b.facing.copy(dirTo(b,a));b.dashCD=0
+   b.aiTime=b.aiGuard=0
+   action(b,'idle')
+   this.burst('dust',a.p,'#f6e2bb',1.14,.38,dir)
+   this.accent('evade',b);this.notice.rush=true
+ }
  animateSuper(dt,input){
    const s=this.super,{f:a,target:b,type}=s,prev=s.t
    s.elapsed+=dt;s.t=beat(type,s.elapsed)
    const t=s.t
-   if(b===this.pair[0]&&t<1.5&&input.guard)s.guard=true
-   input.buttons.clear()
+   const defence=b===this.pair[0]?input:s.line?this.ai(b,a,dt):null
+   if(defence?.guard&&!s.dodge&&t<1.5)s.guard=true
+   if(type!=='sonic'&&prev<1.15&&t>=1.15)this.sound.play('dash')
+   if(s.line){
+     if(defence!==input)input.buttons.clear()
+     const sign=readDodge(s,defence)
+     if(sign)this.dodgeRush(s,sign)
+     if(s.dodge)return this.missRush(s,defence,dt)
+     defence.buttons.clear()
+     defence.dashAxis=defence.frozenAxis=null
+   }else input.buttons.clear()
    if(!s.struck){
      if(s.guard)action(b,'block')
      windup(s)
      bound(a);bound(b);s.b.copy(b.p)
-     if(type!=='sonic'&&prev<1.15&&t>=1.15)this.sound.play('dash')
      // One damage resolution keeps every beat guardable until the shared
      // window closes and prevents chip damage from pre-empting the KO.
      for(const beat of s.move.beats){
@@ -760,6 +873,7 @@ export class Battle {
    }else if(this.state==='live'){
      if(this.super)this.animateSuper(dt,input)
      else if(this.grab)tickGrab(this,dt,input)
+     else if(this.lock)this.releaseClash(dt,input)
      else{
        if(!this.training)this.clock=Math.max(0,this.clock-dt)
        else if(!this.playback&&this.time-this.lastHit>1.35){
@@ -772,16 +886,16 @@ export class Battle {
          input.buttons.clear();rival.buttons.clear();return
        }
        this.control(a,b,input,dt)
-       if(!this.super&&!this.grab&&b.hp>0)this.control(b,a,rival,dt)
+       if(!this.super&&!this.grab&&!this.lock&&b.hp>0)this.control(b,a,rival,dt)
        const gap=range(a,b)
-       if(!this.super&&!this.grab&&gap<.89&&Math.abs(a.p.y-b.p.y)<1.8){
+       if(!this.super&&!this.grab&&!this.lock&&gap<.89&&Math.abs(a.p.y-b.p.y)<1.8){
          const dir=dirTo(a,b),spread=(.89-gap)/2
          if(!dir.lengthSq())dir.x=1
          a.p.addScaledVector(dir,-spread);b.p.addScaledVector(dir,spread);bound(a);bound(b)
        }
        if(this.exercise?.repeat)this.exerciseStart(this.exercise.type)
      }
-     if(!this.finisher&&!this.grab&&!this.super&&(a.hp<=0||b.hp<=0||!this.clock))this.finish()
+     if(!this.finisher&&!this.grab&&!this.super&&!this.lock&&(a.hp<=0||b.hp<=0||!this.clock))this.finish()
    }
  }
 }

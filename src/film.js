@@ -11,7 +11,7 @@ export function streetLight(scene,sky){
  const used=new Set()
  scene.traverse(obj=>{
    const mat=obj.material
-   if(!mat?.isMeshBasicMaterial||mat===sky.material||used.has(mat))return
+   if(!mat?.isMeshBasicMaterial||mat===sky?.material||mat.fog===false||used.has(mat))return
    used.add(mat)
    const cacheId=mat.customProgramCacheKey();mat.customProgramCacheKey=()=>"street_"+cacheId
    const prev=mat.onBeforeCompile.bind(mat)
@@ -66,7 +66,7 @@ export function streetLight(scene,sky){
    const [left,right]=g.pair
    uniforms.focusStreet.value.lerpVectors(left.p,right.p,.5)
    const duel=1-T.MathUtils.smoothstep(left.p.distanceToSquared(right.p),5,56)
-   uniforms.focusDim.value=.27+duel*.6
+   uniforms.focusDim.value=(.27+duel*.6)*(g.venue?.62:1)
    let power=0,dim=0,hue=0,scale=.44
    if(s){
      const {t,a,b,dir,type}=s
@@ -118,11 +118,11 @@ export function streetLight(scene,sky){
    }
    uniforms.ignition.value=power;uniforms.eclipse.value=dim;uniforms.hue.value.set(hue)
    uniforms.distanceScale.value=scale
-   sky.material.color.copy(white).lerp(skyTint,dim)
+   if(sky)sky.material.color.copy(white).lerp(skyTint,dim)
    scene.fog.color.copy(daytime).lerp(evening,Math.min(1,dim*1.19))
    rigs.forEach((rig,i)=>{
      const boost=s?s.f===g.pair[i]&&s.type==='rush'?T.MathUtils.smoothstep(s.t,.35,1.12):0:Math.min(1,g.pair[i].rail*2)
-     rig.setLight(lamp,hue,power,boost)
+     rig.setLight(lamp,hue,power,boost,g.venue)
    })
    return power
  }

@@ -163,6 +163,20 @@ export function createRunFX(scene){
       right.setFromMatrixColumn(camera.matrixWorld,0)
       up.setFromMatrixColumn(camera.matrixWorld,1)
       if(g.sweep)sweep(g.sweep)
+      if(g.pulse){
+        const {p,radius,t,wind}=g.pulse
+        origin.copy(p).setY(.042)
+        if(t<wind){
+          const u=t/wind
+          floor(origin,radius,-radius,warning,.14+.12*u,.12)
+          floor(origin,radius,-.07,warning,.93)
+          floor(origin,radius*u,-.12,gold,.92,.1)
+        }else{
+          const q=Math.min(1,(t-wind)/.4)
+          floor(origin,radius+.9*q,-1.18,white,1-q,0)
+          floor(origin,radius*(1+.33*q),-radius,warning,.81*(1-q),0)
+        }
+      }
       for(const f of g.pair)if(f.warning>0){
         const pulse=1-smoothstep(f.warning,0,.56)
         origin.copy(f.p).setY(.039)

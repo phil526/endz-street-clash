@@ -1,6 +1,6 @@
 # ENDZ — Street Clash
 
-A single-player 3D anime fighter on a fictionalised Brixton high street. Pick **Street Run** for a free-roaming beat ’em up, **Fight** for a best-of-three duel against the CPU or **Training** to practise your moves.
+A single-player 3D anime fighter set across four London districts. Pick **Street Run** for a free-roaming beat ’em up, **Fight** for a best-of-three duel against the CPU or **Training** to practise your moves.
 
 ## Play
 
@@ -10,29 +10,46 @@ Download [the standalone game](dist/index.html) using GitHub’s **Download raw 
 
 Select **Watch Demo** or press **V** on the title screen. Your fighter switches sides after the second hit and finishes a 12-hit combo with an air slam. The rival answers with a rush and powered ground combo. The demo closes with a lift and signature Super K.O. above Brixton. To change the matchup, pick both fighters in Fighter Select, go back to the title screen and start the demo again.
 
-In Fight and Training, choose a portrait for the highlighted side. Select the large left or right panel to change that side again. Use left and right to cycle fighters, up and down to change sides and Enter to start. On phones, landscape gives the fight and touch controls more room.
+In Fight and Training, choose a portrait for the highlighted side. Select the large left or right panel to change that side again. Use left and right to cycle fighters, up and down to change sides and Enter to open Stage Select. Move with the arrow keys or D-pad, then press Enter or Xbox **A** to play. You can also tap a venue and the yellow start button. On phones, landscape gives the fight and touch controls more room.
+
+## Stages
+
+Each venue has its own 3D scenery, soundtrack and combat rules. Both sides can earn the stage bonus in Fight and Training. The same rules apply in Street Run.
+
+| Stage | Soundtrack | Combat rule | London Tour boss |
+| --- | --- | --- | --- |
+| Brixton High Street | UK rap | Classic rules. Use the kerbs to set up wall hits. | Giggs |
+| Peckham rooftop | UK garage | A perfect parry grants up to 25 extra power. | Blade Brown |
+| Camden Lock | Drum and bass | A clean six-hit finisher restores up to 6 HP, including air finishers. | Dizzee Rascal |
+| Bow railway arches | Grime | A heavy finisher deals 6 extra damage and pushes 20% harder. | Big Narstie |
 
 ## Street Run
 
-Choose any of the seven fighters and select Easy, Normal or Hard. Your health and power carry through four waves on the same street. Defeat 13 rivals to finish the run. Big Narstie leads the final group unless you play as him, in which case Blade Brown takes his place.
+Choose any of the seven fighters and select Easy, Normal or Hard. On Stage Select, choose a route.
+
+- **London Tour** takes you from Brixton to Bow through 12 waves and 39 opponents. Defeat each boss and follow the gold arrows. You recover up to 25 HP on arrival and keep your power, score, KOs and time. If you lose, choose **Retry** to return to the start of that district. This checkpoint lasts for the current run. **Play again** starts from Brixton.
+- **Single stage** lets you pick any district for a four-wave sprint against 13 opponents. Big Narstie still leads the final group in the Brixton sprint. If you choose the boss as your fighter, a reserve steps in.
+
+### Getting through a crowd
 
 - Move with the left stick, WASD, arrow keys or the touch stick. The camera follows you down the high street and widens around groups. Push up to follow the gold arrows after a wave.
 - The gold diamond marks your target. Steer towards another rival as you attack to change target. Kicks and hooks can catch several fighters. A red warning signals an incoming strike. Step across its path, block or parry.
 - To make space, hold Guard and tap Dash. **LT + B** on Xbox or **L + Shift** on keyboard triggers a 360° crowd sweep for 25 power. In a duel the same input performs a combo break.
 - Use each fighter’s five-hit strings, launcher, air follow-ups, throws and three specials. Save a full blue bar for a group or the boss. A single strike can knock down multiple enemies.
-- Walk near drops to collect them. Green restores health, blue restores power and gold adds 500 points. Finishing quickly with health to spare earns a bonus. The game saves the best score for each difficulty in this browser when storage is available.
+- When a boss charges a red circle, wait for **Jump now**. Press Jump or leave the circle to avoid the shockwave and earn 150 points. Guarding reduces the damage to 2 HP.
+- Walk near drops to collect them. Green restores health, blue restores power and gold adds 500 points. Finishing quickly with health to spare earns a bonus. The game saves separate Tour and single-stage best scores for each difficulty in this browser when storage is available.
 
 ## Xbox controller
 
 Connect via USB or Bluetooth, open the game and press a controller button. The menus, Training prompts and move guide switch to Xbox labels. On the title screen, use the **left stick** or **D-pad** to navigate, **A** to select, **X** for Art Gallery and **Y** for Watch Demo. **B** goes back.
 
-Move left or right to browse the roster. In Fight and Training, move up or down to switch between your fighter and the CPU. Change difficulty with **LB / RB**, press **Y** to see the moves and press **A** or **Menu** to start.
+Move left or right to browse the roster. In Fight and Training, move up or down to switch between your fighter and the CPU. Change difficulty with **LB / RB**, press **Y** to see the moves and press **A** or **Menu** to open Stage Select. Choose a venue and confirm again to start.
 
 | Xbox | Keyboard | Action |
 | --- | --- | --- |
 | Left stick or D-pad | WASD or arrows | Move relative to the camera |
-| B | Shift | Dash. Release movement before dashing to chase a distant rival |
-| Up or down + B | W or S + Shift | Sidestep around a nearby rival |
+| B | Shift | Dash. Release movement for a straight chase of up to 5.25 metres |
+| Up or down + B | W or S + Shift | Sidestep a close strike or evade a grounded Rush on the cyan cue |
 | Towards rival + B | Towards rival + Shift | Dash through at close range to switch sides |
 | A | Space | Jump or pursue a launched rival |
 | X | J | Punch |
@@ -71,16 +88,18 @@ Choose **Controls** from the main menu or **Controls & combos** while paused. Se
 
 **Sidestep and punish.** Up close, hold **W** or **S** and tap **Shift** as the rival starts a straight attack. A successful dodge slows the action for a beat. Tap **J** as you slip past to punish the miss. Leave room to move at the edge of the street. A hook or spinning kick can follow a sidestep.
 
+**Rush defence.** In one-on-one fights, watch for the cyan lane when a rival commits to a grounded Rush. On **Dodge now**, move up or down and tap Dash. Use **↑ or ↓ + B** on Xbox or **W or S + Shift** on keyboard. On a phone, steer up or down with the stick while tapping Dash. Choose a direction with room to move. Tap Punch or Kick as the attacker skids past. Holding Guard instead reduces the damage.
+
 | What you see | What happened |
 | --- | --- |
 | Counter Hit | You interrupted the wind-up of a regular attack for 3 extra damage. |
 | Punish | You caught a recovering opponent after a miss or block for 2 extra damage. |
-| Clash | Two regular attacks landed on the same simulation step. Both fighters recoil without taking damage. |
+| Clash | Two regular attacks met within 30 milliseconds. Both fighters recoil without taking damage. Queue a strike or dash during the clash to act as soon as it ends. |
 | Wall Hit | A grounded knockback sent the rival into a street barrier. Dash straight in to extend the combo. If a sixth-hit heavy drives the rival into the wall, press Punch while they’re stunned to relaunch, then Jump to chase. A second wall stun needs a break in the pressure. |
 | Pale health | You lost health while guarding. Land clean punches or kicks to recover up to half the base damage of each hit, rounded up. |
 | Encore | At 25 HP or below, the red cue unlocks one enhanced **O** per round. The move uses whatever energy you have, even at zero. An unguarded Encore deals 5 extra damage. Blocking it still uses up the chance. |
 
-In **Training**, press **C** four times or tap the drill strip four times to practise the sidestep. Watch for **Step now!**, then dodge and punch. The rival repeats the attack until you switch drills. Press **C** once more to try Encore with 25 HP and an empty bar. The last two drills teach parries and combo breaks. In drill 7, tap Guard just before contact. In drill 8, let the rival land two hits, then hold Guard and tap Dash. These drills reset automatically.
+In **Training**, press **C** four times or tap the drill strip four times to practise the sidestep. Watch for **Step now!**, then dodge and punch. The rival repeats the attack until you switch drills. Press **C** once more to try Encore with 25 HP and an empty bar. In drill 7, tap Guard just before contact. In drill 8, let the rival land two hits, then hold Guard and tap Dash. Drill 9 teaches the Rush dodge and counter. In drill 10, time a Punch with the end of the countdown to clash. These drills reset automatically.
 
 ## Specials and victory poses
 
@@ -100,7 +119,7 @@ Giggs stomps a gold skyline across the road. Big Narstie's clap sends three shoc
 
 ## Fighter combos
 
-Open **Moves** in Fighter Select or **Controls & combos** while paused. Tap a fighter's name or use the left and right arrows to browse. In **Training**, the strip lights up on each landed hit and turns green when you complete the drill. Tap the strip or press **C** to cycle through air slam, air knockback, ground knockback, Remix, sidestep, Encore, parry and combo break. The highlighted sixth button is the finisher.
+Open **Moves** in Fighter Select or **Controls & combos** while paused. Tap a fighter's name or use the left and right arrows to browse. In **Training**, the strip lights up on each landed hit and turns green when you complete the drill. Tap the strip or press **C** to cycle through air slam, air knockback, ground knockback, Remix, sidestep, Encore, parry, combo break, Rush dodge and clash. The highlighted sixth button is the finisher.
 
 Dash into range and land **five hits** from either the main ground string or the Remix. Tap the next button as each hit lands. A block, miss, wrong input or long pause breaks the string.
 
@@ -135,7 +154,7 @@ Ground and air finishes each alternate between **“Mmm”** and **“Uh!”** w
 ## Arena and rendering
 
 - The camera tracks fighters down the road, arcs around a close exchange and rises with aerial pursuit. Cinematics frame the caster, incoming attack and impact separately. Match-winning supers briefly switch to a high-contrast manga frame.
-- The arena spans 36 metres along the main road and 9.6 metres across it. Side roads and rooftops are scenery. Aerial fights take place above the street.
+- Each stage has a 36 by 9.6 metre play area. You can launch a rival high above the street, court, towpath or dance floor.
 - Blasts and hard impacts crack tarmac, scatter debris, shatter windows, buckle shutters and topple street furniture. Damage resets each round. The buildings remain standing.
 - Clothing and accessories use damped secondary motion, so fabric can intersect a limb in extreme poses. Wet road reflections use a baked shop atlas. The game adjusts rendering resolution on slower devices. Software-only WebGL can run slowly.
 
@@ -151,14 +170,14 @@ npm run build
 
 Open `dist/index.html`. The build embeds all runtime resources. No game server is required.
 
-- Combat, CPU behaviour and attack timing live in `src/battle.js` and `src/beats.js`. Edit the strings, attack variants, damage and timings in `src/combos.js`. The move list in `src/guide.js`, Training prompts in `src/practice.js` and demonstration in `src/demo.js` all use the same strings.
-- The Street Run simulation extends the duel mechanics in `src/run.js`. Its camera, group effects and HUD live in `src/run_view.js`, `src/run_fx.js` and `src/run_hud.js`. Run `node run.test.mjs` for the mode’s combat and progression tests.
+- Combat, CPU behaviour and attack timing live in `src/battle.js`, `src/counterplay.js` and `src/beats.js`. Edit the strings, attack variants, damage and timings in `src/combos.js`. The move list in `src/guide.js`, Training prompts in `src/practice.js` and demonstration in `src/demo.js` all use the same strings.
+- The Street Run simulation extends the duel mechanics in `src/run.js`. Its camera, group effects and HUD live in `src/run_view.js`, `src/run_fx.js` and `src/run_hud.js`. Tour encounters are in `src/tour.js`. Run `npm test` to check the duel, Street Run, Tour and counterplay suites.
 - The five artist models have individual skull profiles, facial features and painted expressions in `src/likeness.js`. `src/wardrobe.js` builds the clothing and accessories for Giggs, Big Narstie, Blade Brown and Dizzee Rascal. D Double E’s fade, glasses, outfit and vocal rig are in `src/double_e.js`.
 - Character geometry lives in `src/fighters.js`, `src/fighter_crew.js`, `src/fighter_detail.js` and `src/double_e.js`. Poses, shading and secondary motion are in `src/motion.js` and `src/fighter_ink.js`. Combo choreography is in `src/combo_motion.js`. Throws use `src/grapple.js` and `src/grab_pose.js`. Fighter-specific rhythm, arc and step calculations live in `src/flow.js`.
 - `src/moves.js` defines the 21 specials and their contact times. `src/travel.js` positions both fighters and `src/stage_pose.js` animates the attacks and victory gestures.
 - `src/arena.js` connects the scene to the camera, lighting and post-processing in `src/camera.js`, `src/shadow.js` and `src/film.js`.
 - `src/footwork.js` adds evasions and stance changes. `src/impact_fx.js` renders the contact sparks, `src/boundary.js` draws the reactive street barriers and `src/ringside.js` handles round introductions and combat feedback.
-- The street modules contain London architecture, moving spectators, transport and wet road materials. `src/damage.js` handles breakable scenery.
+- `src/venues.js` sets the rules and `src/locations.js` loads and releases the active environment. The four builders are `src/street.js`, `src/peckham.js`, `src/camden.js` and `src/bow.js`. The new tracks are in `src/district_music.js`. `src/damage.js` handles breakable scenery.
 - `src/specials.js`, `src/rush_fx.js`, `src/music_fx.js`, `src/sonic.js` and `src/ink.js` draw world and screen effects. `src/knockout.js` handles the final camera shots and K.O. lettering.
 - `src/portraits.js`, `src/index.html`, `src/game.css` and `src/main.js` control fighter selection, the gallery, menus and input. `src/gamepad.js` polls the controller, filters stick drift and handles button presses and vibration.
 - `src/music_cues.js` provides each fighter’s musical phrases. `src/audio.js` generates the score and sound effects and mixes in D Double E's shout from `src/dirty.mp3` and Giggs's four one-second ad-lib clips from `src/giggs.mp3`.

@@ -270,7 +270,7 @@ export function createImpactFX(T,scene){
 
  return function update(g,camera){
    sparks.visible=false
-   if(g.super||g.finisher?.special||!g.particles.length)return
+   if(g.lock||g.super||g.finisher?.special||!g.particles.length)return
    cursor=0
    view.copy(camera.position)
    for(let i=g.particles.length-1;i>=0&&cursor<data.length;i--){

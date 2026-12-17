@@ -1,3 +1,4 @@
+import {tour,singleDistrict,waveSize} from './tour.js'
 import {Vector3} from 'three'
 import {Battle,fighter,action,resetAir,breakString,dirTo,range,bound} from './battle.js'
 import {styles} from './combos.js'
@@ -28,17 +29,37 @@ const advance=(f,dt)=>{
 }
 
 export class StreetRun extends Battle {
-  start(id,level=1){
+  start(id,level=1,venue=0,checkpoint=null){
     super.start(id,level,false,id===0?1:0)
-    this.run=true;this.time=this.clock=this.elapsed=this.kos=this.score=0
-    this.waves=packs.length;this.total=packs.reduce((n,p)=>n+p.foes.length,0)
-    this.pickups=[];this.collected=this.sweep=null;this.winner=-1
-    this.hero=this.pair[0]
-    this.hero.p.set(packs[0].at,0,0);this.hero.maxHp=100
-    this.spawn(1)
+    this.run=true;this.time=0;this.winner=-1
+    this.tour=venue===-1
+    this.plan=this.tour?tour:singleDistrict(venue,packs)
+    this.waves=this.plan.length
+    this.total=this.plan.reduce((n,p)=>n+p.foes.length,0)
+    this.elapsed=this.clock=checkpoint?.elapsed??0
+    this.kos=checkpoint?.kos??0
+    this.score=checkpoint?.score??0
+    this.enter(checkpoint?.wave??1,checkpoint?.hp??100,checkpoint?.power??100)
   }
+  enter(wave,hp,power){
+    // Only persistent resources cross the district boundary. No queued
+    // attacks, broken props or invulnerability carry over to the next fight.
+    this.venue=this.plan[wave-1].venue
+    this.checkpoint=this.tour?{wave,hp,power,kos:this.kos,score:this.score,elapsed:this.elapsed}:null
+    this.hero=fighter(this.id,-1)
+    this.hero.maxHp=100;this.hero.hp=hp;this.hero.power=power
+    this.hero.p.set(this.plan[wave-1].at,0,0)
+    this.pickups=[];this.particles=[];this.impacts=[]
+    this.target=this.collected=this.sweep=this.notice=this.bonus=null
+    this.age=this.shake=this.stop=0;this.state='intro'
+    this.spawn(wave)
+  }
+  get localWave(){return this.tour?(this.wave-1)%waveSize+1:this.wave}
+  get stageWaves(){return this.tour?waveSize:this.waves}
+  get nextVenue(){return this.plan[this.wave]?.venue}
   spawn(wave){
-    const {hero,level}=this,pack=packs[wave-1]
+    const {hero,level}=this,pack=this.plan[wave-1]
+    this.pulse=null
     this.wave=wave;this.waveAge=this.clearAge=0;this.goX=null
     this.remaining=pack.foes.length
     this.cooldown=.58
@@ -50,6 +71,7 @@ export class StreetRun extends Battle {
       const f=fighter(id,1)
       f.role=role;f.boss=role==='boss';f.encoreUsed=!f.boss
       f.maxHp=f.hp=Math.round(roles[role].hp*[.84,1,1.15][level])
+      if(f.boss&&this.tour)f.hp=f.maxHp=Math.round(f.hp*(.76+.14*this.venue))
       f.slot=i;f.turns=0;f.warning=0;f.recovery=0
       const z=[-.68,1.45,-2.16,3.58,-3.7][i]
       f.p.set(start+side*([3.84,5.42,5.94,4.13,3.64][i]+(f.boss?2.6:0)),0,z)
@@ -59,7 +81,7 @@ export class StreetRun extends Battle {
     this.pair=[hero,...this.foes]
     this.target=this.aim(V())
     this.focus=null
-    if(wave!==1)this.sound.play('fight')
+    if(this.state==='live')this.sound.play('fight')
   }
   // A short stick flick can redirect the next strike across the group.
   // Keep the actual launch victim locked throughout the chase and juggle.
@@ -250,6 +272,41 @@ export class StreetRun extends Battle {
       this.deflect(f,h);this.score+=120
     }else this.strike(f,h,m,h.act==='block')
   }
+  shockwave(dt){
+    const a=this.hero,b=this.foes.find(f=>f.boss)
+    if(!b?.hp){this.pulse=null;return}
+    if(!this.pulse){
+      if(b.sounded||b.hp>b.maxHp*.58||b.p.y||b.timer||b.attack||b.falling||a.p.y||a.timer||range(a,b)>4)return
+      b.sounded=true
+      this.pulse={p:b.p.clone(),t:0,wind:[1.34,1.15,1.02][this.level],radius:4.7}
+      this.cooldown=1.68
+      action(b,'block',.55)
+      this.sound.play('charge','rush',b.id)
+      return
+    }
+    const pulse=this.pulse
+    pulse.t+=dt
+    if(!pulse.fired&&pulse.t>=pulse.wind){
+      pulse.fired=true
+      const away=a.p.clone().sub(pulse.p).setY(0)
+      const escaped=away.length()>pulse.radius||a.p.y>.32||a.invul>0||a.evasion>0
+      if(escaped)this.score+=150
+      else{
+        const blocking=a.act==='block'
+        const amount=blocking?2:[7,10,13][this.level]
+        a.hp=Math.max(0,a.hp-amount)
+        a.flash=.66
+        if(!blocking){
+          resetAir(a);breakString(a);action(a,'tumble',.58)
+          a.v.copy(away.normalize()).multiplyScalar(7);a.v.y=4.9
+          a.falling=true;a.invul=.58
+        }
+      }
+      this.sound.play('heavy');this.shake=.16
+      this.damage('kick',pulse.p,b.facing)
+    }
+    if(pulse.t>=pulse.wind+.4)this.pulse=null
+  }
   crowd(dt){
     const hero=this.hero
     this.cooldown-=dt
@@ -321,7 +378,7 @@ export class StreetRun extends Battle {
       this.burst('dust',p,'#ffd694',1.15,.46)
       if(this.target===f)this.target=null
       if(!this.remaining&&this.wave<this.waves){
-        this.goX=packs[this.wave].at
+        this.goX=this.nextVenue!==this.venue?13:this.plan[this.wave].at
         this.sound.play('combo','ground',a.id)
       }
     }
@@ -346,9 +403,9 @@ export class StreetRun extends Battle {
   }
   end(won){
     this.winner=won?0:1
-    this.state='outro';this.age=0
+    this.state='outro';this.age=0;this.pulse=null
     this.target=null
-    if(won)this.score+=Math.round(this.hero.hp)*10+Math.max(0,1800-Math.floor(this.elapsed)*10)
+    if(won)this.score+=Math.round(this.hero.hp)*10+Math.max(0,(this.tour?5400:1800)-Math.floor(this.elapsed)*10)
     this.sound.play('ko')
     if(won)this.sound.play('victory','win',this.hero.id)
     for(const f of this.pair){
@@ -358,6 +415,15 @@ export class StreetRun extends Battle {
   }
   tick(dt,input){
     if(this.state==='ended')return
+    if(this.state==='travel'){
+      input.buttons.clear()
+      this.age+=dt
+      if(this.age>=1.18){
+        this.enter(this.wave+1,Math.min(100,this.hero.hp+25),this.hero.power)
+        this.sound.play('round')
+      }
+      return
+    }
     if(this.state==='live'){this.elapsed+=dt;this.clock=this.elapsed}
     if(this.stop>0){
       if(input.buttons.size&&!input.frozenAxis)input.frozenAxis=input.axis.clone()
@@ -378,7 +444,7 @@ export class StreetRun extends Battle {
     this.particles=this.particles.filter(p=>(p.t+=dt)<p.life)
     if(this.state==='intro'){
       input.buttons.clear()
-      if(this.age>.96){this.state='live';this.age=0;this.sound.play('fight')}
+      if(this.age>(this.tour?1.43:.96)){this.state='live';this.age=0;this.sound.play('fight')}
       return
     }
     if(this.state==='outro'){
@@ -398,14 +464,20 @@ export class StreetRun extends Battle {
     else{
       this.player(dt,input)
       if(!this.super&&!this.grab){
-        this.crowd(dt)
+        this.shockwave(dt)
+        if(this.hero.hp)this.crowd(dt)
         this.separate()
       }
     }
     this.drops(dt)
     if(this.goX!==null&&!this.super&&!this.grab){
       this.clearAge+=dt
-      if(this.clearAge>.94&&this.hero.p.x>=this.goX)this.spawn(this.wave+1)
+      if(this.clearAge>.94&&this.hero.p.x>=this.goX){
+        if(this.nextVenue!==this.venue){
+          this.state='travel';this.age=0;this.goX=null
+          this.sound.play('victory','win',this.hero.id)
+        }else this.spawn(this.wave+1)
+      }
     }
   }
 }

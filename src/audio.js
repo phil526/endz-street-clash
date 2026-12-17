@@ -1,6 +1,7 @@
 import {closingDuration} from './beats.js'
 import {fighterCue,patches} from './music_cues.js'
-// Original 136 BPM score, one-shot instruments and bundled fighter vocals.
+import {arrangements,districtPatches} from './district_music.js'
+// Brixton's 136 BPM score, one-shot instruments and bundled fighter vocals.
 // A few pitch-shiftable samples keep the work per note low on mobile browsers.
 const RATE = 24000, TAU = 2 * Math.PI, STEP = 60 / 136 / 4, MASTER = .52;
 const pitch = semitones => 2 ** (semitones / 12);
@@ -43,6 +44,7 @@ function makeSample(ctx, name) {
 
 const instruments = {
   ...patches,
+  ...districtPatches,
   kick: [.39, (_, thump, hiss) => {
     thump(0,.38,1.3,13,174,48,.018);
     thump(0,.06,.42,96,890,100,.003);
@@ -328,6 +330,7 @@ export function createAudio() {
   let adlibs, adlib, groundTake=0, airTake=0;
   let cues, charging=false;
   let current = 'menu', enabled = true, next = 0, tick = 0, timer;
+  let arrangement = null;
   const bank = new Map(), last = new Map();
 
   function gain(value, to) {
@@ -507,7 +510,7 @@ export function createAudio() {
       pausedAt = 0;
       // On resume, rejoin the wind-up on its next note instead of replaying it.
       if (!s) charging=false;
-      else if (!charging && !s.struck && enabled && ctx && !document.hidden) {
+      else if (!charging && !s.struck && !s.dodge && enabled && ctx && !document.hidden) {
         motif(s.f.id,'charge',s.type,ctx.currentTime+.004,s.elapsed);
       }
     } else if (!line && enabled && ctx && !document.hidden) {
@@ -598,11 +601,18 @@ export function createAudio() {
   function schedule() {
     if (!enabled || ctx.state!=='running') return;
     const now = ctx.currentTime;
+    const track = current==='battle' && arrangement;
+    const step = track ? 15/track.bpm : STEP;
     if (next < now-.04) next = now+.024;
     while (next < now+.31) {
-      beat(tick, next+(tick%2 ? .014 : 0));
+      const at = next + tick%2 * (track ? track.swing : .014);
+      if (track) {
+        const play = (name,level,rate=1,gate=0,pan=0,send=0,offset=0) =>
+          sound(name,at+offset,level,rate,score,gate*step,pan,send);
+        track.beat(Math.floor(tick/16),tick%16,play);
+      } else beat(tick,at);
       tick++;
-      next += STEP;
+      next += step;
     }
   }
 
@@ -642,6 +652,15 @@ export function createAudio() {
     clearFinale();
     current = name;
     if (ctx && enabled) beginScore();
+  }
+
+  // Stage changes share the context, samples and scheduler, and fade the
+  // previous notes without touching the independent voice and combat buses.
+  function stage(id) {
+    const track = arrangements[id] || null;
+    if (track===arrangement) return;
+    arrangement = track;
+    if (ctx && enabled && current==='battle') beginScore();
   }
 
   function toggle() {
@@ -794,7 +813,25 @@ export function createAudio() {
         contact(move==='heavy');
         playFx(name,line || adlib ? .25 : .55,r,.015);
         break;
+      case 'clash':
+        // Hold a bright locked accent, then send the two fighters apart.
+        if (!line && !adlib) dip(.26,.12);
+        playFx('weight',.58,.84);
+        playFx('metal',.66,.92);
+        playFx('deflect',.32,.78,.008);
+        playFx('slip',.44,.94,.212,0,-.73);
+        playFx('slip',.43,.83,.223,0,.73);
+        break;
       case 'evade':
+        if (move==='rush') {
+          // Silence any remaining attack notes as the charge slides past.
+          clearCues();
+          if (!line && !adlib) dip(.23,.105);
+          playFx('slip',.63,1.23,0,0,side);
+          playFx('deflect',.32,1.47,.036);
+          playFx('dash',.57,.81,.111,0,-side);
+          break;
+        }
         if (!line && !adlib) dip(.105);
         playFx('slip',.58,1.17*r,0,0,side);
         playFx('slip',.44,.74*r,.053,0,-side);
@@ -900,5 +937,5 @@ export function createAudio() {
         break;
     }
   }
-  return {start,toggle,mode,play,syncVoice,get locked(){return enabled&&ctx?.state==='suspended'}};
+  return {start,toggle,mode,stage,play,syncVoice,get locked(){return enabled&&ctx?.state==='suspended'}};
 }

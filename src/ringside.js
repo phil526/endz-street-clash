@@ -1,3 +1,4 @@
+import {venues} from './venues.js'
 // Fight typography is drawn in screen space over the live 3D camera.
 // The same timing works at 30 Hz and during hit stop.
 const clamp=t=>Math.max(0,Math.min(t,1))
@@ -97,7 +98,8 @@ export function startCard(c,g,w,h){
  word(c,title,live?'#ffcf14':ready?'#ffe456':'#c2ddf5',live?'#ff410c':ready?'#ff9a00':'#729bc4',live)
  if(!live&&!ready){
    c.font='15px Heavy'
-   const desc=show?'SOUTH LONDON':training?'BRIXTON   /   SW9':g.round===1?'BRIXTON   /   SW9':last?'LAST ONE STANDING':'MATCH POINT'
+   const place=venues[g.venue??0]
+   const desc=show?'SOUTH LONDON':training||g.round===1?place.name.toUpperCase()+'   /   '+place.code:last?'LAST ONE STANDING':'MATCH POINT'
    const r=c.measureText(desc).width*.5+11
    pane(c,'#09081d',-r,51,2*r,22)
    c.fillStyle='#ffe632';c.fillText(desc,0,62)

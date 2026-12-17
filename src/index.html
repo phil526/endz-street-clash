@@ -54,7 +54,7 @@
 </nav>
 <div class="extras"><button data-go="gallery" class="back galleryLink"><svg><use href="#picture"/></svg><kbd class="padKey face X">X</kbd> ART GALLERY</button>
 <button data-go="preview" class="back galleryLink" title="Watch demo (V)"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M5 3 21 12 5 21Z"/></svg><kbd class="padKey face Y">Y</kbd> WATCH DEMO</button></div>
-<div class="location"><svg><use href="#pin"/></svg>BRIXTON, LONDON</div>
+<div class="location"><svg><use href="#pin"/></svg>LONDON &nbsp; / &nbsp; 4 STAGES</div>
 <div id="keys"><kbd>↑</kbd><kbd>↓</kbd> Navigate <kbd>Enter</kbd> Select<span id="padReady" hidden><svg><use href="#pad"/></svg> Xbox supported</span></div>
 <div class="padLegend padOnly"><svg class="controller"><use href="#pad"/></svg><span><svg class="upDown"><use href="#directions"/></svg> Navigate</span><span><kbd class="padKey face A">A</kbd> Select</span></div>
 </section>
@@ -88,9 +88,9 @@
   <button class="pickSide" data-go="side" data-id="0"><canvas></canvas><div><small>1P</small> <b></b><span class="genre"><svg><use href="#wave"/></svg><em></em></span></div></button>
   <span>VS</span>
   <article id="runBrief">
-    <header><svg><use href="#pin"/></svg>Brixton <small>Solo</small></header>
+    <header><svg><use href="#pin"/></svg>London <small>Solo</small></header>
     <h3>Street Run</h3>
-    <p>Fight through four waves and take down the boss. Follow the gold arrows between fights.</p>
+    <p>Take on four districts in London Tour or play a single stage. Follow the gold arrows between fights.</p>
     <div><kbd class="keyWord">L + Shift</kbd><kbd class="padKey">LT + B</kbd><kbd class="touchWord">Guard + Dash</kbd> Crowd sweep</div>
   </article>
   <button class="pickSide cpu" data-go="side" data-id="1"><canvas></canvas><div><small>CPU</small> <b></b><span class="genre"><svg><use href="#wave"/></svg><em></em></span></div></button>
@@ -99,9 +99,29 @@
 <button id="signature" data-go="help" title="View combos and specials (C)"><svg><use href="#bolt"/></svg><b>1P</b><span></span><svg><use href="#chev"/></svg></button>
 <div id="fightSetup">
 <div class="difficulty"><kbd class="padKey">LB</kbd><button data-go="level" data-id="0">Easy</button><button data-go="level" data-id="1">Normal</button><button data-go="level" data-id="2">Hard</button><kbd class="padKey">RB</kbd></div>
-<button class="bar primary" data-go="start"><kbd class="padKey face A">A</kbd><b>START FIGHT</b><svg><use href="#chev"/></svg></button>
+<button class="bar primary" data-go="start"><kbd class="padKey face A">A</kbd><b>Stage select</b><svg><use href="#chev"/></svg></button>
 </div>
-<div class="padLegend padOnly"><span><svg class="across"><use href="#directions"/></svg> Fighter</span><span><svg class="upDown"><use href="#directions"/></svg> Switch side</span><span><kbd class="padKey system"><svg aria-hidden="true"><use href="#menuIcon"/></svg>Menu</kbd> Start</span></div>
+<div class="padLegend padOnly"><span><svg class="across"><use href="#directions"/></svg> Fighter</span><span><svg class="upDown"><use href="#directions"/></svg> Switch side</span><span><kbd class="padKey system"><svg aria-hidden="true"><use href="#menuIcon"/></svg>Menu</kbd> Next</span></div>
+</section>
+<section id="venues" class="screen" hidden aria-label="Stage select">
+  <div class="backdrop" aria-hidden="true">
+    <img src="ASSET[location0.webp]" alt=""><img src="ASSET[location1.webp]" alt=""><img src="ASSET[location2.webp]" alt=""><img src="ASSET[location3.webp]" alt="">
+  </div>
+  <button class="back" data-go="back"><svg><use href="#arrow"/></svg><kbd class="padKey face B">B</kbd>Back</button>
+  <h2>Stage Select</h2>
+  <div class="venueInfo" aria-live="polite">
+   <div>
+    <span class="venueMeta"></span>
+    <h3 class="venueTitle"></h3>
+    <div class="venueSub"><span class="venueMode"></span><svg><use href="#wave"/></svg><span class="venueTrack"></span></div>
+   </div>
+   <div class="venueRule"><b></b><p></p></div>
+  </div>
+  <div class="venueTiles" role="group" aria-label="Choose a stage"></div>
+  <div class="venueGo">
+    <span><svg><use href="#directions"/></svg> Choose stage</span>
+    <button class="bar primary" data-go="launch"><kbd class="padKey face A">A</kbd><b>Fight</b><svg><use href="#chev"/></svg></button>
+  </div>
 </section>
 <section id="hud" class="screen" hidden aria-label="Fight">
 <div id="status"></div>
@@ -183,7 +203,7 @@
       <div><kbd>Punch</kbd> Light hit</div>
       <div><kbd>Kick</kbd> Heavy hit</div>
     </div>
-    <p id="rules">First to two rounds wins. Clean strikes restore pale HP. See Close combat for parries, throws and combo breaks.</p>
+    <p id="rules">Win two rounds. Match strike timing to clash, then attack or dash away. Learn the Rush dodge and clash in Training.</p>
     <h3>Specials <svg><use href="#bolt"/></svg><small>Full blue bar</small></h3>
     <div class="supers">
       <div data-special="rush"><kbd class="keyWord">U</kbd><kbd class="padKey">LB</kbd><kbd class="touchWord"></kbd><b></b><span></span></div>
@@ -205,7 +225,7 @@
       <h3>Footwork <small>Stay on the attack</small></h3>
       <dl>
         <dt><kbd class="keyWord">↑ or ↓ + Shift</kbd><kbd class="padKey">↑ or ↓ + B</kbd><kbd class="touchWord">↑ or ↓ + Dash</kbd></dt>
-        <dd><b>Sidestep</b> Slip past a straight strike. Hooks and spins can catch you.</dd>
+        <dd><b>Sidestep</b> Dodge a straight strike or a Rush on the cyan cue.</dd>
         <dt><kbd class="keyWord">Fwd + Shift</kbd><kbd class="padKey">Fwd + B</kbd><kbd class="touchWord">Fwd + Dash</kbd></dt>
         <dd><b>Switch</b> Dash towards a close rival to cross to the other side.</dd>
         <dt><kbd class="keyWord">Shift</kbd><kbd class="padKey face B">B</kbd><kbd class="touchWord">Dash</kbd></dt>

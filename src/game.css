@@ -612,7 +612,7 @@ h2,#loading strong{font:calc(5.3 * var(--u))/1 Anton;text-transform:uppercase;le
 #stage.pad .face.Y{--button:#ffdf2c}
 #stage.pad .face.A{--button:#82ef55}
 #stage.pad .face.B{--button:#ff6057}
-#stage.pad :is(#help,#hint,#drill,.back,#fightSetup,.padLegend) kbd.face{
+#stage.pad :is(#help,#hint,#drill,.back,#fightSetup,.venueGo,.padLegend) kbd.face{
  display:inline-flex;align-items:center;justify-content:center;flex:none;
  font:1em/1 Heavy;letter-spacing:0;padding:0;min-width:0;width:1.56em;height:1.56em;
  background:var(--button);color:#08091a;border:0;border-radius:50%;
@@ -825,7 +825,7 @@ h2,#loading strong{font:calc(5.3 * var(--u))/1 Anton;text-transform:uppercase;le
 #runStats span+span{margin-left:1.1em;min-width:5.8em;border-left:.09em solid #9390a0}
 #runStats b{font:1.87em/1 Anton;color:white}
 #stage.solo.cinema #runStats{display:none}
-.solo #combo{font-size:2.19em}
+.solo #combo{font-size:2.19em;margin-top:1.24em}
 .solo #score{letter-spacing:.035em}
 @media(pointer:coarse){
  #stage:not(.pad) #runBrief .touchWord{display:inline-flex}
@@ -848,4 +848,77 @@ h2,#loading strong{font:calc(5.3 * var(--u))/1 Anton;text-transform:uppercase;le
  .solo .label b{font-size:1.8em}
  .solo #runStats{font-size:1.13em}
  .solo #score{font-size:3.68vw}
+}
+
+/* The venue picker uses views rendered from the playable environments. */
+#venues{--accent:var(--gold);background:#070716;font-size:var(--u);isolation:isolate}
+#venues h2{position:absolute;top:4.5%;left:0;right:0;text-align:center;font-size:4.2em;pointer-events:none}
+#venues .back{font-size:1.52em}
+#venues .backdrop{position:absolute;inset:0 0 19%;z-index:-2}
+#venues .backdrop img{position:absolute;width:100%;height:100%;object-fit:cover;object-position:center 49%;opacity:0;transition:opacity .24s}
+#venues .backdrop .here{opacity:1}
+#venues:before{content:"";position:absolute;inset:0;z-index:-1;background:
+ linear-gradient(180deg,#03051da3 0%,transparent 23%,transparent 36%,#020316b0 55%,#070815 73%,#111227 101%),
+ linear-gradient(32deg,#080719 10%,transparent 55%)}
+#venues.tour .backdrop{display:flex;transform:skew(-9deg) scale(1.15);overflow:hidden;gap:.36em}
+#venues.tour .backdrop img{position:relative;width:25%;object-position:50% 40%;opacity:1}
+#venues.tour .backdrop img:first-child{object-position:24% 50%}
+#venues.tour .backdrop img:last-child{object-position:31% 50%}
+.venueInfo,.venueTiles,.venueGo{position:absolute;left:7%;right:7%;display:flex;justify-content:space-between}
+.venueInfo{bottom:38.8%;align-items:flex-end;gap:2em}
+.venueMeta,.venueRule b{display:inline-block;text-transform:uppercase;font:1.58em/1 Heavy;color:var(--ink);letter-spacing:.035em;background:var(--accent);padding:.25em .92em;transform:skew(-10deg)}
+.venueTitle{font:8.2em/1.16 Anton;text-transform:uppercase;transform:skew(-9deg);paint-order:stroke fill;-webkit-text-stroke:.076em #070612;text-shadow:.047em .07em #080714;white-space:nowrap;letter-spacing:.01em}
+.venueSub{display:flex;align-items:center;gap:.58em;font:1.48em Heavy;letter-spacing:.05em;text-transform:uppercase;margin-top:.4em;padding-left:.08em}
+.venueSub svg{color:var(--accent);width:1.6em}
+.venueRule{width:31.5em;padding:1.2em 1.7em 1.46em;background:linear-gradient(103deg,#080618ef,#111125de);border-left:.38em solid var(--accent);transform:skew(-6deg)}
+.venueRule b{color:var(--accent);padding:0;background:none;transform:none;font-size:1.86em}
+.venueRule p{font:1.5em/1.14 Barlow;margin-top:.3em;transform:skew(6deg)}
+.venueTiles{height:17.3%;top:65.7%;gap:1em;transform:skew(-8deg)}
+.venueTiles button{position:relative;flex:1;overflow:hidden;box-shadow:.36em .36em #04040d;border:.13em solid #b0aeba;transition:scale .14s}
+.venueTiles button span{position:absolute;inset:0;display:flex;transform:skew(8deg) scale(1.14);filter:saturate(.78) brightness(.77)}
+.venueTiles img{width:100%;object-fit:cover;min-width:0}
+.venueTiles b{position:absolute;bottom:0;left:0;padding:.22em .66em;font:1.52em/1 Heavy;letter-spacing:.04em;background:#080918ed}
+.venueTiles button:hover,.venueTiles button:focus-visible{border-color:#fff;filter:brightness(1.3)}
+.venueTiles [aria-pressed=true]{border-color:var(--accent);outline:.14em solid var(--accent);scale:1.025}
+.venueTiles [aria-pressed=true] span{filter:none}
+.venueTiles [aria-pressed=true] b{background:var(--accent);color:var(--ink)}
+.venueGo{bottom:5%;align-items:center}
+.venueGo span{display:flex;align-items:center;gap:.56em;text-transform:uppercase;font:1.46em Heavy;letter-spacing:.07em}
+.venueGo span svg{color:var(--accent);width:1.85em}
+.venueGo .bar{height:1.72em;margin:0;font-size:2.56em;gap:.45em}
+.venueGo .bar svg{margin-left:.54em}
+#stage.pad .venueGo .bar .face{font-size:.55em}
+.buffs .stageReward{white-space:nowrap;border-bottom:.2em solid;padding-bottom:.23em}
+@media(orientation:portrait){
+ .buffs:has(.stageReward:not([hidden])){font-size:max(1.53em,8px);gap:.15em;letter-spacing:0}
+}
+#stage.cinema.defend.rushThreat #touch #stick,
+#stage.cinema.defend.rushThreat #touch button[data-key=dash]{visibility:visible;pointer-events:auto}
+#stage.cinema.defend.rushThreat #touch button[data-key=dash]{background:#5bf4ff;color:#080819}
+@media(max-aspect-ratio:6/5){
+ .venueTitle{font-size:6.36em}
+ .venueRule{width:26em}
+ .venueTiles{gap:.76em}
+ #venues .back{font-size:1.95em}
+ .venueGo .bar{font-size:2.18em}
+}
+@media(orientation:portrait){
+ #venues h2{top:11.7%;font-size:min(8.3vw,5vh)}
+ #venues .back{font-size:min(4.1vw,2.45vh)}
+ #venues .backdrop{bottom:38%}
+ #venues:before{background:linear-gradient(#07061692,transparent 27%,#080718be 44%,#060619 61%,#141227 100%)}
+ #venues.tour .backdrop{transform:skew(-5deg) scale(1.17)}
+ .venueInfo{bottom:41.2%;align-items:stretch;flex-direction:column;gap:1.2vh}
+ .venueTitle{font-size:min(11.7vw,6.8vh)}
+ .venueSub,.venueMeta,.venueRule p{font-size:min(3.4vw,1.84vh)}
+ .venueRule{padding:.65em 1.35em;width:100%}
+ .venueRule b{font-size:min(4vw,2vh)}
+ .venueTiles{top:61%;height:23.5%;display:grid;grid-template-columns:1fr 1fr;gap:1vh 2.1vw;transform:skew(-4deg)}
+ #stage.solo .venueTiles{grid-template-columns:repeat(6,1fr)}
+ #stage.solo .venueTiles button{grid-column:span 2}
+ #stage.solo .venueTiles button:nth-last-child(-n+2){grid-column:span 3}
+ .venueTiles b{font-size:min(3.35vw,1.9vh);padding:.25em .45em;letter-spacing:0}
+ .venueGo{bottom:max(5%,env(safe-area-inset-bottom));justify-content:center}
+ .venueGo .bar{font-size:min(6vw,3.28vh);width:56vw;height:6.3vh}
+ .venueGo span{display:none}
 }

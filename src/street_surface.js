@@ -36,7 +36,7 @@ export function rainwash({THREE,ctx,rnd,rect,glazing,signs,shops,bricks,windows}
   }
   const reflected=new THREE.CanvasTexture(skyline.canvas);reflected.colorSpace=THREE.SRGBColorSpace;
   reflected.wrapS=THREE.RepeatWrapping;
-  return function asphalt(shader){
+  function asphalt(shader){
     shader.uniforms.tWet={value:surface};shader.uniforms.tReflect={value:reflected};
     shader.vertexShader='varying vec3 vRoad;\n'+shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvRoad=position;');
     shader.fragmentShader='uniform sampler2D tWet,tReflect; varying vec3 vRoad;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
@@ -60,6 +60,7 @@ export function rainwash({THREE,ctx,rnd,rect,glazing,signs,shops,bricks,windows}
       diffuseColor.rgb+=vec3(.23,.3,.41)*edge*max(0.,damp.g-.5)*pool;
     `);
   }
+  return Object.assign(asphalt,{surface,reflected})
 }
 
 // A perforated foreground cut keeps both fighters visible near either pavement.

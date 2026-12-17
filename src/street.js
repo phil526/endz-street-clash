@@ -1,3 +1,4 @@
+import {district as createDistrict} from './district.js';
 import {streetLife,commuter} from './street_life.js';
 import {districtDetail} from './street_district.js';
 import {rainwash,streetCut} from './street_surface.js';
@@ -5,74 +6,7 @@ import {vehicles} from './street_transport.js';
 
 // Metres, Y up. Batch the street by painted surface, baking daylight into each vertex.
 export function buildStreet(THREE,scene) {
-  let seed=470, rnd=()=> (seed=seed*16807%2147483647)/2147483647;
-  const choose=a=>a[Math.floor(rnd()*a.length)], pi=Math.PI;
-  const batches=new Map(), geoCache=new Map(), mat=new THREE.Matrix4(), normal=new THREE.Vector3(),
-        v=new THREE.Vector3(), rgb=new THREE.Color(), quat=new THREE.Quaternion(), euler=new THREE.Euler();
-  const cube=new THREE.BoxGeometry(), plane=new THREE.PlaneGeometry();
-  const up=new THREE.Vector3(0,1,0);
-  let breakable = null;
-  scene.userData.damageable = [];
-  function mark(type,x,y,z,side=0){
-    breakable={type,x,y,z,side,parts:[]};scene.userData.damageable.push(breakable);
-  }
-  function emit(g,x,y,z,w,h,d,color,rx,ry,rz,texture=null,u=1,t=1,lit=true) {
-    // Keep low-level props in 8 m clusters for independent frustum culling.
-    let key=texture||((z<0?100:200)+(y>3.6?30:0)+Math.max(-4,Math.min(4,Math.round(x/8))));
-    if(!batches.has(key))batches.set(key,{p:[],c:[],uv:[],ix:[],canvas:texture});
-    let {p,c,uv,ix}=batches.get(key),offset=p.length/3;
-    let rot=rx?.isQuaternion?rx:quat.setFromEuler(euler.set(rx||0,ry||0,rz||0,'YXZ'));
-    mat.compose(v.set(x,y,z),rot,normal.set(w,h,d)); rgb.set(color);
-    let a=g.attributes;
-    for(let i=0;i<a.position.count;i++){
-      v.fromBufferAttribute(a.position,i).applyMatrix4(mat);
-      p.push(v.x,v.y,v.z);
-      normal.fromBufferAttribute(a.normal,i).applyQuaternion(rot);
-      let l=-normal.x*.45+normal.y*.7+normal.z*.55;
-      if(!lit)c.push(rgb.r,rgb.g,rgb.b);
-      else if(l>.12)c.push(rgb.r*(.92+l*.29),rgb.g*(.86+l*.28),rgb.b*(.84+l*.2));
-      else c.push(rgb.r*.50,rgb.g*.54,rgb.b*.73);
-      // Blue reflected light beneath awnings and a warm rim along the roofline
-      if(Math.abs(v.z)>5.5){
-        let occlusion=Math.max(0,Math.min(1,(2.91-v.y)/2.4));
-        let eaves=Math.max(0,Math.min(1,(Math.abs(v.z)-7.68)*.9));
-        let k=occlusion*(.16+.27*eaves);
-        c[c.length-3]*=1-k;c[c.length-2]*=1-k*.82;c[c.length-1]*=1-k*.31;
-      }
-      if(texture)uv.push(a.uv.getX(i)*u,a.uv.getY(i)*t);
-    }
-    if(breakable)breakable.parts.push({batch:batches.get(key),start:offset,end:p.length/3});
-    if(g.index)for(let i of g.index.array)ix.push(offset+i);
-    else for(let i=0;i<a.position.count;i++)ix.push(offset+i);
-  }
-  const box=(x,y,z,w,h,d,color,rx=0,ry=0,rz=0,texture=null,u=1,t=1)=>emit(cube,x,y,z,w,h,d,color,rx,ry,rz,texture,u,t);
-  const face=(x,y,z,w,h,texture,ry=0,color=0xffffff,u=1,t=1,lit=false,rx=0)=>emit(plane,x,y,z,w,h,1,color,rx,ry,0,texture,u,t,lit);
-  function cyl(x,y,z,r1,r2,h,color,rx=0,ry=0,rz=0,n=12){
-    let r=Math.max(r1,r2),key=[r1/r,r2/r,n].join();
-    if(!geoCache.has(key))geoCache.set(key,new THREE.CylinderGeometry(r1/r,r2/r,1,n));
-    emit(geoCache.get(key),x,y,z,r,h,r,color,rx,ry,rz);
-  }
-  function line(a,b,r,c,n=6){
-    let dir=new THREE.Vector3(b[0]-a[0],b[1]-a[1],b[2]-a[2]),length=dir.length();
-    cyl((a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2,r,r,length,c,quat.setFromUnitVectors(up,dir.normalize()),0,0,n);
-  }
-  function ctx(w,h){
-    let v=document.createElement('canvas');v.width=w;v.height=h;return v.getContext('2d');
-  }
-  function rect(c,f,x,y,w,h){c.fillStyle=f;c.fillRect(x,y,w,h)}
-  function poly(c,f,...p){c.fillStyle=f;c.beginPath();for(let i=0;i<p.length;i+=2)c.lineTo(p[i],p[i+1]);c.fill()}
-  function ring(c,f,x,y,r,line=0){c.beginPath();c.arc(x,y,r,0,pi*2);if(line){c.lineWidth=line;c.strokeStyle=f;c.stroke()}else{c.fillStyle=f;c.fill()}}
-  function words(c,str,col,x,y,w,h,style='900',edge=null){
-    c.save(); c.font=style+' 100px Arial,sans-serif'; c.textAlign='center'; c.textBaseline='middle';
-    c.translate(x,y);c.scale(w/c.measureText(str).width,h/71);c.fillStyle=col;
-    if(edge){c.lineWidth=8;c.strokeStyle=edge;c.strokeText(str,0,0)} c.fillText(str,0,0);c.restore();
-  }
-  function sign(text,bg,fg='#fff',w=512,h=128){let c=ctx(w,h);rect(c,bg,0,0,w,h);words(c,text,fg,w/2,h*.52,w*.92,h*.66);return c.canvas}
-  function noise(c,count,size=2){
-    const w=Math.min(256,c.canvas.width),h=Math.min(256,c.canvas.height),noiseLayer=ctx(w,h);
-    for(let i=0;i<count*w*h/(c.canvas.width*c.canvas.height);i++)rect(noiseLayer,rnd()>.5?'#ffecbd1f':'#1512312d',rnd()*w,rnd()*h,rnd()*size+1,1+rnd()*size*.62);
-    c.fillStyle=c.createPattern(noiseLayer.canvas,'repeat');c.fillRect(0,0,c.canvas.width,c.canvas.height);
-  }
+  const {box,face,cyl,line,ctx,rect,poly,ring,words,sign,rnd,choose,noise,emit,mark,unmark,finish,reseed}=createDistrict(THREE,scene),pi=Math.PI;
   const ink='#172338',slate='#374966',cream='#fff3d9',stone='#e5d7c3';
   const darkRed='#a21d34', busRed='#f2372e',yellow='#ffcc3b';
   // Paint two pavements, road surface, drains, road markings and shadows on a single ground atlas.
@@ -390,7 +324,7 @@ export function buildStreet(THREE,scene) {
     face(x,3.28,z(.355),w-.25,1,signs[id],yaw);
     mark(id===0?'station':id===4?'shutter':'glass',x,1.5,z(.025),side);
     face(x,1.5,z(.025),w-.38,2.68,glazing[id],yaw,side===1?'#f0eefc':'#cbccef');
-    breakable=null;
+    unmark();
     // Projecting pilasters and deep window frames
     if(near&&id!==4&&id!==0){
       for(let u of [-2.07,-.795,.832,2.035]){
@@ -434,11 +368,11 @@ export function buildStreet(THREE,scene) {
       if(near){
         for(let s of [-1,1])line([xx(s*(w/2-.15)),2,z(.25)],[xx(s*(w/2-.15)),2.36,z(1.41)],.028,ink);
         box(x,2.206,z(1.452),w-.07,.035,.078,id===2?base:accent);
-        breakable=null;
+        unmark();
         shade(x,z(.98),w,1.07);
       }
     }
-    breakable=null;
+    unmark();
     if(id===3&&near){
       let barber=ctx(128,256);rect(barber,cream,0,0,128,256);
       for(let j=-80;j<360;j+=32)poly(barber,j%64===-16||j%64===48?busRed:'#164394',0,j,128,j-60,128,j-39,0,j+21);
@@ -465,7 +399,7 @@ export function buildStreet(THREE,scene) {
       let x1=xx(i*w*.312),y=5.4+j*(top-4.1)/rows,h=j===0?1.97:1.73,ww=1.29;
       mark('sash',x1,y,z(.017),side);
       face(x1,y,z(.017),ww,h,choose([windows[0],windows[0],windows[1],windows[2],windows[2],windows[3]]),yaw,0xffffff,1,1,true);
-      breakable=null;
+      unmark();
       if(near){
         box(x1,y-h/2,z(.09),ww+.24,.115,.32,cream);
         if(!(i===-1&&id===0&&j===0))face(x1+.1,y-h/2-.135,z(.013),ww+.205,.162,null,yaw,'#7c4c49');
@@ -496,7 +430,7 @@ export function buildStreet(THREE,scene) {
     }
   }
   // Keep the skyline independent of texture noise and browser resolution.
-  seed=1792624231;
+  reseed(1792624231);
   for(let i=-7;i<=7;i++){
     terrace(7*i,1,7,[8,2,1,3,4,5,1,0,2,4,6,7,3,8,1][i+7],i);
     terrace(7*i,-1,7,[2,3,1,2,4,8,6,3,4,5,1,2,7,8,5][i+7],i);
@@ -531,7 +465,7 @@ export function buildStreet(THREE,scene) {
     cyl(x+.75*s,3.56,z,.21,.095,.124,ink,0,pi*.25,0,4);
     for(let a of [-1,1])for(let b of [-1,1])line([x+.75*s+a*.202,4.08,z+b*.201],[x+.75*s+a*.143,3.57,z+b*.143],.018,ink);
     shade(x+.22,z-.12,.93,.16,.7);
-    breakable=null;
+    unmark();
   }
   for(let x of [-30,-18,-4.82,13,24,35])lamp(x,-5.97,x<0?1:-1);
   for(let x of [-31,-18,-6,6,18,30])lamp(x,5.97,x>0?1:-1);
@@ -542,7 +476,7 @@ export function buildStreet(THREE,scene) {
     cyl(x,1.08,z,.081,.081,.052,stone,0,0,0,8);
     cyl(x,1.16,z,.047,.089,.089,ink,0,0,0,8);
     shade(x+.16,z-.057,.55,.16,.5);
-    breakable=null;
+    unmark();
   }
   for(let [x,z] of [[4.1,-6.41],[-18.91,-6.13],[-1,6.14],[8.93,6.38]]){
     mark('bin',x,.16,z);
@@ -551,7 +485,7 @@ export function buildStreet(THREE,scene) {
     for(let y of [.31,1.059,1.231])cyl(x,y,z,.39,.39,.026,'#d6b95f');
     box(x,1.14,z,.5,.132,.765,'#0e1826');
     shade(x+.084,z,.9,.8);
-    breakable=null;
+    unmark();
   }
   // Road bike chained outside the station
   function bike(x,z,col){
@@ -574,7 +508,7 @@ export function buildStreet(THREE,scene) {
     bar(-.21,.94,-.251,1.133,ink);box(x-.226,1.146,z,.252,.055,.157,ink);
     cyl(x-.057,.475,z,.089,.089,.062,ink,pi/2,0,0,10);
     shade(x+.22,z-.111,1.93,.15,.1);
-    breakable=null;
+    unmark();
   }
   bike(-2.784,-6.398,'#ec9526');bike(8.751,7.312,'#7282ab');
   // Royal Mail style pillar boxes
@@ -587,7 +521,7 @@ export function buildStreet(THREE,scene) {
     box(x,.972,z,.192,.285,.54,cream);
     for(let i=0;i<5;i++)box(x,.891+i*.04,z,.146,.011,.553,ink);
     shade(x+.087,z,.56,.58);
-    breakable=null;
+    unmark();
   }
   const boards=ctx(256,320);
   rect(boards,'#1b2838',0,0,256,320);
@@ -675,33 +609,14 @@ export function buildStreet(THREE,scene) {
     let h=[26,24.5,22.5][i];
     cyl(72,h/2,-3.4+i*.62,.04,4.1-i*.48,h,['#448fce','#b7dae2','#264284'][i],0,.18+i*.4,0,4);
   }
-  const vines=districtDetail({THREE,box,face,cyl,line,ctx,sign,rect,words,poly,ring,rnd,choose,bricks,windows,shops,block,signs,noise,mark,unmark:()=>{breakable=null}});
+  const vines=districtDetail({THREE,box,face,cyl,line,ctx,sign,rect,words,poly,ring,rnd,choose,bricks,windows,shops,block,signs,noise,mark,unmark});
   const cut=streetCut(THREE,scene);
   const spectators=streetLife(THREE,scene);
   const railTraffic=commuter(THREE,scene,ctx,rect,words,ring);
   const asphalt=rainwash({THREE,ctx,rnd,rect,glazing,signs,shops,bricks,windows});
-  // Upload immutable geometry once and leave room in the frame budget for combat effects.
-  const district=new THREE.Group();district.name='Brixton';scene.add(district);
-  for(let batch of batches.values()){
-    const {canvas,p,c,uv,ix}=batch;
-    let g=new THREE.BufferGeometry(),map=null;
-    g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
-    g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));
-    if(canvas){
-      map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;
-      map.wrapS=map.wrapT=THREE.RepeatWrapping;map.anisotropy=(canvas.width===4096||signs.includes(canvas))?2:1;
-      g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
-    }
-    g.setIndex(ix);
-    let alphaTest=(canvas===vines||canvas===tube.canvas||leaves.includes(canvas)||canvas===glazing[0]) ? .49 : 0;
-    batch.geometry=g;
-    batch.mesh=new THREE.Mesh(g,new THREE.MeshBasicMaterial({map,vertexColors:true,alphaTest}));
-    const mat=batch.mesh.material;
-    mat.onBeforeCompile=canvas===asphaltMap ? asphalt:cut.clip;
-    district.add(batch.mesh);
-    batch.p=batch.c=batch.uv=batch.ix=null;
-  }
-  batches.clear();
+  const district=finish({name:'Brixton',clip:cut.clip,alpha:[vines,tube.canvas,...leaves,glazing[0]],signs,
+    tune(mat,canvas){if(canvas===asphaltMap){mat.onBeforeCompile=asphalt;mat.wetMap=asphalt.surface;mat.reflectionMap=asphalt.reflected}}
+  });
   const count=40,drift=new THREE.InstancedMesh(new THREE.PlaneGeometry(.069,.035),new THREE.MeshBasicMaterial({color:0xffd65c,side:THREE.DoubleSide}),count);
   drift.frustumCulled=false;district.add(drift);
   const obj=new THREE.Object3D();

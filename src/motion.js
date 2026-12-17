@@ -691,6 +691,61 @@ function plantFoot(p,h){
   p.hip-=min(.082,max(0,p.hip-maxHeight))*w
 }
 
+// A clash meets on a shared point in world space. The rigs have different
+// scales, so solve the wrists or the instep independently on each side.
+function brace(p,lock){
+  const hold=lock.hold,t=lock.t,escape=ramp(hold,lock.duration,t)
+  if(t>hold){
+    const push=sin(escape*PI)
+    p.dz-=.079*push;p.lean-=.25*push;p.nod+=.147*push
+    p.hip-=.105*push;p.posL.z+=.091*push;p.toeL.x-=.25*push
+    p.gripL.x+=.123*push;p.gripR.x-=.15*push
+    return
+  }
+  const atPoint=p.root.worldToLocal(lock.point.clone())
+  const sink=.048*ramp(0,.09,t)-.017*ramp(.15,hold,t)
+  p.hip-=sink;p.nod+=sink*.88
+  if(p.action==='kick'){
+    p.posR.set(atPoint.x,atPoint.y+.02,atPoint.z-.16)
+    p.kneeR.set(-.49,.86,.53)
+    p.toeR.set(.41,-.05,-.28)
+  }else{
+    const lead=p.action==='punch',side=lead?1:-1
+    const strike=lead?p.gripL:p.gripR,guard=lead?p.gripR:p.gripL
+    const elbow=lead?p.elbowL:p.elbowR
+    p.lean=mix(p.lean,.197+sink*.88,.82)
+    p.turn=mix(p.turn,-side*.79,.85)
+    p.dz=mix(p.dz,.018,.79)
+    p.nod-=.08
+    strike.set(atPoint.x,atPoint.y,atPoint.z-.083)
+    elbow.set(side*.58,-.53,-.27)
+    at(guard,-side*.214,p.hip+.515,.244,.76)
+  }
+}
+
+// A grounded final blow leaves the opponent balanced for a beat. Let the
+// lead knee give way, then the shoulder, before the fall takes over. Keep
+// the existing ballistic arc for a launched body, including super finishes.
+function lastReaction(p,f,h){
+  const t=f.elapsed
+  if(f.special||p.root.position.y>.02)return
+  if(p.action==='hit'||p.action==='counter')h.collapse=f
+  if(h.collapse!==f)return
+  // The normal down pose starts from a standing position. Keep the hips
+  // low on the way into it so the losing fighter doesn't stand up again.
+  if(p.action==='down')p.hip=min(p.hip,.396)
+  const drop=ramp(.42,.99,t),fall=1-ramp(f.titleAt,f.titleAt+.51,t)
+  if(!drop||!fall)return
+  const k=drop*fall
+  p.hip=mix(p.hip,.396,k);p.tilt=mix(p.tilt,.26,k)
+  p.lean=mix(p.lean,.56,k);p.nod=mix(p.nod,.38,k);p.roll=mix(p.roll,-.24,k)
+  p.turn=mix(p.turn,-.34,k);p.waist=mix(p.waist,-.29,k)
+  at(p.posL,.225,.098,.513,k);at(p.posR,-.265,.216,-.447,k)
+  at(p.toeL,0,.17,0,k);at(p.toeR,1.12,-.32,.085,k)
+  at(p.kneeL,.24,.42,1,k);at(p.kneeR,-.26,-1,.43,k)
+  at(p.gripL,.39,.184,.51,k);at(p.gripR,-.325,.342,.23,k)
+}
+
 const tools={peak,at,fromShoulder}
 
 export function animateRig(p) {
@@ -748,6 +803,9 @@ export function animateRig(p) {
     blend(p,h.source,fade)
   }
   plantFoot(p,h)
+  if(f?.lock)brace(p,f.lock)
+  if(p.root.userData?.finish)lastReaction(p,p.root.userData.finish,h)
+  else h.collapse=null
   save(h.last,p)
   return p
 }

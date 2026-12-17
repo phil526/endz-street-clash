@@ -1,3 +1,5 @@
+import {venuePicker} from './venue_picker.js'
+import {venues} from './venues.js'
 import {StreetRun} from './run.js'
 import {createRunHud,runTime} from './run_hud.js'
 import {replay} from './demo.js'
@@ -14,6 +16,7 @@ import {createController,bindings,powerLabels} from './gamepad.js'
 
 const $=s=>document.querySelector(s), all=s=>[...document.querySelectorAll(s)]
 const stage=$('#stage'),sheet=$('#panel .stack'),sound=createAudio(),art=makeArt()
+const picker=venuePicker($('#venues'))
 const end=won=>panel(won?'win':'lose')
 const duel=new Battle(sound,end),streetRun=new StreetRun(sound,end)
 const runHud=createRunHud($('#fx'),$('#runStats'))
@@ -68,9 +71,9 @@ function screen(next){
  const board=['pause','win','lose'].includes(next)
  const inBattle=board||next==='game'||(next==='help'&&before==='pause')
  stage.classList.remove('cinema')
- for(const key of ['menu','choose','help','loading','gallery'])$('#'+key).hidden=next!==key
+ for(const key of ['menu','choose','help','loading','gallery','venues'])$('#'+key).hidden=next!==key
  $('#panel').hidden=!board
- $('#cover').hidden=inBattle||next==='loading'
+ $('#cover').hidden=inBattle||next==='loading'||next==='venues'
  $('#world').hidden=$('#fx').hidden=!inBattle
  $('#hud').hidden=$('#pause').hidden=next!=='game'
  $('#shade').hidden=!(board||next==='help')
@@ -83,12 +86,14 @@ function panel(mode){
  const menu=demo?[['resume','Resume'],['preview','Replay'],['quit','Main menu']]:mode==='pause'?[['resume','Resume'],['restart','Restart'],['help','Controls & combos'],['repick','Fighter select'],['quit','Main menu']]:[['restart','Rematch'],['repick','Fighter select'],['quit','Main menu']]
  if(solo){
    menu.find(([key])=>key==='restart')[1]=mode==='pause'?'Restart run':'Play again'
+   if(mode==='lose'&&game.checkpoint?.wave>1)menu.unshift(['retry','Retry '+venues[game.venue].name])
  }
+ if(!demo&&mode!=='pause')menu.splice(-1,0,['stages','Stage select'])
  if(mode==='pause'&&!demo&&controller.supportsRumble)menu.splice(-1,0,['rumble',rumbleLabel()])
  $('#panel h2').textContent=mode==='pause'?'Paused':mode==='win'?'Victory':'Defeat'
  if(solo){
    const finished=mode!=='pause'
-   if(finished)$('#panel h2').textContent=mode==='win'?'Street clear':'Run over'
+   if(finished)$('#panel h2').textContent=mode==='win'?(game.tour?'Tour clear':'Street clear'):'Run over'
    $('#score').textContent=runHud.summary(game,finished)
  }else $('#score').textContent=mode==='pause'?demo?'DEMO':training?'TRAINING':'ROUND '+game.round:names[pair[0]]+'   '+game.wins[0]+'  –  '+game.wins[1]+'   '+names[pair[1]]
  sheet.replaceChildren()
@@ -129,7 +134,6 @@ function select(){
  signature.setAttribute('aria-label','View '+names[pair[0]]+' combos and specials')
  $('.difficulty').hidden=training
  for(const b of all('.difficulty button'))b.classList.toggle('active',+b.dataset.id===level)
- $('#fightSetup b').textContent=solo?'START RUN':training?'TRAIN':'START FIGHT'
 }
 function pick(id,advance=true){
  if(pair[1-side]===id)pair.reverse()
@@ -157,6 +161,7 @@ function hudStart(){
      <div class="wins"><i></i><i></i></div>
      <div class="buffs">
        <div class="rail hidden" id="rail${i}"><svg><use href="#bolt"/></svg>Amped<i></i></div>
+       <div class="stageReward" hidden></div>
        <div class="encore">Encore${i?'':' <kbd>O</kbd><kbd class="padKey">RT</kbd>'}</div>
      </div>
    </div>`).join('')
@@ -184,11 +189,14 @@ function defencePrompt(){
 function hud(){
  const s=game.state
  const victory=s==='outro'&&game.winner>=0&&game.age>=.65
- stage.classList.toggle('cinema',!!(game.super||game.finisher||victory))
+ stage.classList.toggle('cinema',!!(game.super||game.finisher||victory||s==='travel'))
+ stage.classList.toggle('rushThreat',!!game.super?.line)
+ const event=game.bonus
+ const earned=event&&game.time-event.t<=.91&&s==='live'&&!game.super
  stage.classList.toggle('defend',!demo&&!game.finisher&&game.super?.target===game.pair[0])
  if(solo){
    put($('#clock strong'),runTime(game.elapsed))
-   put($('#clock small'),'WAVE '+game.wave+' / '+game.waves)
+   put($('#clock small'),game.tour?venues[game.venue].name.toUpperCase():'WAVE '+game.wave+' / '+game.waves)
    $('#clock').classList.remove('urgent')
    callout('',false)
    response.hidden=true
@@ -207,6 +215,12 @@ function hud(){
  }
  all('.vitals').forEach((v,i)=>{
    const f=game.pair[i]
+   const reward=v.querySelector('.stageReward')
+   reward.hidden=!earned||event.hero!==f
+   if(!reward.hidden){
+     reward.style.color=venues[game.venue].color
+     put(reward,event.label)
+   }
    const encore=encoreReady(f)
    v.classList.toggle('ready',encore)
    if(!i)$('#hud').classList.toggle('encoreReady',encore)
@@ -231,14 +245,25 @@ function hud(){
  $('#powers').classList.toggle('charged',game.pair[0].power>=100)
 }
 let last=0
-async function start(show=false){
+async function start(show=false,retry=false){
+ const pick=show?0:picker.selected
+ const checkpoint=retry?streetRun.checkpoint:null
+ const place=venues[checkpoint?streetRun.venue:Math.max(0,pick)]
+ $('#loading strong').textContent=place.name
+ $('#loading span').textContent=place.area+'   /   '+place.code
  disconnectedWhileLoading=false
  screen('loading')
  try{
    await ready;await document.fonts.ready;await nextFrame();await nextFrame()
    if(!arena)arena=createArena($('#world'),$('#fx'),art)
    game=solo?streetRun:duel
-   game.start(pair[0],level,training||show,pair[1]);arena.pick(game.pair)
+   if(solo)game.start(pair[0],level,pick,checkpoint)
+   else{
+     game.venue=pick
+     game.start(pair[0],level,training||show,pair[1])
+   }
+   sound.stage(game.venue)
+   arena.pick(game.pair)
    demo=show?replay(game,input):null
    stage.classList.toggle('showcase',show)
    hudStart();arena.render(game,.001);hud()
@@ -287,12 +312,12 @@ function go(key,id){
    case 'view':view(id);break
    case 'fullscreen':full();break
    case 'help':
-     $('#rules').textContent=solo?'Clear four waves. Steer towards your next target as you strike. Collect green health, blue power and gold score drops.':versusRules
+     $('#rules').textContent=solo?'Follow gold arrows. Jump over boss shockwaves. Collect green health, blue power and gold score drops.':versusRules
      $('#guardDash').innerHTML=solo?'<b>Crowd sweep</b> Repel nearby enemies with a quarter of the blue bar.':versusBreak
      before=state;guidePage(0);showGuide(pair[0]);screen('help');break
    case 'page':guidePage(id);break
    case 'drill':drill.cycle(game);break
-   case 'back':screen(state==='help'?before:'menu');break
+   case 'back':screen(state==='help'?before:state==='venues'?'choose':'menu');break
    case 'quit':screen('menu');break
    case 'pick':case 'practice':case 'run':case 'repick':
      if(key!=='repick'){training=key==='practice';solo=key==='run'}
@@ -306,7 +331,11 @@ function go(key,id){
      else controller.stop()
      break
    case 'fighter':pick(id);break
-   case 'start':case 'restart':start();break
+   case 'start':case 'stages':
+     select();picker.open(solo,training);screen('venues');break
+   case 'venue':picker.select(id);break
+   case 'launch':case 'restart':start();break
+   case 'retry':start(false,true);break
    case 'pause':panel('pause');break
    case 'resume':screen('game');last=performance.now();break
    case 'reload':location.reload();break
@@ -384,6 +413,12 @@ document.addEventListener('keydown',e=>{
    const action=controls[k]
    if(action==='guard')guardTap=true
    else if(action)tap(action)
+ }else if(state==='venues'){
+   if(['ArrowLeft','ArrowUp','KeyA','KeyW','ArrowRight','ArrowDown','KeyD','KeyS'].includes(k)){
+     picker.move(['ArrowLeft','ArrowUp','KeyA','KeyW'].includes(k)?-1:1)
+     sound.play('hover')
+   }
+   if(k==='Enter'||k==='Space')go('launch')
  }else if(state==='choose'){
    if(k==='ArrowLeft'||k==='KeyA'||k==='ArrowRight'||k==='KeyD'){
      const d=k==='ArrowLeft'||k==='KeyA'?-1:1
@@ -500,7 +535,10 @@ function pollController(now){
  }
  const step=nav==='Left'?-1:nav==='Right'?1:0
  const vertical=nav==='Up'?-1:nav==='Down'?1:0
- if(state==='choose'){
+ if(state==='venues'){
+   if(hit('A')||hit('Menu'))return go('launch')
+   if(nav){picker.move(step||vertical);sound.play('hover')}
+ }else if(state==='choose'){
    if(hit('Y'))return go('help')
    if(hit('A')||hit('Menu'))return go('start')
    if(!training&&(hit('LB')||hit('RB')))return go('level',(level+(hit('LB')?2:1))%3)
@@ -550,7 +588,10 @@ function loop(now){
    if(game.stop<=0)guardTap=false
    game.tick(dt/n,input)
  }
- if(state==='game'){impactFeedback(dt);sound.syncVoice(game.super);arena.render(game,dt);hud()}
+ if(state==='game'){
+   sound.stage(game.venue)
+   impactFeedback(dt);sound.syncVoice(game.super);arena.render(game,dt);hud()
+ }
 }
 screen('menu')
 requestAnimationFrame(loop)

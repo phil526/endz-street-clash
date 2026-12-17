@@ -41,7 +41,7 @@ const shading = `
   varying vec2 gloss;
   uniform vec3 source,lightColour;
   uniform float intensity;
-  uniform float blink,boost,clock;
+  uniform float blink,boost,clock,venue;
   #ifdef FACE
     uniform sampler2D art;
     varying vec3 face;
@@ -177,6 +177,25 @@ const shading = `
     float contour=mix(1.,.55,skin)*sky;
     vec3 amber=vec3(1.,.61,.246);
     vec3 blue=vec3(.154,.52,1.);
+    // Reflect sunset, neon and stage lights on the shaded rim. Preserve
+    // the inked eyes and skin tones at centre, even in the dark venues.
+    if(venue>.5){
+      vec3 fill=vec3(1.06,.87,.78);
+      amber=vec3(1.45,.48,.12);
+      blue=vec3(.49,.31,1.);
+      if(venue>1.5){
+        fill=vec3(.75,.79,.98);
+        amber=vec3(.055,1.11,1.48);
+        blue=vec3(1.35,.12,.64);
+      }
+      if(venue>2.5){
+        fill=vec3(.97,.75,.95);
+        amber=vec3(1.47,.64,.13);
+        blue=vec3(.66,.13,1.54);
+      }
+      rgb*=mix(fill,vec3(1.),skin*.52);
+      rgb+=mix(blue,amber,exposed)*(.03+.08*reflected)*contour*reflectance;
+    }
     rgb+=mix(blue,amber,exposed)*contour*(edge*.19+thread*.46)
          *(.28+.72*max(exposed,reflected));
     rgb+=blue*contour*reflected*(1.-band(.59,facing))*.114;
@@ -226,7 +245,7 @@ const shading = `
 export function fighterInk(T,id,root,chest){
   const V=()=>new T.Vector3(), swing=V(),flutter=V();
   const props={
-    source:{value:V()}, lightColour:{value:new T.Color(0xffffff)}, intensity:{value:0},
+    venue:{value:0}, source:{value:V()}, lightColour:{value:new T.Color(0xffffff)}, intensity:{value:0},
     vocal:{value:0},blink:{value:0}, boost:{value:0}, flash:{value:0}, swing:{value:swing},flutter:{value:flutter},clock:{value:0}
   };
   function toon(texture,graphic=false){
@@ -318,7 +337,8 @@ export function fighterInk(T,id,root,chest){
     previousTime=time;turn=chest.rotation.y;tilt=chest.rotation.x;
     last.copy(root.position);
   }
-  function setLight(posWorld,colourHex,intensity=0,boost=0){
+  function setLight(posWorld,colourHex,intensity=0,boost=0,venue=0){
+    props.venue.value=venue;
     props.boost.value=boost;
     if(posWorld)props.source.value.copy(posWorld);
     props.intensity.value=posWorld?Math.max(0,Math.min(intensity,1)):0;

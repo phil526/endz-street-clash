@@ -4,7 +4,8 @@ import {kits} from './moves.js'
 // Advance only on a confirmed hit or a successful technique.
 const drills={
  step:{keys:'DJ',name:'Sidestep'},encore:{keys:'O',name:'Encore · 25 HP'},
- parry:{keys:'L',name:'Parry'},break:{keys:'B',name:'Combo break'}
+ parry:{keys:'L',name:'Parry'},break:{keys:'B',name:'Combo break'},
+ rush:{keys:'DJ',name:'Dodge Rush'},clash:{keys:'J',name:'Clash'}
 }
 const targets=['air','alt','ground','remix',...Object.keys(drills)]
 export function trainingGuide(el){
@@ -40,7 +41,7 @@ export function trainingGuide(el){
    style=styles[id];signature=kits[id].crossfire.short;index=0;show()
  }
  function cycle(game){
-   if(game.super||game.grab)return
+   if(game.super||game.grab||game.lock)return
    const previous=mode
    index=(index+1)%targets.length;show()
    if(mode||previous)game.exerciseStart(mode)
@@ -51,7 +52,20 @@ export function trainingGuide(el){
    const current=connected?f.attack.keys.slice(0,f.connected?undefined:-1):f.chain
    const airborne=connected?f.attack.airborne:f.chainAir
    let count=0
-   if(mode==='parry'||mode==='break'){
+   if(mode==='clash'||mode==='rush'){
+     const d=game.exercise
+     if(!d)return
+     let title
+     if(mode==='clash'){
+       count=d.clashed?1:0
+       title=count?'Clash!':d.age<1.39?'Clash · '+Math.ceil((1.39-d.age)/.47):d.age<1.68?'Tap now!':'Try again'
+     }else{
+       count=d.punished?2:d.slipped?1:0
+       title=count===2?'Punish!':count&&game.pair[1].exposed?'Strike now!':d.age<1.13?'Dodge Rush':'Try again'
+     }
+     const heading=el.querySelector('b')
+     if(heading.textContent!==title)heading.textContent=title
+   }else if(mode==='parry'||mode==='break'){
      const drill=game.exercise
      if(!drill)return
      const parry=mode==='parry'

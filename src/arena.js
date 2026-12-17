@@ -1,12 +1,11 @@
 import {contactAnchors} from './contact.js'
 import {createAfterimages} from './afterimage.js'
-import {createDamage} from './damage.js'
-import {film,streetLight} from './film.js'
+import {location} from './locations.js'
+import {film} from './film.js'
 import {makeShade} from './shadow.js'
 import {director} from './camera.js'
 import * as T from 'three'
 import {createFighter} from './fighters.js'
-import {buildStreet} from './street.js'
 import {createSpecials} from './specials.js'
 import {createInk} from './ink.js'
 import {createImpactFX} from './impact_fx.js'
@@ -15,15 +14,6 @@ import {runView} from './run_view.js'
 import {createRunFX} from './run_fx.js'
 
 const noBoundary={state:'inactive'}
-function skyline(scene,image){
- const map=new T.Texture(image)
- map.needsUpdate=true;map.colorSpace=T.SRGBColorSpace;map.wrapS=T.MirroredRepeatWrapping
- const sphere=new T.SphereGeometry(173,80,32)
- const uv=sphere.attributes.uv
- for(let j=0;j<uv.count;j++)uv.setXY(j,uv.getX(j)*2+.42,uv.getY(j)*1.78-.807)
- const sky=new T.Mesh(sphere,new T.MeshBasicMaterial({map,side:T.BackSide,depthWrite:false,fog:false}))
- sky.renderOrder=-10;scene.add(sky);return sky
-}
 export function createArena(el,overlay,art){
  const renderer=new T.WebGLRenderer({canvas:el,alpha:false,antialias:false,powerPreference:'high-performance'})
  const ctx=renderer.getContext(),debug=ctx.getExtension('WEBGL_debug_renderer_info')
@@ -33,9 +23,8 @@ export function createArena(el,overlay,art){
  const sun=new T.DirectionalLight(0xffefd1,2.15)
  sun.position.set(-10,16,9)
  scene.add(sun,new T.HemisphereLight(0xfff7ee,0xb5abdd,1.85))
- const sky=skyline(scene,document.querySelector('#sky')),street=buildStreet(T,scene)
- const light=streetLight(scene,sky),post=film(renderer,software)
- const damage=createDamage(T,scene),{frame,right}=director(camera)
+ const post=film(renderer,software),{frame,right}=director(camera)
+ let place
  const powers=createSpecials(T,scene),ink=createInk(overlay,camera,art)
  const impacts=createImpactFX(T,scene),boundary=createBoundary(T,scene)
  const resolveContacts=contactAnchors(),echoes=createAfterimages(scene,software||navigator.maxTouchPoints>0)
@@ -74,6 +63,10 @@ export function createArena(el,overlay,art){
  }
  let previousTime=0
  function render(g,dt){
+   if(place?.id!==(g.venue??0)){
+     place?.dispose()
+     place=location(scene,g.venue??0)
+   }
    const s=g.super
    // Each new pack can reuse a rig from a previous wave.
    if(g.run&&!runFX)runFX=createRunFX(scene)
@@ -81,7 +74,7 @@ export function createArena(el,overlay,art){
    const rigs=g.pair.map((f,i)=>{
      const rig=actors.get(f.id)
      // Frame only the caster during the close-up.
-     const close=s&&s.t<(s.type==='sonic'?.43:1.15)
+     const close=s&&(s.line?s.elapsed<.7:s.t<(s.type==='sonic'?.43:1.15))
      rig.root.visible=!s||s.f===f||(!close&&(s.target===f||s.t>=1.95))
      rig.root.position.copy(f.p);rig.root.rotation.y=Math.atan2(f.facing.x,f.facing.z)
      let act=f.act,phase=f.phase
@@ -99,6 +92,7 @@ export function createArena(el,overlay,art){
      // Attack type objects can be reused by the combo book on replay.
      if(!f.connected||rig.contact?.attack!==attack||rig.root.userData.fighter!==f)rig.contact=null
      rig.root.userData.fighter=f
+     rig.root.userData.finish=g.finisher?.loser===f?g.finisher:null
      rig.pose(act,phase,g.time+.28*f.id,act==='sidestep'?f.stepSide:attack?.variant,attack,cast)
      rig.setFlash(f.flash*(s||g.finisher?.special?1:f.act==='tumble'?.61:.28))
      shadows[i].draw(f,rig)
@@ -107,18 +101,13 @@ export function createArena(el,overlay,art){
    resolveContacts(g,actors)
    echoes(g,rigs)
    const target=g.run?follow(g,dt):frame(g,dt)
-   sky.position.copy(camera.position)
-   street(g.time,camera,target,g)
-   // A run and a versus round can have the same local sequence number.
-   // Give them disjoint keys so broken props never leak across modes.
-   const world=g.run?{seq:-g.seq,impacts:g.impacts,finisher:g.finisher}:g
-   damage(world,g.finisher?Math.max(0,g.time-previousTime):dt)
+   place.draw(g,camera,target,g.finisher?Math.max(0,g.time-previousTime):dt)
    previousTime=g.time
    powers(s,g,rigs)
    boundary(g.run?noBoundary:g,camera)
    impacts(g,camera)
    runFX?.(g,camera)
-   post.render(scene,camera,g,light(g,rigs))
+   post.render(scene,camera,g,place.light(g,rigs))
    if(g.run)overlay.getContext('2d').clearRect(0,0,overlay.width,overlay.height)
    else ink(g,actors)
    if(dt>.001&&dt<.1&&quality>.6){

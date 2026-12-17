@@ -1,3 +1,4 @@
+import {drawClash,dodgeCue,punishCue} from './counter_ink.js'
 import {Vector3} from 'three'
 import {drawFinish} from './knockout.js'
 import {eyeCut} from './beats.js'
@@ -154,8 +155,8 @@ export function createInk(canvas,camera,art){
  }
  function cinematic(s){
    const {t,type,f:a}=s,sonic=type==='sonic',col='#'+s.color.toString(16).padStart(6,'0')
-   if(t<1.15&&!sonic){
-     const fade=clamp(t*6)*clamp((1.15-t)*12)
+   if(t<1.15&&!sonic&&(!s.line||s.elapsed<.7)){
+     const fade=clamp(t*6)*clamp((s.line ? .7-s.elapsed : 1.15-t)*12)
      c.save()
      c.translate(0,h*.04);poly('#09091a',0,-h*.05,w,-h*.05,w,-h*.018,0,h*.021);poly(col,0,h*.026,w,-h*.018,0,h*.021)
      c.restore()
@@ -178,8 +179,8 @@ export function createInk(canvas,camera,art){
        c.restore()
      }
    }
-   if(!sonic&&t>1.1&&t<1.31)solid('#fff',.22*(1-Math.abs(t-1.18)/.13))
-   if(t>1.18&&t<2.4){
+   if(!s.line&&!sonic&&t>1.1&&t<1.31)solid('#fff',.22*(1-Math.abs(t-1.18)/.13))
+   if(!s.dodge&&t>1.18&&t<2.4){
      // Narrow the field of light before the final note, then release.
      const pause=clamp((t-1.71)/.13)*(1-clamp((t-1.88)/.07))
      if(pause){
@@ -191,7 +192,7 @@ export function createInk(canvas,camera,art){
    }
    if(t>=1.95&&t<2.08)solid('#fff',.22*clamp(1-(t-1.95)/.13))
    if(sonic)shout(s.elapsed)
-   const k=eyeCut(s)
+   const k=s.line?(s.elapsed-.36)/.31:eyeCut(s)
    if(k>0&&k<1){
        const open=clamp(Math.min(k,1-k)*6)
        c.save()
@@ -251,7 +252,7 @@ export function createInk(canvas,camera,art){
  return function draw(g,actors){
    w=canvas.width;h=canvas.height;u=Math.min(w,h)
    c.clearRect(0,0,w,h)
-   if(!g.super)for(let f of g.pair){
+   if(!g.super&&!g.lock)for(let f of g.pair){
      if(!f.attack||f.phase<.24||f.phase>.71)continue
      const rig=actors.get(f.id)
      const tip=f.act==='kick'?rig.footR:f.act==='punch'?rig.handL:rig.handR
@@ -268,7 +269,7 @@ export function createInk(canvas,camera,art){
    }
    if(!g.super&&!g.finisher&&g.state==='live')defence(g)
    for(let p of g.particles){
-     if(g.finisher?.special&&p.kind!=='dust')continue
+     if(g.super?.dodge||g.finisher?.special&&p.kind!=='dust')continue
      if(!g.super&&p.kind!=='dust'&&p.kind!=='dash')continue
      impact(p)
    }
@@ -282,7 +283,10 @@ export function createInk(canvas,camera,art){
    else if(g.focus&&g.focus.age<.4)speed(g.time,'#fff6df',.44*(1-g.focus.age/.4))
    else if(g.state==='outro'&&g.age<.36)speed(g.time,'#ffce05',clamp(1-3*g.age))
    startCard(c,g,w,h)
-   feedback(c,g,w,h)
+   if(g.lock)drawClash(c,g.lock,project)
+   else if(g.super?.line)dodgeCue(c,g,w,h)
+   else if(g.notice?.rush&&g.notice.type==='evade'&&g.state==='live'&&!g.finisher)punishCue(c,g,w,h)
+   else if(g.notice?.type!=='clash')feedback(c,g,w,h)
    if(g.state==='outro'&&g.winner>=0)winner(g)
  }
 }

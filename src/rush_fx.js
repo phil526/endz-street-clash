@@ -411,6 +411,40 @@ export function createRushFX(T,root,fx){
         break
     }
   }
+  const alert=[1,.29,.049],clear=[.12,.94,1]
+  // These rails are fixed at the committed positions. A successful dodge
+  // leaves the rush trail on the ground behind the defender's new stance.
+  function telegraph(s){
+    const {line,elapsed,dodge}=s
+    const fade=smooth((elapsed-.64)/.11)*(1-smooth((elapsed-1.13)/.27))
+    if(!fade)return
+    const ready=elapsed>=line.open-line.buffer
+    const colour=ready?clear:alert
+    const width=.61,span=Math.max(.3,line.from.distanceTo(line.to))
+    base.copy(line.from).setY(.047);hub.copy(line.to).setY(.047)
+    for(const sign of [-1,1]){
+      at(p,base,width*sign,0,-.23)
+      at(q,hub,width*sign,0,.89)
+      beam(p,q,colour,.066,.078,.75*fade,fade)
+      at(p,base,width*.88*sign,0,-.23)
+      at(q,hub,width*.88*sign,0,.89)
+      beam(p,q,colour,.013,.021,.77*fade,fade)
+    }
+    const count=Math.ceil(span/.76)
+    for(let j=0;j<count;j++){
+      const z=(j+(elapsed*4)%1)*span/count
+      at(axis,base,0,0,z)
+      chevron(axis,side,dir,.357,colour,fade)
+    }
+    ring(hub,.79,colour,.078,fade)
+    if(!dodge)return
+    const swing=smooth((elapsed-dodge.start)/.18),w=sin(PI*swing)
+    for(let i=0;i<5;i++){
+      p.copy(hub);p.y+=.09+i*.25
+      q.copy(s.target.p).addScaledVector(dir,-.27+i*.11);q.y+=.22+i*.24
+      beam(p,q,i%2?clear:snow,.02,.061,w*.12,w)
+    }
+  }
   return function rushFX(s,c,h){
     if(!s)return
     const {a,b,t}=s,id=s.f.id
@@ -420,8 +454,10 @@ export function createRushFX(T,root,fx){
     contact.copy(b).addScaledVector(UP,1.18).addScaledVector(dir,-.13)
     floor.copy(a).addScaledVector(UP,.048)
     joint(s.handL,left);joint(s.handR,right)
+    if(s.line)telegraph(s)
     if(t<1.15){charge(id,t,c,h);return}
     if(t<1.8)dash(s,id,c,h)
+    if(s.dodge)return
     if(t<2.09)strikes(s,id,c,h)
     if(t>=1.95)release(s,id,c,h)
   }

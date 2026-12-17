@@ -576,7 +576,7 @@ export function createSpecials(T,scene) {
       memory.phase=f.phase;memory.time=g.time;
       if(powered)chargedHands(f,rig,g.time);
       if(encoreReady(f)&&!g.finisher)encore(f,g.time);
-      if(f.attack){
+      if(f.attack&&!g.lock){
         const live=g.state==='live';
         const color=live&&!powered?strikeColors[f.id]:c;
         melee(f,rig,memory.samples,color,powered,g.time,live);
