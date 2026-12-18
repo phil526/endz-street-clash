@@ -43,9 +43,25 @@ export function showGuide(id){
   ground.textContent=style.name
   air.textContent=style.airName
   panel.querySelector('.remix b').textContent=style.remixName
-  panel.querySelector('.extension').hidden=!style.extension
-  document.getElementById('extensionCancel').hidden=!style.extension
-  panel.querySelector('.extension h4 span').textContent=style.extensionName||''
+  const extension=panel.querySelector('.extension')
+  const cancel=document.getElementById('extensionCancel')
+  extension.hidden=cancel.hidden=!style.extension
+  document.getElementById('carryTip').hidden=!style.carry
+  if(style.extension){
+    const carry=!!style.carry
+    extension.querySelector('h4 span').textContent=style.extensionName
+    extension.querySelector('h4 b').textContent=carry?'Carry':'Re-up'
+    extension.querySelector('.keyWord').textContent=carry?'Shift':'Space'
+    extension.querySelector('.touchWord').textContent=carry?'Dash':'Jump'
+    const pad=extension.querySelector('.padKey')
+    pad.textContent=carry?'B':'A'
+    pad.className='padKey face '+pad.textContent
+    const special=kits[id].crossfire
+    cancel.querySelector('b').textContent=carry?'22-hit finish':'23-hit finish'
+    cancel.querySelector('.touchWord').textContent=special.short
+    cancel.querySelector('.timing').textContent=carry?'After the 18-hit Reload slam, tap':'After hit 17 of Double Up, use'
+    cancel.querySelector('.endMove').textContent='for '+special.name+(carry?' to add four hits.':' in place of the finisher.')
+  }
   panel.style.setProperty('--accent',style.color)
   panel.querySelector('h3').textContent=names[id]
   panel.querySelector('header b').textContent=kits[id].pose

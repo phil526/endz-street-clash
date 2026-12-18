@@ -523,13 +523,14 @@ for(let id=0;id<names.length;id++)for(let rival=0;rival<names.length;rival++){
    for(const [side,f] of g.pair.entries())if(f.route)landed.add(side+f.route)
  }
  assert.ok(done)
- assert.deepEqual([...landed],id===4?['0launch','0reup','0air','1ground']:['0launch','0air','1ground'])
+ const extension=id===4?['0reup']:id===3?['0carry']:[]
+ assert.deepEqual([...landed],['0launch',...extension,'0air','1ground'])
  assert.equal(g.finisher?.type,finalMove(id));assert.ok(g.finisher.released&&winnerShot(g.finisher))
 }
 // Both fighters must stay in view in every gameplay frame. Cinematic shots
 // intentionally follow individual performers and are checked separately.
-for(const id of [2,4,DOUBLE_E])for(const aspect of [390/844,844/390,16/9,4/3]){
- g.start(id,1,true,3)
+for(const id of [2,3,4,DOUBLE_E])for(const aspect of [390/844,844/390,16/9,4/3]){
+ g.start(id,1,true,id===3?2:3)
  const camera=new PerspectiveCamera(42,aspect,.055,230),view=director(camera)
  const run=replay(g,input),moves=new Set()
  let finished=false,max=0
@@ -565,7 +566,7 @@ for(const id of [2,4,DOUBLE_E])for(const aspect of [390/844,844/390,16/9,4/3]){
  assert.ok(finished)
  assert.equal(g.finisher?.type,finalMove(id));assert.ok(g.finisher.released)
  assert.deepEqual([...moves],['rush','fall',finalMove(id)])
- assert.ok(max>=(id===4?18:12))
+ assert.ok(max>=(styles[id].extension?18:12))
  g.reset();assert.equal(g.impacts.length,0);assert.equal(g.playback,null)
 }
 // A single-frame direction must work even if it falls in hitstop. Exercise

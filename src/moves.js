@@ -41,4 +41,7 @@ export const kits=[
    crossfire:move('Sonic Shout','Sonic','“Ooooh, ooooh, dirt-t-t-y!”',0x20efff,[.48,1.06],31,26,8.6)
  }
 ]
-export const specialFor=(id,type)=>kits[id][type==='sonic'?'crossfire':type]
+// The bounce gives time for two piston punches and an uppercut before
+// the closing double hammer. Ordinary BDL Quake still fires three claps.
+const reloadQuake={...kits[3].crossfire,beats:[1.15,1.405,1.655],hits:4,dmg:21,push:12,lift:-18}
+export const specialFor=(id,type,quake=false)=>quake?reloadQuake:kits[id][type==='sonic'?'crossfire':type]

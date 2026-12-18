@@ -87,7 +87,7 @@ export class StreetRun extends Battle {
   // Keep the actual launch victim locked throughout the chase and juggle.
   aim(axis){
     const f=this.hero,old=this.target
-    if(old?.hp>0&&(f.follow||f.hover||f.act==='pursue'||f.attack&&!f.connected))return old
+    if(old?.hp>0&&(f.follow||f.hover||f.extended||f.quakeWindow||f.act==='pursue'||f.attack&&!f.connected))return old
     const steering=axis.lengthSq()>.1
     const dir=steering?axis.clone().normalize():f.facing
     let best=null,least=Infinity

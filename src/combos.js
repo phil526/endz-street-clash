@@ -40,12 +40,14 @@ function style(color,name,airName,speed,drop,low,high,ends,remixName,alternate,h
  const [remixLaunch,remix]=build(alternate,false,true)
  const result={color,name,airName,launch,ground,air,alt,remix,remixLaunch,remixName,book,speed,drop}
  if(extra){
-   // The rising kick replaces either air finisher. Its own contact opens a
-   // fresh table, so ordinary jumps and missed inputs cannot start phase two.
-   result.reup={...extra.kick,keys:air.slice(0,setupHits)+' ',airborne:true,reup:true}
+   // Only a confirmed transition can open the follow-up table. Blade
+   // climbs again on Jump. Big Narstie drives back to the road on Dash.
+   const trigger=extra.carry?'carry':'reup'
+   const keys=air.slice(0,setupHits)+(extra.carry?'D':' ')
+   result[trigger]={...(extra.carry||extra.kick),keys,airborne:true,[trigger]:true}
    result.extensionName=extra.name
    book.extension={}
-   const [slam,away]=build(extra.links,true,false,book.extension)
+   const [slam,away]=build(extra.links,!extra.carry,false,book.extension)
    result.extension=slam;result.extensionAlt=away
  }
  return result
@@ -54,6 +56,10 @@ function style(color,name,airName,speed,drop,low,high,ends,remixName,alternate,h
 // and hit reaction. Heights are relative to the defender's feet.
 function blade(name,pose,length,dmg,height,push=1.16,stun=.41){
  return {...hit(pose,length,dmg,push,stun),blade:name,height}
+}
+function bass(name,pose,length,dmg,height,push=1.14,stun=.41){
+ const armour=['club','haymaker','sweep','wind','quake'].includes(name)
+ return {...hit(pose,length,dmg,push,stun),narstie:name,height,armour}
 }
 export const styles=[
  // Jay · Switch Step, JKKJJ / JJKKJ, then KJJKJ in the air.
@@ -80,14 +86,24 @@ export const styles=[
     hit('dive',.54,11,14,.72),hit('cross',.44,10,21,.77)],
    'Low End',[hit('punch',.32,5,1.05),hit('kick',.37,3),hit('body',.308,2),hit('hook',.33,3),hit('punch',.3,2)],
    hit('hammer',.534,11,17,.78)),
- // Big Narstie · Heavyweight, KJJKK / JKKKJ, then KKJKK.
- style('#ff792a','Heavyweight','Thunder Drop',9.65,-29,
-   [hit('kick',.42,7,1.44,.45),hit('body',.325,2),hit('punch',.32,2),hit('flick',.364,2),hit('kick',.39,3)],
-   [hit('flick',.385,3),hit('kick',.37,3),hit('punch',.316,2),hit('flick',.36,2),hit('spin',.382,2)],
-   [hit('drive',.614,10,5.6,1.25),hit('spin',.605,12,19,.7),
-    hit('axe',.595,13,6,.94),hit('hook',.553,11,24,.89)],
-   'Bassline',[hit('punch',.32,5),hit('kick',.395,3),hit('flick',.36,2),hit('spin',.39,3),hit('body',.33,3)],
-   hit('cross',.534,12,17,.75)),
+ // Big Narstie · Base Defence JJJJJ / Buss Down KJJJJ. Finish Heavy
+ // Rain JJKKK with Dash to carry, catch the rebound with Reload JJKJJ.
+ style('#ff792a','Base Defence','Heavy Rain',9.95,-30,
+   [bass('check','punch',.32,5,1.48),bass('dig','body',.302,2,1),
+    bass('club','hook',.414,3,1.52),bass('gut','body',.294,2,1.13),
+    bass('haymaker','hammer',.425,3,1.54,1.45,.49)],
+   [bass('airHook','hook',.345,2,1.54),bass('airDig','body',.298,2,1.05),
+    bass('knee','rise',.32,2,1.18),bass('press','kick',.343,2,1.36),bass('axe','axe',.385,2,1.5,1.07,.49)],
+   [bass('launch','drive',.56,10,1.31,5.5,1.23),bass('barge','cross',.565,13,1.28,19,.77),
+    bass('spike','hammer',.586,13,1.46,6,.94),bass('boom','cross',.55,11,1.43,24,.89)],
+   'Buss Down',[bass('boot','kick',.42,6,1.14),bass('scoop','drive',.34,2,1.19),
+    bass('cuff','punch',.32,2,1.6),bass('shovel','body',.303,2,.96),bass('sweep','hook',.41,3,1.41,1.41,.49)],
+   bass('clap','hammer',.571,13,1.45,18,.77),{
+     name:'Reload',carry:bass('carry','drive',.52,4,1.44,8,.99),
+     links:[bass('catch','uppercut',.34,2,1.32),bass('slap','punch',.325,1,1.44),
+       bass('stamp','flick',.349,1,.86),bass('hook','hook',.347,1,1.51),bass('wind','body',.379,2,1.12,1.1,.53)],
+     slam:bass('quake','hammer',.584,10,1.42,3.85,.94),away:bass('train','cross',.56,10,1.32,23,.79)
+   }),
  // Blade Brown · Cut Through, JJJKK / KKJJJ. Red Line, KJKJJ.
  // A second jump on the fifth air link opens Double Up, JKJJK.
  style('#ff4056','Cut Through','Red Line',10.7,-25,
@@ -126,7 +142,7 @@ export const styles=[
 export function nextStrike(f,key){
  const letter=key==='light'?'J':'K',airborne=f.p.y>0
  const book=styles[f.id].book
- const table=airborne?(f.extended?book.extension:book.sky):book.floor
+ const table=f.extended?book.extension:airborne?book.sky:book.floor
  const prefix=f.chainAir===airborne?f.chain:''
  // A mistimed kick inside a string gets full recovery but no knockback.
  // The standalone heavy is still available from neutral.

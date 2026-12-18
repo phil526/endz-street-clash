@@ -1,5 +1,6 @@
 import {rewardParry,venueHit,rewardFinisher} from './venues.js'
 import {rushLine,readDodge,defendRush,response,simultaneous,approach} from './counterplay.js'
+import {braced,startCarry,carryPath} from './bass.js'
 import {tryGrab,tickGrab} from './grapple.js'
 import {turn,linkAt,reachStep,carry,hitDirection,reaction,redirect,stepPath,advanceStep,crossDuration} from './flow.js'
 import {Vector3} from 'three'
@@ -46,6 +47,7 @@ function fighter(id,side){
  return {id,p:V(side*1.93,0,0),v:V(),facing:V(-side,0,0),hp:100,power:100,combo:0,chain:'',chainAir:false,chainLeft:0,comboLeft:0,route:'',labelLeft:0,
  act:'idle',phase:0,actionTime:0,timer:0,moveTime:0,attack:null,connected:false,flash:0,invul:0,dashCD:0,step:0,
  queue:[],aiRoute:'',aiTime:.55,aiGuard:0,intent:0,approach:null,scoutCD:0,lock:null,superCD:8,airAttacks:0,breakTime:0,
+ haul:null,armourSpent:false,quakeWindow:0,quakeTarget:null,
  rail:0,launch:0,hover:0,falling:false,drift:0,follow:0,wall:false,chased:false,extended:false,chaseTarget:null,
  recoverable:0,encoreUsed:false,stepSide:0,evasion:0,wallLock:0,wallSource:null,exposed:0,
  parryCD:0,parry:0,heldGuard:false,branch:0,flight:false,chainStep:false,path:null,reaction:null}
@@ -60,7 +62,15 @@ function action(f,name,dur=0){
 function clearChain(f){
  f.chain='';f.chainLeft=0;f.aiRoute='';f.chainStep=false
 }
+function endReload(f){
+ if(f.extended&&styles[f.id].carry){
+   f.extended=f.chased=false
+   f.chaseTarget=null
+ }
+}
 function breakString(f){
+ endReload(f)
+ f.quakeWindow=0;f.quakeTarget=null;f.haul=null
  clearChain(f)
  f.queue.length=0;f.combo=f.comboLeft=0
 }
@@ -76,9 +86,11 @@ function commands(f,input,dt){
    // while a slower fighter is still finishing the launcher.
    const jump=f.queue.some(cmd=>cmd.key==='jump')
    const chase=jump||f.act==='pursue'||f.hover>0
-   // Allow a buffered sixth hit, chase and air string at a rapid cadence.
-   if(f.queue.length>=setupHits+(jump?4:1))continue
-   const lifetime=chase ? .76 : f.attack||f.chainStep ? .53 : .26
+   // The chase to street level occupies the next half second. Keep the
+   // buffered catch and its ender in order while both players are moving.
+   const reload=styles[f.id].carry&&(f.extended||f.attack?.carry||f.queue.some(cmd=>cmd.key==='dash')&&(jump||f.chased))
+   if(f.queue.length>=(reload?12:setupHits+(jump?4:1)))continue
+   const lifetime=reload?1.04:chase ? .76 : f.attack||f.chainStep ? .53 : .26
    const axis=(input.buttons.axes?.[index]||(key==='dash'&&input.dashAxis)||input.frozenAxis||input.axis).clone()
    f.queue.push({key,axis,ttl:lifetime+f.queue.length*.39})
  }
@@ -86,6 +98,7 @@ function commands(f,input,dt){
  input.buttons.clear()
 }
 function resetAir(f){
+ f.haul=f.quakeTarget=null;f.quakeWindow=0
  f.lift=f.hover=f.launch=f.follow=f.drift=0
  f.flight=f.falling=f.wall=f.chased=f.extended=false;f.wallSource=f.chaseTarget=null
 }
@@ -97,6 +110,9 @@ function fifthInAir(a,b){
 }
 export function canReup(a,b){
  return !!styles[a.id].reup&&!a.extended&&fifthInAir(a,b)
+}
+export function canCarry(a,b){
+ return !!styles[a.id].carry&&!a.extended&&fifthInAir(a,b)
 }
 export class Battle {
  constructor(sound,onEnd){
@@ -193,11 +209,14 @@ export class Battle {
    if(level&&this.canBreak(f,other)&&other.combo>=4&&f.timer>.14&&Math.random()<dt*(level===2?1.1:.35)){
      i.guard=true;i.buttons.add('dash');return i
    }
-   if(f.follow>0&&f.actionTime>.29&&level>0&&!f.queue.length){
+   if(f.haul)return i
+   if(f.quakeWindow&&f.quakeTarget===other&&level&&f.aiTime<=0&&(f.power>=100||encoreReady(f))){
+     i.buttons.add('crossfire');f.aiTime=.8
+   }else if(f.follow>0&&f.actionTime>.29&&level>0&&!f.queue.length){
      i.buttons.add('jump');f.aiTime=.41;f.intent=1
    }else if(f.chain&&f.aiRoute&&!f.queue.length&&f.aiTime<=0){
-     const extend=canReup(f,other)&&Math.random()<[0,.36,.76][level]
-     i.buttons.add(extend?'jump':buttonFor(f.aiRoute[f.chain.length]))
+     const extend=(canReup(f,other)||canCarry(f,other))&&Math.random()<[0,.36,.76][level]
+     i.buttons.add(extend?(style.carry?'dash':'jump'):buttonFor(f.aiRoute[f.chain.length]))
      f.aiTime=.38
    }else if(f.aiTime<=0&&!f.queue.length){
      const r=Math.random()
@@ -222,8 +241,8 @@ export class Battle {
        }else if(other.exposed>0&&d<2.15&&level>0){
          f.aiRoute=style.launch;i.buttons.add(buttonFor(f.aiRoute[0]))
        }else if(d<1.86&&Math.abs(other.p.y-f.p.y)<1.42){
-         if(r<[.65,.83,.93][level]||f.hover){
-           if(f.hover||r<[.32,.64,.83][level]){
+         if(r<[.65,.83,.93][level]||f.hover||f.extended){
+           if(f.hover||f.extended||r<[.32,.64,.83][level]){
              const toss=Math.random()
              if(f.extended)f.aiRoute=toss<.69?style.extension:style.extensionAlt
              else if(f.p.y)f.aiRoute=toss<.69?style.air:style.alt
@@ -279,6 +298,9 @@ export class Battle {
    }
  }
  physics(f,dt){
+   if(f.haul){
+     carryPath(this,f,dt);bound(f);return
+   }
    // Coasting after a launch permits pursuit. The air finisher breaks the hang.
    if(f.hover>0){
      if(f.flight)f.v.y=Math.max(-3.7,f.v.y-11.2*dt)
@@ -293,7 +315,8 @@ export class Battle {
    if(f.p.y<=0){
      if(f.falling&&f.v.y<-2)this.crash(f,false)
      else if(f.v.y<-4){this.burst('dust',f.p,'#fff3d3',.78);this.sound.play('land')}
-     f.p.y=f.v.y=f.lift=0;f.airAttacks=0;f.hover=0;f.chased=f.flight=f.extended=false;f.chaseTarget=null
+     f.p.y=f.v.y=f.lift=0;f.airAttacks=0;f.hover=0;f.flight=false
+     if(!f.extended||!styles[f.id].carry){f.chased=f.extended=false;f.chaseTarget=null}
    }
    if(f.falling&&!f.wall&&(Math.abs(f.p.x)>18||Math.abs(f.p.z)>4.8)){
      bound(f);this.crash(f,true)
@@ -357,14 +380,27 @@ export class Battle {
      else f.facing.copy(target)
    }
    f.flash=Math.max(0,f.flash-7.4*dt)
-   for(const key of ['chainLeft','comboLeft','invul','dashCD','step','labelLeft','breakTime','rail','follow','wallLock','exposed','evasion'])f[key]=Math.max(0,f[key]-dt)
+   for(const key of ['chainLeft','comboLeft','invul','dashCD','step','labelLeft','breakTime','rail','follow','wallLock','exposed','evasion','quakeWindow'])f[key]=Math.max(0,f[key]-dt)
    if(this.exercise?.type!=='encore')f.power=Math.min(100,f.power+dt*(this.training?250:2.75))
    if(!f.comboLeft)f.combo=0
-   if(f.chain&&!f.chainLeft)clearChain(f)
+   if(!f.quakeWindow)f.quakeTarget=null
+   if(f.chain&&!f.chainLeft){clearChain(f);endReload(f)}
+   if(f.extended&&styles[f.id].carry&&(!f.combo||b!==f.chaseTarget||!b.hp))breakString(f)
    if(!f.labelLeft)f.route=''
    commands(f,input,dt)
    f.actionTime+=dt;f.timer=Math.max(0,f.timer-dt)
    if(f.moveTime)f.phase=1-f.timer/f.moveTime
+   if(f.haul?.lead){
+     // Keep the swipe visible through its follow-through before the dash.
+     if(f.act!=='dash'&&f.haul.time>=.13){
+       action(f,'dash',.43);this.sound.play('dash')
+     }
+     this.physics(f,dt)
+     if(!f.haul){
+       action(f,'idle');f.aiTime=.01;f.aiGuard=0
+     }
+     return
+   }
    if(f.act==='pursue'){
      const dest=b.p.clone().addScaledVector(f.facing,-1.06)
      f.p.lerpVectors(f.takeoff,dest,ease(f.phase))
@@ -381,10 +417,12 @@ export class Battle {
    const direction=queuedAxis?.lengthSq()>.09?queuedAxis:axis
    const normal=key==='light'||key==='heavy'
    const reup=key==='jump'&&canReup(f,b)
+   const carryHit=key==='dash'&&canCarry(f,b)
    const linked=(f.chain.length===2||f.chain.length===4)&&!f.p.y&&!f.chainStep
    const cancel=f.attack&&f.connected===true&&(
      f.attack.link&&(f.phase>=linkAt(f)||key==='dash'&&linked&&f.phase>=f.attack.contact+.045)||
      f.attack.reup&&normal&&f.phase>=.69||
+     f.quakeWindow&&key==='crossfire'&&f.phase>=.72||
      f.attack.finisher==='launch'&&key==='jump'&&f.phase>=f.attack.contact+.065||
      b.act==='splat'&&(key==='dash'||key==='light'&&b.wallBounce))||
      normal&&(f.act==='sidestep'&&f.phase>.62||f.act==='crossstep'&&f.phase>.85||
@@ -398,9 +436,11 @@ export class Battle {
      if(key==='jump'&&f.follow&&b.p.y>0){
        this.pursue(f,b);return
      }else if(key==='jump'&&!f.p.y){
+       endReload(f)
        clearChain(f);f.v.y=9.2;this.sound.play('jump');this.burst('dust',f.p,'#ffedcc')
        action(f,'jump')
-     }else if(key==='dash'&&(!f.dashCD||linked)){
+     }else if(key==='dash'&&!carryHit&&(!f.dashCD||linked)){
+       if(!linked)endReload(f)
        const side=lateral(f).dot(direction),forward=direction.dot(f.facing)
        const cross=forward>.68&&d<2.6&&!f.p.y&&b.act!=='splat'
        const sidestep=!f.p.y&&d<4.8&&Math.abs(side)>.68
@@ -433,7 +473,7 @@ export class Battle {
          f.dashCD=.56;f.invul=.135;action(f,'dash',.21+f.travel*(f.longDash?.044:.013))
          this.sound.play('dash');this.burst('dash',f.p.clone().setY(f.p.y+.83),styles[f.id].color)
        }
-     }else if(reup||normal&&(!f.p.y||f.airAttacks<styles[f.id].air.length)){
+     }else if(reup||carryHit||normal&&(!f.p.y||f.airAttacks<styles[f.id].air.length)){
        if(f.p.y){
          f.airAttacks++
          if(f.hover>0)f.hover=Math.max(f.hover,.54)
@@ -443,14 +483,14 @@ export class Battle {
        // Only an earned heavy wall splat can convert directly into a relaunch.
        const relaunch=key==='light'&&b.act==='splat'&&b.wallBounce&&!f.p.y
        const style=styles[f.id]
-       const attack=reup?style.reup:relaunch?{...style.book.floor[style.launch],dmg:4,relaunch:true}:nextStrike(f,key)
+       const attack=carryHit?style.carry:reup?style.reup:relaunch?{...style.book.floor[style.launch],dmg:4,relaunch:true}:nextStrike(f,key)
        const lean=lateral(f).dot(direction)
        f.branch=attack.finisher&&Math.abs(lean)>.5?Math.sign(lean):0
        f.parry=0;f.chainStep=false
        // Only a clean hit unlocks the next step. A whiff ends the string.
        f.chain='';f.chainLeft=0
        action(f,attack.act,reachStep(f,attack))
-       f.attack=attack
+       f.attack=attack;f.armourSpent=false;f.quakeWindow=0
        // A tap within the displayed punishment window gets the full windup
        // of that first normal, even for a slower heavy. Keep the skid pose
        // moving forwards without snapping to an earlier frame.
@@ -510,7 +550,7 @@ export class Battle {
    }else if(f.falling){
      action(f,'tumble',.64)
    }else if(input.guard&&!f.p.y&&!f.breakTime){
-     clearChain(f);action(f,'block')
+     clearChain(f);endReload(f);action(f,'block')
    }else{
      const moving=axis.lengthSq()>.01
      action(f,f.hover?'hover':f.p.y?'jump':moving?'run':'idle')
@@ -571,7 +611,8 @@ export class Battle {
    const line=hitDirection(a,data)
    const pose=data.variant||data.act
    const punish=b.exposed>0||b.attack&&b.connected!==true&&(b.connected==='blocked'||b.phase>=b.attack.contact)
-   const accent=guard||superHit?null:punish?'punish':b.attack&&!b.connected?'counter':null
+   const absorb=!guard&&!superHit&&braced(b)&&!data.finisher&&data.push<3&&data.act!=='grab'&&b.hp>data.dmg+(charged?2:0)
+   const accent=guard||superHit||absorb?null:punish?'punish':b.attack&&!b.connected?'counter':null
    const bonus=accent==='counter'?3:accent==='punish'?2:superHit&&this.super?.encore?5:0
    const dmg=guard?Math.ceil(data.dmg*.18):data.dmg+(charged?2:0)+bonus
    this.lastHit=this.time
@@ -591,6 +632,17 @@ export class Battle {
    b.flash=guard?.22:superHit?.75:.47
    b.power=Math.min(100,b.power+dmg*2.1)
    if(!superHit)a.power=Math.min(100,a.power+data.dmg*1.7)
+   if(absorb){
+     // Take full damage but keep one loaded swing. No hit-stun or free
+     // follow-up for the opponent, and throws and enders still interrupt.
+     b.armourSpent=true
+     a.connected='armour';breakString(a)
+     this.accent('armour',b)
+     this.sound.play('block',undefined,b.id)
+     this.stop=.068;this.shake=.048
+     this.burst('guard',b.p.clone().add(V(0,1.3,0)),'#ffbf26',1.27,.26,line)
+     return
+   }
    if(!guard){
      if(b.wallLock)b.wallLock=2.25
      if(accent)this.accent(accent,a)
@@ -604,7 +656,7 @@ export class Battle {
      a.combo+=data.count||1;a.comboLeft=1.15
      if(data.link){
        a.chain=data.keys;a.chainAir=data.airborne;a.chainLeft=.57
-       if(!data.airborne){a.route='';a.labelLeft=0}
+       if(!data.airborne&&!a.extended){a.route='';a.labelLeft=0}
        if(a.aiRoute){
          if(a.aiRoute.startsWith(a.chain))a.aiTime=[.26,.135,.071][this.level]
          else a.aiRoute=''
@@ -619,7 +671,18 @@ export class Battle {
        b.aiGuard=data.stun+.65;b.aiTime=data.stun+.55
      }
      if(big)resetAir(b)
-     if(data.reup&&a.chaseTarget===b&&b.hp>0){
+     if(data.carry&&a.chaseTarget===b&&b.hp>0){
+       startCarry(this,a,b,line)
+     }else if(data.narstie==='quake'&&a.extended&&a.chaseTarget===b&&b.hp>0){
+       // Hit 18 drives the rival onto the road. Bounce once before the
+       // four-beat Quake cancel. A break clears both the bounce and cancel.
+       b.p.y=0;b.v.y=6.42;b.falling=b.wall=true;b.drift=.31
+       a.quakeWindow=.73;a.quakeTarget=b;a.aiTime=.23
+       this.damage('slam',b.p,line)
+       this.burst('dust',b.p,'#ffbe72',1.66,.45)
+       this.focus={hero:a,age:0,type:'slam'}
+       this.accent('bounce',a)
+     }else if(data.reup&&a.chaseTarget===b&&b.hp>0){
        // Jump is an actual rising kick. Only contact refreshes the six air
        // attacks. The victim can still spend meter to break the second set.
        a.extended=true;a.airAttacks=0;a.comboLeft=1.38
@@ -652,6 +715,7 @@ export class Battle {
        if(a.hover)redirect(a,b,data)
        else b.v.y=2.3
      }
+     if(data.finisher||!b.hp)endReload(a)
    }else{
      action(b,'block',.115)
      a.connected='blocked';breakString(a)
@@ -659,7 +723,7 @@ export class Battle {
        b.queue=[{key:'light',ttl:.18}];b.aiGuard=0;b.aiTime=.28
      }
    }
-   b.v.addScaledVector(line,carry(a,data)*(guard?.39:charged&&big?1.16:1))
+   if(!b.haul)b.v.addScaledVector(line,carry(a,data)*(guard?.39:charged&&big?1.16:1))
    this.shake=superHit?.195:guard?.022:big?.093:.048
    if(!superHit){
      this.stop=(guard?.035:big?(data.finisher==='launch'?.067:.103):data.keys?.length===2?.058:.038)+(accent ? .046 : 0)
@@ -671,10 +735,15 @@ export class Battle {
        this.sound.play('giggs',data.finisher)
      }
    }
+   if(!guard&&(data.armour||data.carry)){
+     const heavy=data.carry||data.finisher
+     this.stop=heavy?.124:.071;this.shake=heavy?.139:.072
+   }
    if(data.reup&&!guard){this.stop=.082;this.shake=.089}
    const tint=guard?'#54ebff':accent==='counter'?'#ff3c37':accent==='punish'?'#ffaa25':charged?'#ffcd0d':styles[a.id].color
    const point=b.p.clone().add(V(0,guard||superHit?1.26:b.reaction.height,0)).addScaledVector(line,-.22)
-   const origin=superHit?null:{a,b,pose,link:!!data.link,reup:!!data.reup&&!guard,big,combo:a.combo}
+   const origin=superHit?null:{a,b,pose,link:!!data.link,reup:!!data.reup&&!guard,big,combo:a.combo,
+     carry:!guard&&!!data.carry,quake:!guard&&data.narstie==='quake',armour:!guard&&!!data.armour}
    this.burst(guard?'guard':accent||'hit',point,tint,superHit?1.6:accent?1.24:big||data.reup?1.32:.87,accent ? .39 : .32,line,origin)
    if(decisive){
      const type=superHit?this.super.type:'normal'
@@ -693,19 +762,21 @@ export class Battle {
  cast(a,b,type){
    if(type==='crossfire'&&a.id===DOUBLE_E)type='sonic'
    if(type==='sonic'&&a.id!==DOUBLE_E)return
-   const dir=dirTo(a,b),move=specialFor(a.id,type)
+   const dir=dirTo(a,b)
+   const quake=type==='crossfire'&&a.quakeWindow>0&&a.quakeTarget===b&&a.combo>=18
+   const move=specialFor(a.id,type,quake)
    if(!move)return
    if(!dir.lengthSq())dir.copy(a.facing)
    a.facing.copy(dir);b.facing.copy(dir).negate()
-   // The meter finish replaces the last button of Double Up. Carry only
-   // confirmed hits, and discard them if the defender blocks the super.
-   const carryHits=type==='crossfire'&&a.extended&&fifthInAir(a,b)?a.combo:0
-   a.flash=b.flash=0;a.combo=b.combo=0
+   // A slam into Quake and Blade's last-hit cancel both need a live
+   // juggle on this opponent. Guarding the super drops the saved count.
+   const carryHits=(quake||type==='crossfire'&&a.extended&&fifthInAir(a,b))?a.combo:0
+   a.flash=b.flash=0;b.combo=0;a.combo=quake?carryHits:0
    const guard=b.act==='block'
    const to=b.p.clone().addScaledVector(dir,a.id===0?-.79:a.id===3?-1.06:-1.15)
    const encore=(type==='crossfire'||type==='sonic')&&encoreReady(a)
    this.notice=null
-   this.super={type,move,encore,carryHits,t:0,elapsed:0,f:a,target:b,a:a.p,b:b.p.clone(),dir,side:V(-dir.z,0,dir.x),
+   this.super={type,move,encore,carryHits,quake,t:0,elapsed:0,f:a,target:b,a:a.p,b:b.p.clone(),dir,side:V(-dir.z,0,dir.x),
       color:move.color,from:a.p.clone(),to,guard,struck:false}
    if(type!=='rush')makeSpace(this.super)
    else if(!this.run&&!this.playback&&!a.p.y&&!b.p.y)this.super.line=rushLine(this.super)
@@ -771,7 +842,10 @@ export class Battle {
      defence.dashAxis=defence.frozenAxis=null
    }else input.buttons.clear()
    if(!s.struck){
-     if(s.guard)action(b,'block')
+     if(s.guard){
+       action(b,'block')
+       if(s.quake)a.combo=0
+     }
      windup(s)
      bound(a);bound(b);s.b.copy(b.p)
      // One damage resolution keeps every beat guardable until the shared
@@ -779,6 +853,7 @@ export class Battle {
      for(const beat of s.move.beats){
        if(prev>=beat||t<beat)continue
        s.contact=beat
+       if(s.quake&&!s.guard)a.combo++
        const tint='#'+s.color.toString(16).padStart(6,'0')
        this.shake=.03+.042*beat/1.95
        if(type!=='sonic')this.sound.play(s.guard?'block':'hit',type,a.id)
@@ -791,14 +866,21 @@ export class Battle {
        const {dmg,push,hits,lift}=s.move
        if(s.carryHits&&!s.guard)a.combo=s.carryHits
        this.strike(a,b,{dmg,push,stun:.76,count:hits},s.guard,true)
-       if(s.carryHits&&!s.guard){a.route='storm';a.labelLeft=1.2}
+       if(s.carryHits&&!s.guard){a.route=s.quake?'quake':'storm';a.labelLeft=s.quake?2.1:1.2}
        this.damage(type,s.b,s.dir)
        if(type==='fall'&&!s.guard){
          b.falling=false;b.drift=0;b.v.set(0,0,0)
          s.peak=Math.min(16,Math.max(s.from.y,s.b.y)+lift)
          s.takeoff=a.p.clone()
          s.destination=s.b.clone().addScaledVector(s.dir,-2.05).setY(s.peak)
-       }else if(!s.guard)b.v.y=lift
+       }else if(!s.guard){
+         b.v.y=lift
+         if(s.quake){
+           // Drive into the street even when the victim is flush with a wall.
+           b.p.y=Math.max(.84,b.p.y);b.wall=true
+           this.damage('slam',b.p,s.dir)
+         }
+       }
      }
    }
    if(s.struck){

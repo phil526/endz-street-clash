@@ -48,6 +48,18 @@ export function windup(s){
  const space=sonic?.45*ease((t-.44)/.21)+.55*ease((t-1.02)/.21):ease((t-.6)/.59)
  f.p.copy(from).addScaledVector(dir,-s.stepBack*ease(t/(sonic?.43:1.12)))
  target.p.copy(s.targetFrom).addScaledVector(dir,s.pushBack*space)
+ if(s.quake){
+   // Let the previous bounce settle, then close the gap for a physical
+   // flurry. The target's feet follow a fresh arc for each impact.
+   f.p.copy(from).addScaledVector(dir,Math.max(0,Math.hypot(from.x-s.targetFrom.x,from.z-s.targetFrom.z)-1.07)*ease((t-.56)/.54))
+   target.p.copy(s.targetFrom)
+   target.p.y*=1-ease(t/.54)
+   if(!s.guard)for(const [i,beat] of s.move.beats.entries()){
+     const k=clamp((t-beat)/.32)
+     target.p.y+=(i===2?1.02:.29)*sin(PI*k)
+   }
+   return
+ }
  if(sonic||s.guard)return
  const p=target.p
  if(type==='fall'){

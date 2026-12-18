@@ -6,7 +6,7 @@ const cadence=[
  [.64,.86,.54,.72,.78], // Jay
  [.72,.79,.51,.74,.8],  // Ren
  [.68,.76,.88,.55,.81], // Giggs plants after the middle kick
- [.78,.89,.58,.73,.88], // Big Narstie
+ [.68,.71,.77,.59,.81], // Big Narstie plants before swinging through
  [.63,.69,.58,.71,.77], // Blade
  [.54,.68,.51,.81,.65], // Dizzee's double time
  [.64,.93,.51,.76,.82]  // D Double E
@@ -15,6 +15,7 @@ const drift=[1.16,1.09,1.18,1.34,1.07,1.24,1.14]
 const step=[.27,.25,.28,.3,.24,.21,.23]
 const angles=[1.22,1.31,1.17,1.06,1.23,1.4,1.36]
 const arc=[3.6,1.6,2.8,1.25,2.6]
+const heavyRain=[3.15,1.23,3.38,1.13,.32]
 const redLine=[2.9,1.4,2.7,1.15,.47],doubleUp=[1.6,2.6,.58,2.4,1.3]
 const yaw=Math.atan2,clamp=(x,a,b)=>Math.min(b,Math.max(a,x))
 const rotate=(v,angle)=>{
@@ -52,9 +53,7 @@ export function reaction(a,b,m,dir,big){
  let height=({flick:.88,body:1.01,punch:1.57,cross:1.6,kick:1.46,hook:1.57,
    uppercut:1.55,hammer:1.64,rise:1.61,axe:1.6,drive:1.2,spin:1.47,dive:1.24})[pose]||1.25
  if(!m.airborne&&m.keys){
-   const n=m.keys.length
-   if(pose==='flick'&&a.id===3&&n===4)height=.72
-   else if(pose==='kick'&&(a.id===2||a.id===3&&n===1))height=1.05
+   if(pose==='kick'&&a.id===2)height=1.05
    else if(pose==='flick')height=a.id===6||a.id===5?1.47:1.21
  }
  return {pose,side,height:m.height??height,big,dir:dir.dot(b.facing)<0?1:-1}
@@ -65,12 +64,13 @@ export function redirect(a,b,m){
  const n=(m.keys?.length||1)-1
  // Alternating lift and descent lets Blade catch the defender on the
  // way down, then reverse the fall with Re-up. Avoid a perpetual climb.
- const kick=m.blade?((a.extended?doubleUp:redLine)[n]??1.8)
+ const kick=m.narstie?(heavyRain[n]??1.8)
+   :m.blade?((a.extended?doubleUp:redLine)[n]??1.8)
    :(arc[n]??1.8)+.26*(styles[a.id].speed-10)
  a.hover=b.hover=.79
  a.flight=b.flight=true
  a.v.y=kick
- b.v.y=kick+(m.blade?clamp((a.p.y+.17-b.p.y)*3,-.74,.79):.42)
+ b.v.y=kick+(m.blade||m.narstie?clamp((a.p.y+.17-b.p.y)*3,-.74,.79):.42)
  b.launch=0;b.falling=false
  a.v.addScaledVector(a.facing,1.05)
 }

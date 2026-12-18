@@ -8,7 +8,7 @@ import {styles} from './combos.js'
 import {trainingGuide} from './practice.js'
 import {Vector3} from 'three'
 import {createArena} from './arena.js'
-import {Battle,names,order,DOUBLE_E,encoreReady,canReup} from './battle.js'
+import {Battle,names,order,DOUBLE_E,encoreReady,canReup,canCarry} from './battle.js'
 import {kits} from './moves.js'
 import {createAudio} from './audio.js'
 import {makeArt} from './portraits.js'
@@ -234,8 +234,11 @@ function hud(){
    v.querySelectorAll('.wins i').forEach((x,n)=>x.classList.toggle('won',game.wins[i]>n))
    const e=$(i?'#rivalCombo':'#combo'),num=f.combo>1?f.combo:0
    const style=styles[f.id],air=f.route==='air'||f.route==='alt'
-   const ready=!i&&!demo&&canReup(f,solo?game.target:game.pair[1])
-   const label=ready?'Jump · Re-up':f.route==='storm'?kits[f.id].crossfire.name:
+   const target=solo?game.target:game.pair[1]
+   const hint=!i&&!demo&&(canCarry(f,target)?'Dash · Carry':canReup(f,target)?'Jump · Re-up':
+     f.quakeWindow&&(f.power>=100||encoreReady(f))?'BDL Quake':null)
+   const signature=f.route==='storm'||f.route==='quake'||game.super?.quake&&game.super.f===f
+   const label=hint?hint:signature?kits[f.id].crossfire.name:
      (f.extended||air&&f.extendedFinish||f.route==='reup')?style.extensionName:
      !f.route?'':f.route==='remix'?style.remixName:air?style.airName:style.name
    if(+e.dataset.n!==num||e.dataset.route!==label||e.dataset.fighter!==String(f.id)){

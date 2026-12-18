@@ -99,7 +99,7 @@ Choose **Controls** from the main menu or **Controls & combos** while paused. Se
 | Pale health | You lost health while guarding. Land clean punches or kicks to recover up to half the base damage of each hit, rounded up. |
 | Encore | At 25 HP or below, the red cue unlocks one enhanced **O** per round. The move uses whatever energy you have, even at zero. An unguarded Encore deals 5 extra damage. Blocking it still uses up the chance. |
 
-In **Training**, press **C**, press Xbox **View** or tap the drill strip to cycle through drills. Sidestep comes after the four basic combo drills. Blade Brown starts with two extra Double Up drills. Watch for **Step now!**, then dodge and punch. The rival repeats the attack until you switch drills. Press **C** once more to try Encore with 25 HP and an empty bar. In Parry, tap Guard just before contact. For Combo Break, let the rival land two hits, then hold Guard and tap Dash. The last two drills teach the Rush dodge and counter, then a clash. Time your punch with the end of the countdown. These drills reset automatically.
+In **Training**, press **C**, press Xbox **View** or tap the drill strip to cycle through drills. Sidestep comes after the four basic combo drills. Big Narstie starts with three extra Reload drills and Blade Brown starts with two Double Up drills. Watch for **Step now!**, then dodge and punch. The rival repeats the attack until you switch drills. Press **C** once more to try Encore with 25 HP and an empty bar. In Parry, tap Guard just before contact. For Combo Break, let the rival land two hits, then hold Guard and tap Dash. The last two drills teach the Rush dodge and counter, then a clash. Time your punch with the end of the countdown. These drills reset automatically.
 
 ## Specials and victory poses
 
@@ -141,11 +141,31 @@ For a **12-hit combo**, land five ground hits, launch, chase, land five air hits
 | --- | --- | --- | --- |
 | D Double E | **J K J K J** | Call Back · **J J K J K** | **K J J J K** |
 | Giggs | **J J K J J** | Low End · **J K J J J** | **J J J J K** |
-| Big Narstie | **K J J K K** | Bassline · **J K K K J** | **K K J K K** |
+| Big Narstie | **J J J J J** | Buss Down · **K J J J J** | **J J K K K** |
 | Blade Brown | **J J J K K** | Triple Stack · **K K J J J** | **K J K J J** |
 | Dizzee Rascal | **J J J K J** | Off Air · **J K K J K** | **J K J K K** |
 | Jay | **J K K J J** | Breakneck · **J J K K J** | **K J J K J** |
 | Ren | **K J K J K** | Needle Drop · **K K J K J** | **J K J J K** |
+
+### Big Narstie · Reload
+
+[Practise with Big Narstie](https://www.trocaderoarcade.com/endz-street-clash/?training=big-narstie). Choose a district and dash in. The first three Training drills teach the 18-hit slam, 18-hit shoulder charge and 22-hit Quake. Tap the drill strip or press **View** or **C** twice for the last one.
+
+**Base Defence** alternates high swings and body blows. **Buss Down** opens with a boot and a rising scoop. The gold wind-up on selected swings can absorb one normal hit. Big still loses HP. Heavy finishers, throws and lethal blows stop him.
+
+| Sequence | Xbox | Keyboard | Touch |
+| --- | --- | --- | --- |
+| Base Defence into launcher | X X X X X X | J J J J J J | Punch ×6 |
+| Alternate Buss Down launcher | Y X X X X X | K J J J J J | Kick, Punch ×5 |
+| Chase the launch | A | Space | Jump |
+| Heavy Rain, hits 7–11 | X X Y Y Y | J J K K K | Punch ×2, Kick ×3 |
+| Carry, hit 12 | B | Shift | Dash |
+| Reload into slam, hits 13–18 | X X Y X X X | J J K J J J | Punch ×2, Kick, Punch ×3 |
+| BDL Quake, hits 19–22 | RT | O | Quake |
+
+- Tap once per hit. On hit six, Kick ends the ground string with a shoulder charge or a two-handed clap.
+- At 11 hits choose Punch for a spike, Kick for knockback or Dash to carry the opponent across the street. Big follows automatically. Near a wall the opponent rebounds off it. Start Reload as Big lands.
+- Finish Reload with Kick to send them flying, or Punch for a pavement bounce. Tap Quake as the slam lands with full power or Encore to add a four-hit barrage. A guard stops the barrage, and the opponent can spend meter to break the combo before the super.
 
 ### Blade Brown · Double Up
 
@@ -193,7 +213,7 @@ Open `dist/index.html`. The build embeds all runtime resources. No game server i
 - Combat, CPU behaviour and attack timing live in `src/battle.js`, `src/counterplay.js` and `src/beats.js`. Edit the strings, attack variants, damage and timings in `src/combos.js`. The move list in `src/guide.js`, Training prompts in `src/practice.js` and demonstration in `src/demo.js` all use the same strings.
 - The Street Run simulation extends the duel mechanics in `src/run.js`. Its camera, group effects and HUD live in `src/run_view.js`, `src/run_fx.js` and `src/run_hud.js`. Tour encounters are in `src/tour.js`. Run `npm test` to check the duel, Street Run, Tour and counterplay suites.
 - The five artist models have individual skull profiles, facial features and painted expressions in `src/likeness.js`. `src/wardrobe.js` builds the clothing and accessories for Giggs, Big Narstie, Blade Brown and Dizzee Rascal. D Double E’s fade, glasses, outfit and vocal rig are in `src/double_e.js`.
-- Character geometry lives in `src/fighters.js`, `src/fighter_crew.js`, `src/fighter_detail.js` and `src/double_e.js`. Poses, shading and secondary motion are in `src/motion.js` and `src/fighter_ink.js`. Combo choreography is in `src/combo_motion.js` and `src/blade_motion.js`. Run `node blade.test.mjs` for Re-up, Double Up and the Paper Storm cancel. Throws use `src/grapple.js` and `src/grab_pose.js`. Fighter-specific rhythm, arc and step calculations live in `src/flow.js`.
+- Character geometry lives in `src/fighters.js`, `src/fighter_crew.js`, `src/fighter_detail.js` and `src/double_e.js`. Poses, shading and secondary motion are in `src/motion.js` and `src/fighter_ink.js`. Combo choreography is in `src/combo_motion.js`, `src/narstie_motion.js` and `src/blade_motion.js`. Big Narstie's armour and carry paths live in `src/bass.js`. Run `node narstie.test.mjs` to check his extended routes. Run `node blade.test.mjs` for Re-up, Double Up and the Paper Storm cancel. Throws use `src/grapple.js` and `src/grab_pose.js`. Fighter-specific rhythm, arc and step calculations live in `src/flow.js`.
 - `src/moves.js` defines the 21 specials and their contact times. `src/travel.js` positions both fighters and `src/stage_pose.js` animates the attacks and victory gestures.
 - `src/arena.js` connects the scene to the camera, lighting and post-processing in `src/camera.js`, `src/shadow.js` and `src/film.js`.
 - `src/footwork.js` adds evasions and stance changes. `src/impact_fx.js` renders the contact sparks, `src/boundary.js` draws the reactive street barriers and `src/ringside.js` handles round introductions and combat feedback.

@@ -1,3 +1,4 @@
+import {narstie} from './narstie_motion.js'
 import {blade} from './blade_motion.js'
 
 // Choreography on top of the basic strike arcs. The fighter's true contact
@@ -240,92 +241,6 @@ function giggs(p,b,{at,fromShoulder}){
   }
 }
 
-// Big Narstie works in twos. Wide wind-up to a two-fisted scoop, a clap,
-// or a heavy heel drop with the second foot following a fraction later.
-function narstie(p,b,{at,fromShoulder}){
-  const {hit,prep,drive,release,air,end}=b
-  p.hip-=.108*prep+.085*release
-  p.lean+=.14*prep;p.dz+=.062*hit
-  if(!b.kick&&end!=='launch'&&end!=='alt'){
-    // The punch opener is the short pickup, the cross a whole-body shove.
-    const lead=p.action==='punch'
-    p.hip-=.09*drive;p.lean+=(lead ? .048 : .19)*hit
-    p.turn+=(lead ? -.051 : .271)*drive
-    p.posL.x+=.106*drive;p.posL.z+=.148*drive
-    if(lead){
-      p.gripL.y-=.18*hit
-      fromShoulder(p,p.gripR,-1,-.229,.05,.309,drive)
-    }else{
-      p.dz+=.109*hit;p.posR.y+=.114*drive
-      p.gripR.z+=.172*hit;p.gripR.y-=.086*hit
-      fromShoulder(p,p.gripL,1,.432,.182,-.07,drive)
-    }
-  }else if(end==='launch'||end==='alt'){
-    const up=end==='launch'
-    p.turn*=1-.81*drive;p.waist*=1-.65*drive
-    p.roll*=1-.833*drive
-    p.dz+=.097*drive;p.lean+=.134*hit
-    for(const s of [1,-1]){
-      const hand=s>0 ? p.gripL : p.gripR
-      at(hand,.693*s,up ? .79 : 1.401,.218,prep)
-      at(hand,.162*s,up ? 1.527 : 1.292,1.017,hit)
-      at(hand,.308*s,up ? 1.98 : 1.095,up ? .451 : .693,release)
-      at(s>0 ? p.elbowL : p.elbowR,s,up ? -.638 : .126,-.4,drive)
-    }
-    p.posL.x+=.091*drive;p.posR.x-=.085*drive
-    p.posL.z+=.118*drive;p.posR.z+=.132*drive
-    if(!up){p.posL.y+=.272*drive;p.posR.y+=.149*drive}
-  }else if(end==='ground'){
-    p.hip-=.158*drive;p.lean+=.212*hit
-    p.roll-=.29*drive;p.posR.y-=.265*hit
-    p.gripR.y+=.324*drive;p.gripL.y+=.18*drive
-    p.toeR.x-=.63*hit
-  }else{
-    const drop=end==='air'
-    if(p.variant!=='spin'){
-      p.turn*=1-.535*drive;p.waist*=1-.39*drive
-    }
-    p.hip+=.145*drive*air
-    p.posR.y-=(drop ? .374 : .46)*hit
-    p.posR.z+=.155*hit
-    p.toeR.x-=.68*hit
-    for(const s of [1,-1]){
-      fromShoulder(p,s>0 ? p.gripL : p.gripR,s,.292*s,drop ? .388 : .159,-.236,drive)
-    }
-    if(p.attack.remix&&p.variant==='flick'){
-      // The follow-up of the double stamp rises into the shove.
-      p.posR.y+=.37*hit;p.hip+=.119*drive
-      p.gripL.z+=.342*hit;p.gripR.y+=.259*drive
-    }
-    if(drop){
-      at(p.posL,.264,.874,.768,drive)
-      at(p.posL,.215,.41,.661,release)
-      p.posR.x-=.118*drive
-      p.toeL.x-=.641*drive
-    }else{
-      p.posL.z+=.136*drive;p.posL.x+=.087*drive
-    }
-  }
-  // Open the stance to take the weight, then throw both shoulders forward.
-  if(b.pickup){
-    const stomp=b.step===4
-    p.roll+=(stomp ? -.283 : .255)*drive
-    p.hip+=(stomp ? -.126 : .108)*drive
-    b.tip.y+=(stomp ? -.112 : .256)*hit
-    if(stomp){
-      p.posL.x+=.166*drive
-      if(!b.kick)p.posR.x-=.175*drive
-      p.gripR.y+=.28*prep
-    }else{
-      p.dz+=.113*hit
-      p.posL.y+=.169*drive
-      p.toeL.x+=.262*drive
-      p.gripL.z+=.182*drive
-      p.gripR.z+=.182*drive
-    }
-  }
-}
-
 // Dizzee alternates clipped high and low hits on the off beat. The rear
 // foot springs through the last accent and the knees fold in the air.
 function dizzee(p,b,{at,fromShoulder}){
@@ -491,7 +406,7 @@ export function comboMotion(p,air,tools){
   if(end){
     // Tuck the chin on the wind-up of the last blow. The extra extension
     // peaks at the same instant as hit-stop, including slow-motion KOs.
-    tip.z+=.077*hit
+    if(!beat.paired)tip.z+=.077*hit
     p.nod+=.097*prep-.041*hit
   }
 }
@@ -520,7 +435,7 @@ function carry(p,b,tools){
     p.dx+=s*weight*(.057*load+.042*push-.048*over)
     // Pass the hands on opposite sides of the guard. Let the free arm
     // lag behind the hips, leaving the attacker's silhouette open.
-    if(!kick){
+    if(!kick&&!b.paired){
       const free=rear?p.gripL:p.gripR
       free.x+=s*(.088*push+.157*over)
       free.z-=.108*over
@@ -539,14 +454,14 @@ function carry(p,b,tools){
     // One knee leads as the fighter climbs. Extend the trailing leg on
     // recovery. Avoid the effect of standing upright in mid-air.
     const arc=peak(t,.034,k-.08,k+.12,.933)*air
-    if(!kick){
+    if(!kick&&!b.paired){
       const knee=step%2?p.posL:p.posR,tail=step%2?p.posR:p.posL
       knee.y+=.139*arc;knee.z+=.126*arc
       tail.z-=.15*arc;tail.y-=.054*arc
     }
     p.tilt+=s*.195*arc
     p.roll+=s*.134*arc
-    if(end==='air'){
+    if(end==='air'&&!b.paired){
       p.dz+=.142*over
       p.lean+=.318*over
       b.tip.y-=.232*over
@@ -565,7 +480,7 @@ function carry(p,b,tools){
     p.posL.z+=.121*finish
     p.posR.y+=.104*chase
     p.toeR.x+=.352*finish
-    if(!kick){
+    if(!kick&&!b.paired){
       p.posR.z+=.252*finish
       b.tip.y-=.148*finish
       // Pull the free elbow back toward the ribs as the chest stops.

@@ -574,6 +574,11 @@ h2,#loading strong{font:calc(5.3 * var(--u))/1 Anton;text-transform:uppercase;le
 #help .extension h4 small{order:0;color:white;margin-left:auto;letter-spacing:.01em;text-transform:none;font-size:.93em}
 #help .extension h4:after{display:none}
 #help .extension h4 kbd{font-size:.8em}
+#help .extension h4 b{font-weight:400}
+#help .reference:has(#carryTip:not([hidden])){padding-block:.9em;font-size:.96em}
+#help #basicMoves:has(#carryTip:not([hidden])) :is(.bindings,.touchBasics,.supers){margin-block:.62em}
+#help #carryTip:not([hidden])+#rules{margin-top:.38em;font-size:.92em}
+#help #carryTip b{font-family:Heavy;color:var(--gold);font-weight:400}
 #help #extensionCancel{margin-bottom:.73em}
 #help #extensionCancel b{font-family:Heavy;color:var(--gold)}
 #help #extensionCancel kbd{font-size:.86em}
@@ -770,6 +775,7 @@ h2,#loading strong{font:calc(5.3 * var(--u))/1 Anton;text-transform:uppercase;le
    display:grid;grid-template-columns:repeat(6,max-content);grid-template-rows:auto auto;row-gap:.43em;flex:none
  }
  #drill.extended .sky{grid-template-columns:repeat(5,max-content)}
+ #drill.quake .finish{grid-template-columns:repeat(7,max-content)}
  #drill.extended :is(.chase,.reup){grid-template-columns:max-content}
  #drill.extended .drillPart b{grid-column:1/-1;margin:0}
  #drill.extended .chase b:after{display:none}

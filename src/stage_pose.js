@@ -439,7 +439,24 @@ function signature(p,t,beats){
       p.nod+=.132*stomp-.123*end
       break
     }
-    case 3:{ // BDL Quake: chest thump, wide arms, three claps into the stacks.
+    case 3:{ // End Reload in close with a left, a right, a lift and a slam.
+      if(p.special.quake){
+        const load=pulse(t,.06,.67,.84,1.132),left=pulse(t,.84,1.13,1.18,1.36)
+        const right=pulse(t,1.166,1.391,1.43,1.58),rise=pulse(t,1.42,1.648,1.702,1.847)
+        const lift=pulse(t,1.625,1.8,1.836,1.95),drop=pulse(t,1.819,1.95,2.05,2.49)
+        torso(p,.896-.23*load+.12*rise-.274*drop,.17+.19*load+.21*(left+right)-.284*lift+.61*drop,
+          -.44-.46*load-.47*left+1.31*right-.44*rise+.38*(lift+drop),
+          -.145*left+.156*right-.26*rise,0,.24*(left+right)+.191*rise+.258*drop)
+        plant(p,.361,.3+.145*left,.289+.12*drop)
+        hands(p,.287+.24*load-.22*(left+rise)-.163*(lift+drop),.485+.184*left+.227*rise+.924*lift-.542*drop,
+          .371-.278*load+.594*left+.51*rise-.246*lift+.5*drop,
+          -.298-.28*load+.23*right+.169*(lift+drop),.465+.104*right+.94*lift-.52*drop,
+          .363-.26*load+.626*right-.249*lift+.484*drop)
+        p.elbowL.set(.91,-.93+lift,-.206);p.elbowR.set(-.91,-.93+lift,-.206)
+        p.toeR.x=.48*right;p.posR.y+=.095*right
+        break
+      }
+      // BDL Quake: chest thump, wide arms, three claps into the stacks.
       const thump=pulse(t,.19,.417,.473,.639),swell=ease(t,.483,.881)
       const clap=pulse(t,.937,1.15,1.176,1.278)+pulse(t,1.283,1.422,1.449,1.574)
          +pulse(t,1.574,1.691,1.818,2.156)

@@ -404,6 +404,19 @@ export function musicFx(T,root,fx){
       stack(hub,x,UP,z,size,t,c,h)
       ribbon(hub,x,UP,1.54*size,t*4+side,3,h,.12,power)
     }
+    // In close, send the waves across the floor so the two punches and
+    // the lifting swing stay visible between the speaker stacks.
+    if(s.quake){
+      for(const beat of s.move.beats){
+        const k=clamp((t-beat)/.32)
+        if(!k||k===1)continue
+        const centre=lerp(s.a,s.b,.6).setY(.065),fade=(1-k)**2
+        ring(centre,.42+2.15*k,c,.119,fade,0,tau,x,z)
+        ring(centre,.31+1.96*k,h,.069,fade,0,tau,x,z)
+        star(emitter,c,.32,fade)
+      }
+      return
+    }
     // Each bass pulse reaches the guard on a different beat of the clap.
     for(let i=0;i<3;i++){
       const time=s.move.beats[i]??1.95

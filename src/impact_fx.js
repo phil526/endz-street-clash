@@ -1,3 +1,5 @@
+import {braced} from './bass.js'
+
 // World-space contact sparks. All trajectories sample the simulation clock:
 // on a freeze frame the camera can still orbit the same suspended fragments.
 const {sin,cos,PI}=Math,TAU=PI*2
@@ -40,14 +42,23 @@ export function createImpactFX(T,scene){
      void main(){
        float r=length(profile.xy);
        float aa=clamp(fwidth(r)*.49,.026,.34);
-       float centre=1.-smoothstep(.12-aa,.12+aa,r);
-       float halo=1.-smoothstep(.015,1.,r);
-       vec3 hue=mix(glow.rgb,vec3(1.,.98,.90),profile.z*centre);
-       // Keep the hot centre additive but preserve the colour of the
-       // outer filament even over a brightly lit wall or the hit flash.
-       float body=1.-smoothstep(.16-aa,.34+aa,r);
-       float gain=glow.a*max(body,.82*halo*halo);
-       gl_FragColor=vec4(hue*gain,gain*(.81-.47*centre));
+       if(profile.z<0.){
+         // The broad strokes use hard bands with a fine burnt edge. Keep
+         // their alpha opaque enough to read on the sunlit rooftop too.
+         vec3 band=mix(vec3(1.,.85,.29),glow.rgb,smoothstep(.23-aa,.23+aa,r));
+         band=mix(band,vec3(.45,.027,.012),smoothstep(.74-aa,.74+aa,r));
+         float gain=glow.a*(1.-smoothstep(.92-aa,.92+aa,r));
+         gl_FragColor=vec4(band*gain,gain);
+       }else{
+         float centre=1.-smoothstep(.12-aa,.12+aa,r);
+         float halo=1.-smoothstep(.015,1.,r);
+         vec3 hue=mix(glow.rgb,vec3(1.,.98,.90),profile.z*centre);
+         // Keep the hot centre additive but preserve the colour of the
+         // outer filament even over a brightly lit wall or the hit flash.
+         float body=1.-smoothstep(.16-aa,.34+aa,r);
+         float gain=glow.a*max(body,.82*halo*halo);
+         gl_FragColor=vec4(hue*gain,gain*(.81-.47*centre));
+       }
        #include <colorspace_fragment>
      }`
  })
@@ -171,6 +182,78 @@ export function createImpactFX(T,scene){
      }
    }
  }
+ // Big Narstie's pressure strokes follow the hit direction, including an
+ // angled ender or a side switch. Their size stays relative to his reach
+ // even when a regular link has a smaller contact flash.
+ function swipe(carry,quake){
+   const power=1-smooth((age-.09)/.79)
+   if(power<.01)return
+   scale=1
+   for(let j=0;j<(carry?4:3);j++){
+     const broad=quake?j<2:j===0
+     const radius=broad?(carry ? .149 : quake ? .091 : .075):.053
+     const colour=broad?fire:j===1?hot:sun
+     const opacity=power*(carry ? .9 : .74)
+     const offset=j%2?1:-1
+     let w=0
+     for(let i=0;i<=24;i++){
+       const u=i/24,t=u+travel*(1-.62*u)
+       if(quake){
+         // Two overhead strokes converge on the planted impact.
+         const arc=t*1.84-.45,r=.91+j*.075
+         local(b,centre,-.91+r*sin(arc),1.38*cos(arc)-.26,.3*offset*(1-.68*u))
+       }else if(carry){
+         // Start behind the striking arm and wheel upwards through the
+         // contact, separating the parallel tips on the follow-through.
+         const arc=-2.08+2.23*t+j*.057,r=1.31+j*.126*offset
+         local(b,centre,-.97+r*cos(arc)+travel*(.52+.48*u),
+           .88+r*sin(arc)+.32*travel,.19-.12*j)
+       }else{
+         const arc=2.38*t-1.58,r=.94+j*.098*offset
+         local(b,centre,r*sin(arc)+travel*.43,.39*t-.26+j*.11,r*cos(arc)-.89)
+       }
+       const width=sin(PI*u)*radius
+       if(i)streak(a,b,w,width,colour,opacity,opacity,broad?-1:.8)
+       w=width;a.copy(b)
+     }
+   }
+   if(!quake)return
+   // Throw a broken compression ring outwards along the actual road.
+   centre.y=.046
+   const radius=.42+travel*1.68
+   for(let j=0;j<6;j++){
+     const angle=j*TAU/6+age*.67
+     let w=0
+     for(let i=0;i<=12;i++){
+       const u=i/12,d=angle+u*.94
+       local(b,centre,radius*cos(d),.025*sin(u*PI),radius*sin(d))
+       const width=.113*sin(u*PI)
+       if(i)streak(a,b,w,width,j%2?sun:fire,power,power,-1)
+       w=width;a.copy(b)
+     }
+     local(a,centre,radius*cos(angle),0,radius*sin(angle))
+     local(b,centre,radius*1.14*cos(angle),.43+.26*sin(3.5*j),radius*1.14*sin(angle))
+     streak(a,b,.088,0,sun,power,0)
+   }
+ }
+ // The wind-up runs on attack phase so a hit stop also freezes its coils.
+ // Spiral below the face and gather the tips in front of the shoulders.
+ function windup(f){
+   const t=f.phase/f.attack.contact,amp=smooth(t*4)*(.41+.45*t)
+   scale=1
+   centre.copy(f.p);dir.copy(f.facing);side.set(-dir.z,0,dir.x)
+   for(let j=0;j<3;j++){
+     let w=0
+     for(let i=0;i<=18;i++){
+       const u=i/18,d=4.27*(u-1)+2.88*(t-1)+j*.49
+       const r=.89-.24*t+.073*j
+       local(b,centre,r*cos(d),.23+j*.16+u*.7+t*.42,r*sin(d))
+       const width=(j===1?.061:.039)*sin(PI*u)
+       if(i)streak(a,b,w,width,j===1?fire:sun,amp,amp,j===1?-1:.87)
+       a.copy(b);w=width
+     }
+   }
+ }
  function shield(){
    const r=.47+.39*travel
    for(let i=0;i<3;i++){
@@ -265,6 +348,16 @@ export function createImpactFX(T,scene){
    hub.copy(centre).addScaledVector(toward,light?.17:.21)
    const core=guard?ice:counter?ember:splat?fire:punish?sun:tint
    const energy=(1-age)**3
+   const o=event.origin
+   if(!guard&&o?.a?.id===3&&(o.carry||o.quake||o.armour)){
+     // Let the one strong silhouette replace the usual multidirectional
+     // lashes. Keep the face and the path of the flying rival legible.
+     cross(hub,o.carry?1.11:o.quake?.91:.62,sun,energy,o.carry?.82:.2)
+     flare(hub,.41,hot,energy*.57)
+     spray(o.carry?69:o.quake?51:27,false,false)
+     swipe(o.carry,o.quake)
+     return
+   }
    if(light){
      // Short contacts use a compact star and a few cut flecks. The longer
      // phase on a heavy strike can then carry rings and forked trails.
@@ -286,9 +379,12 @@ export function createImpactFX(T,scene){
 
  return function update(g,camera){
    sparks.visible=false
-   if(g.lock||g.super||g.finisher?.special||!g.particles.length)return
+   if(g.lock||g.super||g.finisher?.special)return
    cursor=0
    view.copy(camera.position)
+   for(const f of g.pair){
+     if(f.id===3&&braced(f))windup(f)
+   }
    for(let i=g.particles.length-1;i>=0&&cursor<data.length;i--){
      const event=g.particles[i]
      if(kinds.has(event.kind)&&event.t<event.life)contact(event,camera)

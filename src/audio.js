@@ -863,6 +863,11 @@ export function createAudio() {
         playFx('slip',.33,.73,.07,0,-side);
         motif(id,name,move,t);
         break;
+      case 'carry':
+        playFx('weight',.51,.81*r);
+        playFx('air',.61,.84,.024,0,side);
+        playFx('rebound',.34,.74*r,.092);
+        break;
       case 'reup':
         playFx('rebound',.47,1.39*r);
         playFx('keys',.24,pitch(7),.012,.21);
