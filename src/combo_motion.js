@@ -1,3 +1,5 @@
+import {solo} from './solo_motion.js'
+import {duo} from './duo_motion.js'
 import {narstie} from './narstie_motion.js'
 import {blade} from './blade_motion.js'
 
@@ -401,7 +403,8 @@ export function comboMotion(p,air,tools){
   const tip=kick ? p.posR : p.action==='punch' ? p.gripL : p.gripR
   const pickup=!end&&(step===4||step===5)
   const beat={prep,drive,hit,release,air,step,end,kick,tip,pickup}
-  performers[id](p,beat,tools)
+  const perform=attack.solo?(id===3||id===4?duo:solo):performers[id]
+  perform(p,beat,tools)
   carry(p,beat,tools)
   if(end){
     // Tuck the chin on the wind-up of the last blow. The extra extension

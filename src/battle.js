@@ -4,7 +4,7 @@ import {braced,startCarry,carryPath} from './bass.js'
 import {tryGrab,tickGrab} from './grapple.js'
 import {turn,linkAt,reachStep,carry,hitDirection,reaction,redirect,stepPath,advanceStep,crossDuration} from './flow.js'
 import {Vector3} from 'three'
-import {styles,nextStrike,buttonFor,setupHits} from './combos.js'
+import {styles,nextStrike,buttonFor,setupHits,linkWindow} from './combos.js'
 import {specialFor} from './moves.js'
 import {windup,rise} from './travel.js'
 import {beat,closingHit,closingSpeed} from './beats.js'
@@ -47,7 +47,7 @@ function fighter(id,side){
  return {id,p:V(side*1.93,0,0),v:V(),facing:V(-side,0,0),hp:100,power:100,combo:0,chain:'',chainAir:false,chainLeft:0,comboLeft:0,route:'',labelLeft:0,
  act:'idle',phase:0,actionTime:0,timer:0,moveTime:0,attack:null,connected:false,flash:0,invul:0,dashCD:0,step:0,
  queue:[],aiRoute:'',aiTime:.55,aiGuard:0,intent:0,approach:null,scoutCD:0,lock:null,superCD:8,airAttacks:0,breakTime:0,
- haul:null,armourSpent:false,quakeWindow:0,quakeTarget:null,
+ soloLaunch:false,soloFinish:false,haul:null,armourSpent:false,quakeWindow:0,quakeTarget:null,
  rail:0,launch:0,hover:0,falling:false,drift:0,follow:0,wall:false,chased:false,extended:false,chaseTarget:null,
  recoverable:0,encoreUsed:false,stepSide:0,evasion:0,wallLock:0,wallSource:null,exposed:0,
  parryCD:0,parry:0,heldGuard:false,branch:0,flight:false,chainStep:false,path:null,reaction:null}
@@ -89,10 +89,10 @@ function commands(f,input,dt){
    // The chase to street level occupies the next half second. Keep the
    // buffered catch and its ender in order while both players are moving.
    const reload=styles[f.id].carry&&(f.extended||f.attack?.carry||f.queue.some(cmd=>cmd.key==='dash')&&(jump||f.chased))
-   if(f.queue.length>=(reload?12:setupHits+(jump?4:1)))continue
-   const lifetime=reload?1.04:chase ? .76 : f.attack||f.chainStep ? .53 : .26
+   if(f.queue.length>=(reload?13:setupHits+(jump||f.chased?5:2)))continue
+   const lifetime=reload?1.08:chase ? .91 : f.attack||f.chainStep ? .68 : .26
    const axis=(input.buttons.axes?.[index]||(key==='dash'&&input.dashAxis)||input.frozenAxis||input.axis).clone()
-   f.queue.push({key,axis,ttl:lifetime+f.queue.length*.39})
+   f.queue.push({key,axis,ttl:lifetime+f.queue.length*.435})
  }
  input.dashAxis=input.frozenAxis=null
  input.buttons.clear()
@@ -150,6 +150,7 @@ export class Battle {
    const [a,b]=this.pair=[fighter(this.id,-1),fighter(this.rival,1)]
    this.focus=this.notice=this.bonus=this.lock=null;this.particles.length=0;this.stop=this.shake=0
    this.exercise=type?{type,age:0,slipped:false}:null
+   if(!type){a.p.x=-.74;b.p.x=.74}
    if(['step','parry','break','clash'].includes(type)){a.p.x=-.6;b.p.x=.6}
    if(type==='rush'){a.p.x=-4.5;b.p.x=4.5}
    if(type==='encore'){a.hp=25;a.power=0}
@@ -204,6 +205,10 @@ export class Battle {
    if(this.training)return this.practice(f,other,i,dt)
    const d=range(f,other),level=this.level,k=[.68,.36,.19][level]
    f.aiTime-=dt;f.aiGuard-=dt;f.superCD-=dt;f.scoutCD-=dt
+   // On Easy let a new player use the whole window after a confirmed
+   // hit. Whiffs and broken strings are still open to a counterattack.
+   if(!level&&other.combo&&(other.chain||other.follow||other.chased||
+      other.attack?.keys?.length>1&&!other.connected))return i
    if(approach(f,other,i,d,dt,level))return i
    const style=styles[f.id]
    if(level&&this.canBreak(f,other)&&other.combo>=4&&f.timer>.14&&Math.random()<dt*(level===2?1.1:.35)){
@@ -245,9 +250,15 @@ export class Battle {
            if(f.hover||f.extended||r<[.32,.64,.83][level]){
              const toss=Math.random()
              if(f.extended)f.aiRoute=toss<.69?style.extension:style.extensionAlt
-             else if(f.p.y)f.aiRoute=toss<.69?style.air:style.alt
-             else if(toss<[0,.56,.73][level])f.aiRoute=toss<.2?style.remixLaunch:style.launch
-             else f.aiRoute=toss>.83?style.remix:style.ground
+             else if(f.p.y){
+               const solo=f.soloLaunch||Math.random()<.3
+               f.aiRoute=solo?(toss<.69?style.soloAir:style.soloAlt):(toss<.69?style.air:style.alt)
+             }else{
+               const launch=toss<[0,.56,.73][level],route=Math.random()
+               if(route<.38)f.aiRoute=launch?style.soloLaunch:style.solo
+               else if(route<.66)f.aiRoute=launch?style.remixLaunch:style.remix
+               else f.aiRoute=launch?style.launch:style.ground
+             }
              i.buttons.add(buttonFor(f.aiRoute[0]))
            }else i.buttons.add(r>.55?'light':'heavy')
          }
@@ -303,8 +314,11 @@ export class Battle {
    }
    // Coasting after a launch permits pursuit. The air finisher breaks the hang.
    if(f.hover>0){
-     if(f.flight)f.v.y=Math.max(-3.7,f.v.y-11.2*dt)
-     else f.v.y=0
+     // Each hit has a short arc. Ease out of that arc if the player waits
+     // to read the next prompt. Gravity resumes on expiry or a finisher.
+     if(!f.flight)f.v.y=0
+     else if(f.hover>.61)f.v.y=Math.max(-3.7,f.v.y-11.2*dt)
+     else f.v.y*=Math.exp(-13*dt)
      f.hover=Math.max(0,f.hover-dt)
    }
    f.p.addScaledVector(f.v,dt)
@@ -448,7 +462,7 @@ export class Battle {
        f.path=null
        if((sidestep||cross)&&stepPath(f,b,toward,cross,linked)){
          if(linked){
-           f.chainStep=true;f.chainLeft=.75;f.comboLeft=1.1
+           f.chainStep=true;f.chainLeft=linkWindow+.18;f.comboLeft=1.3
            if(b.act==='hit'||b.act==='counter'){
              // Extend the recovery without rewinding an existing recoil.
              const remaining=Math.max(.5,b.timer)
@@ -483,7 +497,9 @@ export class Battle {
        // Only an earned heavy wall splat can convert directly into a relaunch.
        const relaunch=key==='light'&&b.act==='splat'&&b.wallBounce&&!f.p.y
        const style=styles[f.id]
-       const attack=carryHit?style.carry:reup?style.reup:relaunch?{...style.book.floor[style.launch],dmg:4,relaunch:true}:nextStrike(f,key)
+       const bridge=carryHit?style.carry:reup?style.reup:null
+       const attack=bridge?{...bridge,keys:f.chain+bridge.keys.slice(-1)}:
+         relaunch?{...style.book.floor[style.launch],dmg:4,relaunch:true}:nextStrike(f,key)
        const lean=lateral(f).dot(direction)
        f.branch=attack.finisher&&Math.abs(lean)>.5?Math.sign(lean):0
        f.parry=0;f.chainStep=false
@@ -655,8 +671,9 @@ export class Battle {
      if(data.broken)breakString(a)
      a.combo+=data.count||1;a.comboLeft=1.15
      if(data.link){
-       a.chain=data.keys;a.chainAir=data.airborne;a.chainLeft=.57
-       if(!data.airborne&&!a.extended){a.route='';a.labelLeft=0}
+       a.chain=data.keys;a.chainAir=data.airborne;a.chainLeft=linkWindow
+       if(!data.airborne&&!a.extended){a.route='';a.labelLeft=0;a.soloLaunch=false}
+       if(data.solo)this.sound.play('phrase',data.keys.length,a.id)
        if(a.aiRoute){
          if(a.aiRoute.startsWith(a.chain))a.aiTime=[.26,.135,.071][this.level]
          else a.aiRoute=''
@@ -664,6 +681,8 @@ export class Battle {
      }else clearChain(a)
      if(data.finisher){
        a.route=data.finisher;a.labelLeft=1.08;a.extendedFinish=a.extended
+       a.soloFinish=!!data.solo
+       if(data.finisher==='launch')a.soloLaunch=a.soloFinish
        this.sound.play('combo',data.finisher,a.id)
        rewardFinisher(this,a,b,data)
      }
@@ -743,7 +762,7 @@ export class Battle {
    const tint=guard?'#54ebff':accent==='counter'?'#ff3c37':accent==='punish'?'#ffaa25':charged?'#ffcd0d':styles[a.id].color
    const point=b.p.clone().add(V(0,guard||superHit?1.26:b.reaction.height,0)).addScaledVector(line,-.22)
    const origin=superHit?null:{a,b,pose,link:!!data.link,reup:!!data.reup&&!guard,big,combo:a.combo,
-     carry:!guard&&!!data.carry,quake:!guard&&data.narstie==='quake',armour:!guard&&!!data.armour}
+     solo:!guard&&!!data.solo,finish:data.finisher,carry:!guard&&!!data.carry,quake:!guard&&data.narstie==='quake',armour:!guard&&!!data.armour}
    this.burst(guard?'guard':accent||'hit',point,tint,superHit?1.6:accent?1.24:big||data.reup?1.32:.87,accent ? .39 : .32,line,origin)
    if(decisive){
      const type=superHit?this.super.type:'normal'

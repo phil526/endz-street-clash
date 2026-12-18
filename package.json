@@ -8,6 +8,6 @@
   "private": true,
   "scripts": {
     "build": "node build.cjs",
-    "test": "node test.mjs && node run.test.mjs && node tour.test.mjs && node counter.test.mjs && node blade.test.mjs && node narstie.test.mjs"
+    "test": "node test.mjs && node run.test.mjs && node tour.test.mjs && node counter.test.mjs && node blade.test.mjs && node narstie.test.mjs && node signature.test.mjs"
   }
 }

@@ -1,4 +1,4 @@
-import {styles,setupHits} from './combos.js'
+import {styles,setupHits,linkWindow} from './combos.js'
 import {kits} from './moves.js'
 
 // Advance only on a confirmed hit or a successful technique.
@@ -8,16 +8,17 @@ const drills={
  rush:{keys:'DJ',name:'Dodge Rush'},clash:{keys:'J',name:'Clash'}
 }
 const standard=['air','alt','ground','remix',...Object.keys(drills)]
-const extended=['extension','extensionAlt',...standard]
-const carryDrills=['extension','extensionAlt','quake',...standard]
 export function trainingGuide(el){
- let style,signature,index,caps,ground,air,mode,targets,finish
+ let style,signature,index,caps,ground,air,mode,targets,finish,solo,route
  function show(){
    const target=targets[index]
    mode=drills[target]?target:null
+   solo=target==='solo'||target==='soloAir'
+   route=target==='solo'?'ground':target==='soloAir'?'air':target
    finish=target==='quake'?style.extension:target==='extension'||target==='extensionAlt'?style[target]:''
-   air=finish?style.air.slice(0,setupHits):target==='air'||target==='alt'?style[target]:''
-   ground=mode?drills[mode].keys:air?style.launch:style[target]
+   air=finish?style.air.slice(0,setupHits):route==='air'||route==='alt'?style[target]:''
+   const launch=solo?style.soloLaunch:style.launch
+   ground=mode?drills[mode].keys:air?launch:style[target]
    const group=(name,keys,phase)=>{
      const items=Array.from(keys,(key,i)=>{
        // Carry uses neutral Dash. Sidestepping requires a direction.
@@ -32,10 +33,11 @@ export function trainingGuide(el){
      return '<span class="drillPart '+phase+'"><b>'+name+'</b>'+items.join('')+'</span>'
    }
    el.style.setProperty('--accent',style.color)
+   el.classList.toggle('solo',solo)
    el.classList.toggle('dual',!!air)
    el.classList.toggle('extended',!!finish)
    el.classList.toggle('quake',target==='quake')
-   const title=mode?drills[mode].name:air?'Launch':target==='remix'?style.remixName:'Heavy'
+   const title=mode?drills[mode].name:solo?style.soloName:air?'Launch':target==='remix'?style.remixName:'Heavy'
    const airTitle=finish?'Air':target==='alt'?'Air heavy':'Air slam'
    const endTitle=target==='quake'?'22 hits':target==='extensionAlt'?'18-hit heavy':'18-hit slam'
    el.innerHTML=group(title,ground,'floor')+
@@ -50,14 +52,31 @@ export function trainingGuide(el){
    el.hidden=id===null
    if(el.hidden)return
    style=styles[id];signature=kits[id].crossfire.short
-   targets=style.carry?carryDrills:style.extension?extended:standard
+   targets=['solo','soloAir']
+   if(style.extension)targets.push('extension','extensionAlt')
+   if(style.carry)targets.push('quake')
+   targets.push(...standard)
    index=0;show()
  }
  function cycle(game){
    if(game.super||game.grab||game.lock)return
-   const previous=mode
    index=(index+1)%targets.length;show()
-   if(mode||previous)game.exerciseStart(mode)
+   game.exerciseStart(mode)
+ }
+ // Read the simulation's windows, including pauses and hit-stop. Stop
+ // asking for a tap once it is queued, without awarding an unlanded hit.
+ function timing(f,count){
+   const next=caps[count]
+   if(!next||mode)return
+   let left=0
+   if(count&&!f.queue?.length&&(!f.attack||f.connected===true)){
+     if(f.chainLeft)left=f.chainLeft/linkWindow
+     else if(f.follow&&count===ground.length)left=f.follow/1.21
+     else if(f.quakeWindow&&count===caps.length-1)left=f.quakeWindow/.73
+     else if(f.hover&&f.chased)left=f.hover
+   }
+   if(left)next.style.setProperty('--window',Math.min(left*100,100).toFixed(1)+'%')
+   next.classList.toggle('timed',left>0)
  }
  function update(f,game){
    const target=targets[index]
@@ -95,9 +114,9 @@ export function trainingGuide(el){
      const elTitle=el.querySelector('b')
      if(elTitle.textContent!==title)elTitle.textContent=title
    }else if(mode==='encore')count=f.encoreUsed?1:0
+   else if(air&&(f.follow||f.chased)&&!!f.soloLaunch!==solo)count=0
    else if(target==='quake'&&f.route==='quake'&&f.combo>=22)count=caps.length
    else if(target==='quake'&&game.super?.quake&&game.super.f===f&&!game.super.guard)count=caps.length-1
-   else if(target==='quake'&&game.super?.quake&&!game.super.guard)count=caps.length-1
    else if(finish&&(f.chased||f.extended||f.extendedFinish&&f.combo>=18)){
      // Jump chases the launch. Carry and Re-up each count as a hit of
      // their own. Carry moves the last six inputs back onto the ground.
@@ -110,19 +129,23 @@ export function trainingGuide(el){
        if(f.attack?.reup||f.attack?.carry)count=bridge+1
        else if(f.combo<bridge+finish.length&&finish.startsWith(current))count=bridge+1+current.length
      }else if(f.combo>=ground.length&&f.combo<bridge&&air.startsWith(current))count=ground.length+1+current.length
-   }else if(f.route===target&&(!air||f.chased&&!f.extended))count=caps.length
+   }else if(f.route===route&&!!f.soloFinish===solo&&
+            (!air||f.chased&&!f.extended&&!f.extendedFinish))count=caps.length
    // The combo name can fade before landing. Keep the completed air
    // string lit until the chase ends instead of dropping back to Jump.
    else if(air&&f.chased&&el.classList.contains('complete'))count=caps.length
-   else if(air&&f.chased)count=ground.length+1+(airborne&&air.startsWith(current)?current.length:0)
+   else if(air&&f.chased&&!f.extended&&f.combo>=ground.length&&
+           (!current||airborne&&air.startsWith(current)))count=ground.length+1+current.length
    else if(air&&f.follow)count=ground.length
    else if(!airborne&&ground.startsWith(current))count=current.length
+   timing(f,count)
    if(el.dataset.done===String(count))return
    el.dataset.done=count
    el.classList.toggle('complete',count===caps.length)
    caps.forEach((cap,i)=>{
      cap.classList.toggle('landed',i<count)
      cap.classList.toggle('upNext',i===count)
+     if(i!==count)cap.classList.remove('timed')
    })
  }
  return {start,cycle,update}

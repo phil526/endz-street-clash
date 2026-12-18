@@ -1,4 +1,5 @@
 import {braced} from './bass.js'
+import {createComboFX} from './combo_fx.js'
 
 // World-space contact sparks. All trajectories sample the simulation clock:
 // on a freeze frame the camera can still orbit the same suspended fragments.
@@ -6,6 +7,9 @@ const {sin,cos,PI}=Math,TAU=PI*2
 const clamp=x=>Math.max(0,Math.min(1,x))
 const smooth=x=>clamp(x)**2*(3-2*clamp(x))
 const kinds=new Set(['hit','guard','punish','counter','splat','evade'])
+// The first unique accent in each sequence, in roster order. Giggs saves
+// his bass pulse for the planted boot. D Double E echoes the second kick.
+const signatureBeat=[3,3,5,2,2,3,4]
 
 export function createImpactFX(T,scene){
  const V=()=>new T.Vector3(),up=V().set(0,1,0)
@@ -326,6 +330,7 @@ export function createImpactFX(T,scene){
      }
    }
  }
+ const soloFX=createComboFX(T,streak,flare)
  function contact(event,camera){
    const {kind,p}=event
    const guard=kind==='guard',splat=kind==='splat',counter=kind==='counter',punish=kind==='punish'
@@ -349,6 +354,16 @@ export function createImpactFX(T,scene){
    const core=guard?ice:counter?ember:splat?fire:punish?sun:tint
    const energy=(1-age)**3
    const o=event.origin
+   // Leave space between a fighter's accents. The late pickup previews
+   // their finisher without stacking a second spray of generic trails.
+   if(!guard&&o?.solo&&(o.finish||o.combo%6===signatureBeat[o.a.id]||o.combo%6===5&&o.a.id!==6)){
+     const finish=!!o.finish,quiet=o.a.id===2
+     cross(hub,finish?.74:.34,tint,energy,random()*.68-.34)
+     flare(hub,finish?.36:.19,hot,energy*.48)
+     spray(finish?(quiet?14:36):9,false,false)
+     soloFX(o,centre,dir,tint,age,fade)
+     return
+   }
    if(!guard&&o?.a?.id===3&&(o.carry||o.quake||o.armour)){
      // Let the one strong silhouette replace the usual multidirectional
      // lashes. Keep the face and the path of the flying rival legible.

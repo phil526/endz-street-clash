@@ -14,30 +14,33 @@ function hit(pose,length,dmg,push=1.12,stun=.39){
 const singles={J:hit('punch',.32,5,1.05,.29),K:hit('kick',.54,11,14,.65)}
 const broken={J:{...singles.J,broken:true},K:{...hit('kick',.54,4,1.25,.29),broken:true}}
 export const setupHits=5
+// Time after a landed link to start the next move, excluding hit stop.
+export const linkWindow=.75
+
+// Derive the buttons from the striking limbs. A shared prefix always uses
+// the first recorded motion, timing and damage, right up to the fork.
+function build(table,airborne,moves,[punch,kick],remix=false,extension=false){
+ let keys=''
+ for(const move of moves){
+   keys+=move.act==='kick'?'K':'J'
+   if(!table[keys])table[keys]={...move,keys,airborne,link:true,remix}
+ }
+ const finish=(letter,finisher,move)=>{
+   const path=keys+letter
+   table[path]={...move,keys:path,airborne,remix,finisher}
+   return path
+ }
+ const drops=airborne||extension
+ return [
+   finish('J',drops?'air':'launch',punch),
+   finish('K',drops?'alt':remix?'remix':'ground',kick)
+ ]
+}
 function style(color,name,airName,speed,drop,low,high,ends,remixName,alternate,heavy,extra){
  const book={floor:{},sky:{}}
- // Derive the five inputs from the poses so the prompt always matches the
- // actual hand or foot. Shared openers have a single timing and damage value.
- function build(moves,airborne,remix=false,table=airborne?book.sky:book.floor){
-   let keys=''
-   for(const move of moves){
-     keys+=move.act==='kick'?'K':'J'
-     if(!table[keys])table[keys]={...move,keys,airborne,link:true,remix}
-   }
-   const finish=(letter,finisher,move)=>{
-     const path=keys+letter
-     table[path]={...move,keys:path,airborne,remix,finisher}
-     return path
-   }
-   if(table===book.extension)return [finish('J','air',extra.slam),finish('K','alt',extra.away)]
-   return [
-     finish('J',airborne?'air':'launch',airborne?ends[2]:ends[0]),
-     finish('K',airborne?'alt':remix?'remix':'ground',airborne?ends[3]:remix?heavy:ends[1])
-   ]
- }
- const [launch,ground]=build(low,false)
- const [air,alt]=build(high,true)
- const [remixLaunch,remix]=build(alternate,false,true)
+ const [launch,ground]=build(book.floor,false,low,ends)
+ const [air,alt]=build(book.sky,true,high,ends.slice(2))
+ const [remixLaunch,remix]=build(book.floor,false,alternate,[ends[0],heavy],true)
  const result={color,name,airName,launch,ground,air,alt,remix,remixLaunch,remixName,book,speed,drop}
  if(extra){
    // Only a confirmed transition can open the follow-up table. Blade
@@ -47,7 +50,7 @@ function style(color,name,airName,speed,drop,low,high,ends,remixName,alternate,h
    result[trigger]={...(extra.carry||extra.kick),keys,airborne:true,[trigger]:true}
    result.extensionName=extra.name
    book.extension={}
-   const [slam,away]=build(extra.links,!extra.carry,false,book.extension)
+   const [slam,away]=build(book.extension,!extra.carry,extra.links,[extra.slam,extra.away],false,true)
    result.extension=slam;result.extensionAlt=away
  }
  return result
@@ -139,6 +142,82 @@ export const styles=[
    'Call Back',[hit('body',.275,4),hit('cross',.286,2),hit('flick',.325,3),hit('punch',.256,2),hit('kick',.326,3)],
    hit('kick',.492,11,15,.74))
 ]
+// Each signature adds a third ground path and a second aerial path.
+// Heights are measured from the target's feet. The sixth strike has its
+// own impulse, so the choice of finisher changes the spacing after a hit.
+function beat(pose,length,dmg,height,push=1.12,stun=.41){
+ return {...hit(pose,length,dmg,push,stun),height,solo:true}
+}
+function signature(id,soloName,soloTip,opening,branch,air){
+ const style=styles[id],{floor,sky}=style.book
+ const prefix=Array.from(opening,(_,i)=>floor[opening.slice(0,i+1)])
+ const ground=prefix.concat(branch)
+ const [soloLaunch,solo]=build(floor,false,ground.slice(0,setupHits),ground.slice(setupHits))
+ const [soloAir,soloAlt]=build(sky,true,air.slice(0,setupHits),air.slice(setupHits))
+ Object.assign(style,{soloName,soloTip,soloLaunch,solo,soloAir,soloAlt})
+}
+// Jay builds speed off a three-punch start, then vaults off the lead leg.
+signature(0,'Fast Lane','Three punches into a sprint. Finish with a flying kick.','JJ',[
+ beat('body',.302,2,1.03),beat('flick',.31,2,.92),
+ beat('kick',.353,3,1.46),beat('rise',.49,9,1.51,5.78,1.2),beat('dive',.505,11,1.26,18,.71)
+],[
+ beat('punch',.296,2,1.46),beat('body',.278,2,1.03),beat('kick',.334,2,1.22),
+ beat('spin',.356,3,1.54),beat('hook',.304,2,1.49),
+ beat('dive',.51,11,1.17,9,.83),beat('cross',.435,10,1.55,22,.75)
+])
+// Ren brakes on the second kick and reverses her spin on the third.
+signature(1,'Spin Cycle','Three kicks change direction before the low punch.','KK',[
+ beat('spin',.407,3,1.53),beat('hook',.318,2,1.46),
+ beat('body',.309,2,.97),beat('rise',.51,9,1.38,5.15,1.21),beat('spin',.549,11,1.56,17,.77)
+],[
+ beat('flick',.304,2,1.26),beat('hook',.316,2,1.46),beat('kick',.346,2,1.13),
+ beat('spin',.372,3,1.56),beat('body',.292,2,1.05),
+ beat('axe',.535,11,1.51,6.9,.91),beat('spin',.485,10,1.48,21,.86)
+])
+// Giggs keeps advancing behind a guard. The boot sets up the big right.
+signature(2,'Walk Down','Box high and low. Plant the boot, then swing through.','JJ',[
+ beat('body',.325,2,1),beat('hook',.37,3,1.55),
+ beat('kick',.398,2,1.08,1.31,.47),beat('drive',.563,9,1.39,5.03,1.21),beat('hammer',.553,12,1.49,18,.79)
+],[
+ beat('kick',.36,3,1.22),beat('body',.308,2,1.06),beat('cross',.343,2,1.49),
+ beat('punch',.312,2,1.54),beat('hook',.369,2,1.45),
+ beat('hammer',.566,11,1.51,6.2,.94),beat('drive',.49,10,1.39,23,.81)
+])
+// Narstie's two loaded swings can absorb a normal during their wind-up.
+signature(3,'Big Step','Stomp twice. Brace for the overhead and shake the street.','K',[
+ beat('axe',.413,2,.75),beat('body',.319,2,1.01),{...beat('hammer',.415,3,1.56),armour:true},
+ beat('kick',.39,2,1.13,1.45,.49),beat('drive',.565,10,1.28,5.42,1.23),
+ {...beat('hammer',.581,13,1.33,18.2,.81),armour:true}
+],[
+ beat('rise',.365,2,1.31),beat('hook',.343,2,1.5),beat('dive',.378,2,1.19),
+ beat('body',.316,2,1.04),beat('cross',.362,2,1.52),
+ beat('hammer',.58,13,1.47,6,.94),beat('cross',.565,11,1.4,23,.89)
+])
+signature(4,'Quick Flip','Jab, then kick low, middle and high before the hook.','J',[
+ beat('flick',.301,2,.68),beat('kick',.326,2,1.12),beat('spin',.364,3,1.59),
+ beat('hook',.302,2,1.49),beat('drive',.506,9,1.36,6.02,1.21),beat('spin',.539,12,1.53,18.8,.78)
+],[
+ beat('punch',.279,2,1.55),beat('cross',.288,2,1.46),beat('flick',.303,2,.9),
+ beat('body',.296,2,1),beat('rise',.367,2,1.44),
+ beat('axe',.552,12,1.5,9.3,.94),beat('dive',.516,10,1.16,23,.86)
+])
+signature(5,'Offbeat','Skip off the first kick into a three-punch burst.','JK',[
+ beat('body',.27,2,1.02),beat('cross',.284,3,1.5),
+ beat('punch',.256,2,1.46),beat('rise',.46,8,1.42,5.32,1.2),beat('axe',.489,11,1.51,16,.73)
+],[
+ beat('flick',.298,2,1.05),beat('spin',.355,3,1.54),beat('kick',.302,2,1.25),
+ beat('hook',.27,2,1.48),beat('rise',.329,2,1.4),
+ beat('dive',.493,11,1.16,10,.77),beat('spin',.453,10,1.51,21,.81)
+])
+signature(6,'Bluku','Two punches, two kicks. Answer with a hook and a sonic blast.','JJK',[
+ beat('kick',.325,3,1.24),
+ beat('hook',.292,2,1.53),beat('uppercut',.483,9,1.53,5.24,1.2),beat('hammer',.494,11,1.37,17,.73)
+],[
+ beat('kick',.322,2,1.21),beat('flick',.305,2,1.55),beat('body',.272,2,.99),
+ beat('cross',.294,2,1.5),beat('rise',.342,3,1.49),
+ beat('hammer',.496,11,1.37,8,.88),beat('spin',.441,10,1.51,21,.77)
+])
+
 export function nextStrike(f,key){
  const letter=key==='light'?'J':'K',airborne=f.p.y>0
  const book=styles[f.id].book
@@ -147,5 +226,20 @@ export function nextStrike(f,key){
  // A mistimed kick inside a string gets full recovery but no knockback.
  // The standalone heavy is still available from neutral.
  return table[prefix+letter]||(prefix?broken:singles)[letter]
+}
+// Easy mode suggests one route without entering any commands. If the
+// player chooses another branch, follow the confirmed prefix instead.
+export function nextCue(f){
+ if(!f.combo||f.queue.length||f.attack&&f.connected!==true)return ''
+ const s=styles[f.id]
+ if(f.follow)return ' '
+ if(f.chain){
+   const choices=f.extended?[s.extension]:f.chainAir?[s.soloAir,s.air]:[s.soloLaunch,s.launch,s.remixLaunch]
+   const path=choices.find(keys=>keys.startsWith(f.chain))
+   return path?.[f.chain.length]||''
+ }
+ if(f.extended&&f.combo===12&&!f.haul)return s.extension[0]
+ if(f.chased&&f.hover&&!f.airAttacks&&!f.extended)return (f.soloLaunch?s.soloAir:s.air)[0]
+ return ''
 }
 export const buttonFor=letter=>letter==='J'?'light':'heavy'

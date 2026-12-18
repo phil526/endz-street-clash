@@ -116,6 +116,12 @@ const drums = { k:['kick',.34], s:['snare',.28], h:['hat',.145], r:['rim',.215] 
 const comboNotes = {
   ground:[3,0], launch:[0,7], air:[12,0], alt:[7,12], remix:[0,7,12]
 };
+// One note on each landed signature link. The player sets the tempo.
+// Leave space before each finisher and under Giggs's two vocal cues.
+const phrases=[
+  [0,3,5,7,10], [7,3,0,3,7], [-5,0,-5,0,-5], [0,-5,0,0,-5],
+  [0,7,12,7,3], [12,3,7,10,12], [3,3,7,7,0]
+];
 const tune = n => 2**(n/12);
 
 export function fighterCue(id, name, move, emit) {
@@ -137,6 +143,14 @@ export function fighterCue(id, name, move, emit) {
   if (name==='relaunch') {
     note(7,.013,.48,step,-.26);
     note(12,.013+step*.75,.6,step*1.53,.28);
+    return;
+  }
+  if (name==='phrase') {
+    const n=phrases[id][move-1],side=move%2 ? -.26 : .26;
+    note(n,.029,id===2 ? .26 : .42,id===3 ? .21 : .113,side);
+    if(id===0||id===4)emit('hat',.062,.091,1.29,.071,-side);
+    if(id===5&&move===3)emit('rim',.082,.143,1.1,.07,-side);
+    if(id===6&&move%2===0)note(n,.124,.22,.085,-side);
     return;
   }
   if (name==='combo') {

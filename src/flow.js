@@ -15,6 +15,16 @@ const drift=[1.16,1.09,1.18,1.34,1.07,1.24,1.14]
 const step=[.27,.25,.28,.3,.24,.21,.23]
 const angles=[1.22,1.31,1.17,1.06,1.23,1.4,1.36]
 const arc=[3.6,1.6,2.8,1.25,2.6]
+// Solo air beats keep each fighter's rhythm in the arc of the juggle.
+const soloArc=[
+ [1.9,2.25,2.65,2.96,1.25], // Jay climbs into the vault
+ [3.5,.7,3.25,.8,2.6],      // Ren changes direction
+ [2.93,2.07,1.66,1.24,2.88],// Giggs settles into the hook
+ [3.7,1.77,.93,3.42,1.5],   // Narstie drops and scoops
+ [1.62,3.26,1.52,1.8,3.15], // Blade cuts low and rises
+ [2.4,2.52,2.56,.63,3.3],   // Dizzee's three-beat burst
+ [3.2,1.05,3.2,1.05,2.8]    // D Double E echoes in pairs
+]
 const heavyRain=[3.15,1.23,3.38,1.13,.32]
 const redLine=[2.9,1.4,2.7,1.15,.47],doubleUp=[1.6,2.6,.58,2.4,1.3]
 const yaw=Math.atan2,clamp=(x,a,b)=>Math.min(b,Math.max(a,x))
@@ -30,14 +40,19 @@ export function turn(f,to,dt){
 }
 export function linkAt(f){
  const m=f.attack
- return m.airborne?[.56,.66,.52,.63,.7][m.keys.length-1]:cadence[f.id][m.keys.length-1]
+ const onset=m.airborne?[.56,.66,.52,.63,.7]:cadence[f.id]
+ // Let the first impact read before the next button can cancel recovery.
+ return onset[m.keys.length-1]+(m.keys.length===1?.066:.025)
 }
 export function reachStep(f,m){
- if(m.airborne)return m.length
  const n=m.keys?.length
- if(n===2&&m.link)return m.length*(f.id===6?1.35:1.17)
- if(n===5)return m.length*1.09
- return m.length
+ // The opener keeps its exact startup for clashes, counters and parries.
+ // Stretch the following strokes without changing the neutral game.
+ const duration=m.length*(m.link&&n>1?1.095:1)
+ if(m.airborne)return duration
+ if(n===2&&m.link)return duration*(f.id===6?1.35:1.17)
+ if(n===5)return duration*1.09
+ return duration
 }
 export function carry(f,m){
  if(!m.link)return m.push
@@ -64,13 +79,13 @@ export function redirect(a,b,m){
  const n=(m.keys?.length||1)-1
  // Alternating lift and descent lets Blade catch the defender on the
  // way down, then reverse the fall with Re-up. Avoid a perpetual climb.
- const kick=m.narstie?(heavyRain[n]??1.8)
+ const kick=m.solo?soloArc[a.id][n]:m.narstie?(heavyRain[n]??1.8)
    :m.blade?((a.extended?doubleUp:redLine)[n]??1.8)
    :(arc[n]??1.8)+.26*(styles[a.id].speed-10)
- a.hover=b.hover=.79
+ a.hover=b.hover=.95
  a.flight=b.flight=true
  a.v.y=kick
- b.v.y=kick+(m.blade||m.narstie?clamp((a.p.y+.17-b.p.y)*3,-.74,.79):.42)
+ b.v.y=kick+clamp((a.p.y+.17-b.p.y)*3,-.74,.79)
  b.launch=0;b.falling=false
  a.v.addScaledVector(a.facing,1.05)
 }

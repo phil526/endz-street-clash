@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
 import {createFighter} from './src/fighters.js'
-import {styles,buttonFor} from './src/combos.js'
+import {styles,buttonFor,linkWindow} from './src/combos.js'
 import {kits,specialFor} from './src/moves.js'
 import {Battle,names,GIGGS,DOUBLE_E} from './src/battle.js'
 import {replay} from './src/demo.js'
@@ -493,7 +493,8 @@ for(const mode of ['miss','guard','wait','wrong']){
  if(mode==='miss')b.p.x=4
  if(mode==='guard')pads[1].guard=true
  pads[0].buttons.add('light')
- ticks(mode==='wait'?108:41)
+ // Start counting the link window after impact, including the hit stop.
+ ticks(mode==='wait'?Math.ceil((linkWindow+.24)*120):41)
  if(mode==='wrong'){
    assert.equal(a.chain,'J')
    // JK starts Giggs's Remix. A second kick breaks it without a heavy finish.

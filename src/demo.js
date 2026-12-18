@@ -3,22 +3,24 @@ import {styles,buttonFor} from './combos.js'
 import {DOUBLE_E} from './battle.js'
 // A playable-engine showcase using the same moves and input buffer as Training.
 // Times are measured in seconds. The simulation runs at a fixed step for replays.
-const taps=(t,keys)=>Array.from(keys,(letter,i)=>[t+.29*i,letter===' '?'jump':letter==='D'?'dash':buttonFor(letter)])
+const spacing=.34
+const taps=(t,keys)=>Array.from(keys,(letter,i)=>[t+spacing*i,letter===' '?'jump':letter==='D'?'dash':buttonFor(letter)])
 export function replay(game,input){
  const player=styles[game.id],cpu=styles[game.rival]
- const open=1.75,turn=open+.58
- const jump=open+player.launch.length*.29+.285
- // Leave room to land after the chase and to recover from the rival's heavy.
- const juggle=player.extension?(player.carry||player.reup).keys+player.extension:player.air
- const rushAt=jump+.34+juggle.length*.29+(player.carry?1.92:1.15)
- const counter=rushAt+4.14,lift=counter+cpu.ground.length*.29+1.65
- const follow=lift+4.54,setup=player.air.slice(0,-1),last=follow+.3+setup.length*.29
+ const open=1.75,turn=open+2*spacing,launch=player.soloLaunch
+ const jump=open+(launch.length+1)*spacing
+ // Show the signature with a side switch. Replace hit 12 on the two
+ // extended routes and leave time to land before the rival's reply.
+ const juggle=player.extension?player.soloAir.slice(0,-1)+(player.carry?'D':' ')+player.extension:player.soloAir
+ const rushAt=jump+spacing+juggle.length*spacing+(player.carry?1.8:1.15)
+ const counter=rushAt+4.14,lift=counter+cpu.ground.length*spacing+1.65
+ const follow=lift+4.54,setup=player.air.slice(0,-1),last=follow+.3+setup.length*spacing
  // Allow the extra syllables before Sonic Shout's final impact.
  const duration=last+(game.id===DOUBLE_E?7.5:6.78)
  const rival={buttons:new Set(),axis:new Vector3(),guard:false}
  const sequence=[
-   [1.4,'dash'],...taps(open,player.launch.slice(0,2)),[turn,'switch'],
-   ...taps(turn+.29,player.launch.slice(2)),[jump,'jump'],...taps(jump+.22,juggle),
+   [1.4,'dash'],...taps(open,launch.slice(0,2)),[turn,'switch'],
+   ...taps(turn+spacing,launch.slice(2)),[jump,'jump'],...taps(jump+spacing,juggle),
    ...[[rushAt,'rush'],[counter-.45,'dash'],...taps(counter,cpu.ground)].map(pair=>[...pair,rival]),
    [lift,'fall'],[follow,'dash'],...taps(follow+.3,setup),[last,'crossfire']
  ]

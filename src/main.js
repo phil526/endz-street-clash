@@ -4,7 +4,7 @@ import {StreetRun} from './run.js'
 import {createRunHud,runTime} from './run_hud.js'
 import {replay} from './demo.js'
 import {showGuide,changeGuide,guidePage,flipGuide} from './guide.js'
-import {styles} from './combos.js'
+import {styles,nextCue} from './combos.js'
 import {trainingGuide} from './practice.js'
 import {Vector3} from 'three'
 import {createArena} from './arena.js'
@@ -177,12 +177,20 @@ function callout(v,drawnOnCanvas){
  }
 }
 const response=$('#response'),breakCue=$('#breakCue'),escapeCue=$('#escapeCue')
-function defencePrompt(){
+const nextHint=$('#nextCue')
+const labels={J:['J','X','Punch'],K:['K','Y','Kick'],' ':['Space','A','Jump']}
+function combatPrompt(){
  const [hero,rival]=game.pair
  const active=!demo&&!training&&game.state==='live'&&!game.super&&!game.finisher
  const escape=active&&game.grab?.b===hero&&game.grab.t<game.grab.breakWindow
  const breaker=active&&game.canBreak(hero,rival)
- response.hidden=!escape&&!breaker
+ const cue=active&&!game.level&&!game.grab&&!game.lock&&!breaker&&nextCue(hero)
+ nextHint.hidden=!cue
+ if(cue){
+   const keys=labels[cue]
+   for(let i=0;i<3;i++)put(nextHint.children[i+1],keys[i])
+ }
+ response.hidden=!escape&&!breaker&&!cue
  escapeCue.hidden=!escape
  breakCue.hidden=!breaker
 }
@@ -211,7 +219,7 @@ function hud(){
    else if(s==='outro'&&game.age<1.8&&!victory)msg=game.winner===-1?'DRAW':game.clock===0?'TIME!':'K.O.!'
    callout(game.finisher?'':msg,s==='intro'||s==='live')
    if(training&&!demo)drill.update(game.pair[0],game)
-   defencePrompt()
+   combatPrompt()
  }
  all('.vitals').forEach((v,i)=>{
    const f=game.pair[i]
@@ -237,15 +245,20 @@ function hud(){
    const target=solo?game.target:game.pair[1]
    const hint=!i&&!demo&&(canCarry(f,target)?'Dash · Carry':canReup(f,target)?'Jump · Re-up':
      f.quakeWindow&&(f.power>=100||encoreReady(f))?'BDL Quake':null)
-   const signature=f.route==='storm'||f.route==='quake'||game.super?.quake&&game.super.f===f
-   const label=hint?hint:signature?kits[f.id].crossfire.name:
+   const special=f.route==='storm'||f.route==='quake'||game.super?.quake&&game.super.f===f
+   // Retain the name through the gap between two deliberate button taps.
+   const link=f.chain&&(f.chainAir?style.book.sky:style.book.floor)[f.chain]
+   const signature=f.attack?.solo||link?.solo||f.route&&f.soloFinish
+   const label=hint?hint:special?kits[f.id].crossfire.name:
      (f.extended||air&&f.extendedFinish||f.route==='reup')?style.extensionName:
+     signature?style.soloName:
      !f.route?'':f.route==='remix'?style.remixName:air?style.airName:style.name
    if(+e.dataset.n!==num||e.dataset.route!==label||e.dataset.fighter!==String(f.id)){
+     const added=num>+e.dataset.n
      e.dataset.n=num;e.dataset.route=label;e.dataset.fighter=f.id
      e.style.setProperty('--accent',style.color)
      e.innerHTML=num?'<b>'+num+'</b> HITS'+(label?'<small>'+label+'</small>':''):''
-     if(num)e.animate([{scale:'1.32'},{scale:'1'}],{duration:150})
+     if(added)e.animate([{scale:'1.32'},{scale:'1'}],{duration:150})
    }
  })
  $('#powers').classList.toggle('charged',game.pair[0].power>=100)
@@ -267,6 +280,7 @@ async function start(show=false,retry=false){
    else{
      game.venue=pick
      game.start(pair[0],level,training||show,pair[1])
+     if(training&&!show)game.exerciseStart(null)
    }
    sound.stage(game.venue)
    arena.pick(game.pair)

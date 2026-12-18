@@ -39,10 +39,9 @@ export function showGuide(id){
   current=id
   document.getElementById('throwName').textContent=throws[id].name
   const style=styles[id]
-  const [ground,air]=panel.querySelectorAll('h4 span')
-  ground.textContent=style.name
-  air.textContent=style.airName
-  panel.querySelector('.remix b').textContent=style.remixName
+  panel.querySelector('#soloTip').textContent=style.soloTip
+  const labels={solo:style.soloName,ground:style.name,remix:style.remixName,
+                soloAir:style.soloName,air:style.airName}
   const extension=panel.querySelector('.extension')
   const cancel=document.getElementById('extensionCancel')
   extension.hidden=cancel.hidden=!style.extension
@@ -75,9 +74,15 @@ export function showGuide(id){
   }
   order.forEach((fighter,i)=>nav.children[i].setAttribute('aria-pressed',fighter===id))
   for(const row of panel.querySelectorAll('[data-route]')){
-    const keys=style[row.dataset.route]
+    const route=row.dataset.route
+    let keys=style[route]
     row.replaceChildren()
     if(!keys)continue
+    // Each row shares both sixth-hit choices shown under its group.
+    if(labels[route]){
+      row.previousElementSibling.textContent=labels[route]
+      keys=keys.slice(0,setupHits)
+    }
     for(const key of keys){
       const cap=document.createElement('kbd')
       const button=key==='J'?'X':'Y'

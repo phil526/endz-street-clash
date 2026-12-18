@@ -8,7 +8,7 @@ A single-player 3D anime fighter set across four London districts. Pick **Street
 
 Download [the standalone game](dist/index.html) using GitHub’s **Download raw file** button, then open it in a recent browser with WebGL 2 and hardware acceleration enabled. The game, gallery, soundtrack, sound effects and demo work offline. In the hosted version, Art Gallery also offers downloads of the complete game, source and original posters. Sound starts on the first interaction. The game includes flashing effects and rapid camera changes.
 
-Select **Watch Demo** or press **V** on the title screen. Your fighter switches sides after hit two and ends the opening combo with an air slam. Blade Brown uses his 18-hit Double Up route. The other fighters use 12-hit routes. The rival answers with a rush and powered ground combo. The demo closes with a lift and signature Super K.O. above Brixton. To change the matchup, pick both fighters in Fighter Select, go back to the title screen and start the demo again.
+Select **Watch Demo** or press **V** on the title screen. Your fighter opens with their signature string and switches sides after hit two. Big Narstie carries into Reload and Blade Brown climbs into Double Up for 18 hits. The other fighters finish a 12-hit air slam. The rival answers with a rush and powered ground combo. The demo closes with a lift and signature Super K.O. above Brixton. To change the matchup, pick both fighters in Fighter Select, go back to the title screen and start the demo again.
 
 In Fight and Training, choose a portrait for the highlighted side. Select the large left or right panel to change that side again. Use left and right to cycle fighters, up and down to change sides and Enter to open Stage Select. Move with the arrow keys or D-pad, then press Enter or Xbox **A** to play. You can also tap a venue and the yellow start button. On phones, landscape gives the fight and touch controls more room.
 
@@ -64,7 +64,7 @@ Move left or right to browse the roster. In Fight and Training, move up or down 
 | RT | O | Use the fighter’s signature special or Encore |
 | Menu | Esc or P | Pause or resume |
 
-Try **D Double E** in Training. Dash in with **B**, land **X Y X Y X**, then choose **Y** for a heavy finish or **X** to launch. After a launch, press **A** to chase and land **Y X X X Y** then **X** for a 12-hit slam. Tap each button as the previous hit lands.
+[Try Bluku with D Double E](https://www.trocaderoarcade.com/endz-street-clash/?training=d-double-e). Choose any district. At the start of Training, both fighters are already in range. Tap **X X Y Y X Y** on Xbox or **J J K K J K** on keyboard. To learn the 12-hit version, press **View** on Xbox, press **C** on keyboard or tap the drill strip once.
 
 The active controller disconnecting pauses the fight. Reconnect and press **Menu** or resume with **Esc**. On supported controllers, open the pause menu to switch vibration on or off. Keyboard and touch controls remain available. On the keyboard, **C** also opens the guide in Fighter Select or while paused, **M** toggles sound and **F** toggles fullscreen.
 
@@ -99,7 +99,7 @@ Choose **Controls** from the main menu or **Controls & combos** while paused. Se
 | Pale health | You lost health while guarding. Land clean punches or kicks to recover up to half the base damage of each hit, rounded up. |
 | Encore | At 25 HP or below, the red cue unlocks one enhanced **O** per round. The move uses whatever energy you have, even at zero. An unguarded Encore deals 5 extra damage. Blocking it still uses up the chance. |
 
-In **Training**, press **C**, press Xbox **View** or tap the drill strip to cycle through drills. Sidestep comes after the four basic combo drills. Big Narstie starts with three extra Reload drills and Blade Brown starts with two Double Up drills. Watch for **Step now!**, then dodge and punch. The rival repeats the attack until you switch drills. Press **C** once more to try Encore with 25 HP and an empty bar. In Parry, tap Guard just before contact. For Combo Break, let the rival land two hits, then hold Guard and tap Dash. The last two drills teach the Rush dodge and counter, then a clash. Time your punch with the end of the countdown. These drills reset automatically.
+In **Training**, press **C**, press Xbox **View** or tap the drill strip to cycle through drills. Changing drills resets your position. Each fighter starts with a six-hit signature and a 12-hit chase. Big Narstie then has three Reload drills and Blade Brown has two Double Up drills. The four original combo drills come next, then Sidestep. Watch for **Step now!**, then dodge and punch. The rival repeats the attack until you switch drills. Press **C** once more to try Encore with 25 HP and an empty bar. In Parry, tap Guard just before contact. For Combo Break, let the rival land two hits, then hold Guard and tap Dash. The last two drills teach the Rush dodge and counter, then a clash. Time your punch with the end of the countdown. These drills reset automatically.
 
 ## Specials and victory poses
 
@@ -119,9 +119,27 @@ Giggs stomps a gold skyline across the road. Big Narstie's clap sends three shoc
 
 ## Fighter combos
 
-Open **Moves** in Fighter Select or **Controls & combos** while paused. Tap a fighter's name or use the left and right arrows to browse. In **Training**, the strip lights up on each landed hit and turns green when you complete the drill. Tap the strip or press **C** to cycle through air slam, air knockback, ground knockback, Remix, sidestep, Encore, parry, combo break, Rush dodge and clash. The highlighted sixth button is the finisher.
+Open **Moves** in Fighter Select or **Controls & combos** while paused. Choose a name or press left or right to browse. Each fighter has three ground strings and two air strings. All five lead into a choice on hit six.
 
-Dash into range and land **five hits** from either the main ground string or the Remix. Tap the next button as each hit lands. A block, miss, wrong input or long pause breaks the string.
+- **Training** highlights the next button. Tap it before the small bar empties. Each confirmed hit lights a button, and completing the drill turns the strip green. Changing drills brings the opponent back into reach.
+- **Easy fights** show a suggested next input once a hit connects. Choose a different valid attack and the cue follows your branch. The Easy rival gives you the whole input window. Other difficulties can punish gaps.
+- **Timing** allows 0.75 seconds after a landed link, up from 0.57. Early taps queue in order. A block, miss, wrong input or long pause breaks the string. The first strike still starts at its original speed.
+
+### Signature strings
+
+The first drill ends with a heavy on hit six. To do the second drill use the **12 hits** column, with **A** to chase. On keyboard, substitute **J** for **X**, **K** for **Y** and **Space** for **A**. On touch, use Punch, Kick and Jump.
+
+| Training | Six hits · Xbox | 12 hits · Xbox | Style |
+| --- | --- | --- | --- |
+| [D Double E](https://www.trocaderoarcade.com/endz-street-clash/?training=d-double-e) · Bluku | XXYYXY | XXYYXX → A → YYXXYX | Punch and kick in pairs, with a sonic echo |
+| [Giggs](https://www.trocaderoarcade.com/endz-street-clash/?training=giggs) · Walk Down | XXXXYY | XXXXYX → A → YXXXXX | Step in behind four punches and a planted boot |
+| [Big Narstie](https://www.trocaderoarcade.com/endz-street-clash/?training=big-narstie) · Big Step | YYXXYY | YYXXYX → A → YXYXXX | Loaded stomps, armour and two-fist power |
+| [Blade Brown](https://www.trocaderoarcade.com/endz-street-clash/?training=blade-brown) · Quick Flip | XYYYXY | XYYYXX → A → XXYXYX | Three kicks rise from shin to head |
+| [Dizzee Rascal](https://www.trocaderoarcade.com/endz-street-clash/?training=dizzee-rascal) · Offbeat | XYXXXY | XYXXXX → A → YYYXYX | Skip into a three-punch flurry |
+| [Jay](https://www.trocaderoarcade.com/endz-street-clash/?training=jay) · Fast Lane | XXXYYY | XXXYYX → A → XXYYXX | Sprint through the opening and vault into a dive |
+| [Ren](https://www.trocaderoarcade.com/endz-street-clash/?training=ren) · Spin Cycle | YYYXXY | YYYXXX → A → YXYYXX | Reverse a spinning kick like a record scratch |
+
+### Mixing routes
 
 - **Change angle.** On a clean second or fourth ground hit, sidestep or switch sides, then continue with the next button. The step adds no extra hit. Leave room by the kerb for the movement.
 - **Aim the ender.** Hold up or down as you press the sixth button to angle your launch or heavy. Line up a wall hit or carry the rival into open space.
@@ -135,7 +153,7 @@ Dash into range and land **five hits** from either the main ground string or the
 | Slam after five air hits | X | J | Punch |
 | Knock away after five air hits | Y | K | Kick |
 
-For a **12-hit combo**, land five ground hits, launch, chase, land five air hits and finish with a slam or knockback. The table below shows just the five opening hits for each string. On Xbox, read **J** as **X** and **K** as **Y**.
+For a **12-hit combo**, land five ground hits, launch, chase, land five air hits and finish with a slam or knockback. The table below shows the original five-hit setups. You can mix any of the three launchers with either air string. On Xbox, read **J** as **X** and **K** as **Y**.
 
 | Fighter | Ground | Remix | Air |
 | --- | --- | --- | --- |
@@ -149,7 +167,7 @@ For a **12-hit combo**, land five ground hits, launch, chase, land five air hits
 
 ### Big Narstie · Reload
 
-[Practise with Big Narstie](https://www.trocaderoarcade.com/endz-street-clash/?training=big-narstie). Choose a district and dash in. The first three Training drills teach the 18-hit slam, 18-hit shoulder charge and 22-hit Quake. Tap the drill strip or press **View** or **C** twice for the last one.
+[Practise with Big Narstie](https://www.trocaderoarcade.com/endz-street-clash/?training=big-narstie). Choose a district. Drills three through five teach the 18-hit slam, 18-hit shoulder charge and 22-hit Quake. Tap the drill strip or press **View** or **C** four times for Quake.
 
 **Base Defence** alternates high swings and body blows. **Buss Down** opens with a boot and a rising scoop. The gold wind-up on selected swings can absorb one normal hit. Big still loses HP. Heavy finishers, throws and lethal blows stop him.
 
@@ -169,7 +187,7 @@ For a **12-hit combo**, land five ground hits, launch, chase, land five air hits
 
 ### Blade Brown · Double Up
 
-[Practise with Blade Brown](https://www.trocaderoarcade.com/endz-street-clash/?training=blade-brown). Choose a stage, dash into range and follow the first drill. For a demonstration, choose Blade as player one, return to the title screen and press **Watch Demo**.
+[Practise with Blade Brown](https://www.trocaderoarcade.com/endz-street-clash/?training=blade-brown). Choose a stage. Press **View** or **C** twice, or tap the drill strip twice, to learn the 18-hit slam. For a demonstration, choose Blade as player one, return to the title screen and press **Watch Demo**.
 
 **Cut Through** starts with a jab, a straight and a shovel hook. Clip the leg, then bring the next kick up high. **Triple Stack** reverses the rhythm with a low sweep, a turning kick and three punches. After five hits, Punch launches on either route. Kick ends Cut Through with a shoulder charge and Triple Stack with a spinning heel.
 
@@ -185,9 +203,9 @@ For a **12-hit combo**, land five ground hits, launch, chase, land five air hits
 
 - At **11 hits**, Punch or Kick finishes Red Line with a dive or a knockback. Tap Jump instead to land Re-up. The rising kick has to connect with the same rival, and you can use it only once per chase.
 - At **17 hits**, choose a physical finisher or cancel into **Paper Storm**. The super replaces the last button, spends full power or Encore and adds six hits if unguarded. A defender can still break the juggle or guard the super.
-- The first two drills teach the 18-hit slam and flying side kick. A green strip means every hit connected. The regular 12-hit air drills follow.
+- Drills three and four teach the 18-hit slam and flying side kick. A green strip means every hit connected. The regular 12-hit air drills follow.
 
-**Giggs's ad-libs** play on the last hit of a clean combo for either the player or the CPU. In Training, dash into range and land **J J K J J → K** for Peckham Pressure. For the 12-hit High Rise combo, land **J J K J J → J**, press **Space** to chase, then land **J J J J K → J** in the air. The launcher saves the line for the air finisher unless it knocks the opponent out. Blocked hits, misses and multi-hit specials stay silent on the vocal track.
+**Giggs's ad-libs** play on the last hit of a clean combo for either the player or the CPU. In Training, land **J J K J J → K** for Peckham Pressure. For the 12-hit High Rise combo, land **J J K J J → J**, press **Space** to chase, then land **J J J J K → J** in the air. The launcher saves the line for the air finisher unless it knocks the opponent out. Blocked hits, misses and multi-hit specials stay silent on the vocal track.
 
 Ground and air finishes each alternate between **“Mmm”** and **“Uh!”** with separate takes for each pair. The ad-libs use an original synthetic ElevenLabs stock voice. No song samples were used.
 
@@ -213,7 +231,7 @@ Open `dist/index.html`. The build embeds all runtime resources. No game server i
 - Combat, CPU behaviour and attack timing live in `src/battle.js`, `src/counterplay.js` and `src/beats.js`. Edit the strings, attack variants, damage and timings in `src/combos.js`. The move list in `src/guide.js`, Training prompts in `src/practice.js` and demonstration in `src/demo.js` all use the same strings.
 - The Street Run simulation extends the duel mechanics in `src/run.js`. Its camera, group effects and HUD live in `src/run_view.js`, `src/run_fx.js` and `src/run_hud.js`. Tour encounters are in `src/tour.js`. Run `npm test` to check the duel, Street Run, Tour and counterplay suites.
 - The five artist models have individual skull profiles, facial features and painted expressions in `src/likeness.js`. `src/wardrobe.js` builds the clothing and accessories for Giggs, Big Narstie, Blade Brown and Dizzee Rascal. D Double E’s fade, glasses, outfit and vocal rig are in `src/double_e.js`.
-- Character geometry lives in `src/fighters.js`, `src/fighter_crew.js`, `src/fighter_detail.js` and `src/double_e.js`. Poses, shading and secondary motion are in `src/motion.js` and `src/fighter_ink.js`. Combo choreography is in `src/combo_motion.js`, `src/narstie_motion.js` and `src/blade_motion.js`. Big Narstie's armour and carry paths live in `src/bass.js`. Run `node narstie.test.mjs` to check his extended routes. Run `node blade.test.mjs` for Re-up, Double Up and the Paper Storm cancel. Throws use `src/grapple.js` and `src/grab_pose.js`. Fighter-specific rhythm, arc and step calculations live in `src/flow.js`.
+- Character geometry lives in `src/fighters.js`, `src/fighter_crew.js`, `src/fighter_detail.js` and `src/double_e.js`. Poses, shading and secondary motion are in `src/motion.js` and `src/fighter_ink.js`. New signature animations live in `src/solo_motion.js` and `src/duo_motion.js`. Their effects live in `src/combo_fx.js`. Run `node signature.test.mjs` to test all seven fighters. Core combo choreography is in `src/combo_motion.js`, `src/narstie_motion.js` and `src/blade_motion.js`. Big Narstie's armour and carry paths live in `src/bass.js`. Run `node narstie.test.mjs` to check his extended routes. Run `node blade.test.mjs` for Re-up, Double Up and the Paper Storm cancel. Throws use `src/grapple.js` and `src/grab_pose.js`. Fighter-specific rhythm, arc and step calculations live in `src/flow.js`.
 - `src/moves.js` defines the 21 specials and their contact times. `src/travel.js` positions both fighters and `src/stage_pose.js` animates the attacks and victory gestures.
 - `src/arena.js` connects the scene to the camera, lighting and post-processing in `src/camera.js`, `src/shadow.js` and `src/film.js`.
 - `src/footwork.js` adds evasions and stance changes. `src/impact_fx.js` renders the contact sparks, `src/boundary.js` draws the reactive street barriers and `src/ringside.js` handles round introductions and combat feedback.

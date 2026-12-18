@@ -31,7 +31,7 @@ export function contactAnchors(){
       if(act==='kick'){
         // Ankle joint to instep, not the centre of the shin.
         strike.footR.localToWorld(tip.set(0,-.033,.105))
-      }else if(a.id===3&&['launch','clap','boom','spike','quake'].includes(a.attack.narstie)){
+      }else if(a.id===3&&(a.attack.solo&&a.attack.finisher||['launch','clap','boom','spike','quake'].includes(a.attack.narstie))){
         strike.handR.getWorldPosition(tip).lerp(strike.handL.getWorldPosition(v),.5)
       }else if(act==='punch'||act==='cross'||act==='uppercut'){
         const hand=act==='punch'?strike.handL:strike.handR

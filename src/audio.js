@@ -791,7 +791,7 @@ export function createAudio() {
         if (!adlib) dip(1.06);
         motif(id,name,move,t);
         break;
-      case 'combo': motif(id,name,move,t); break;
+      case 'phrase': case 'combo': motif(id,name,move,t); break;
       case 'hover': playFx('rim',.15,1.51); break;
       case 'select':
         playFx('rim',.26,1.14);

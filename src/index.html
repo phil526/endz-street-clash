@@ -128,6 +128,7 @@
 <div id="runStats"><span>KOs <b></b></span><span>Score <b></b></span></div>
 <div id="clock"><strong>60</strong><small>ROUND 1</small></div>
 <div id="response" hidden>
+  <span id="nextCue" hidden><b>Next</b><kbd class="keyWord"></kbd><kbd class="padOnly"></kbd><kbd class="touchWord"></kbd></span>
   <span id="breakCue"><b>Break combo</b><kbd class="keyWord">L + Shift</kbd><kbd class="padOnly">LT + B</kbd><kbd class="touchWord">Guard + Dash</kbd></span>
   <span id="escapeCue"><b>Escape throw</b><kbd class="keyWord">L + J</kbd><kbd class="padOnly">LT + X</kbd><kbd class="touchWord">Guard + Punch</kbd></span>
 </div>
@@ -161,10 +162,11 @@
     </header>
     <nav aria-label="Fighter combos"></nav>
     <div class="routes">
-      <h4>Ground <span></span><small>5 hits + finisher</small></h4>
-      <div>Launch <span data-route="launch"></span></div>
-      <div>Heavy <span data-route="ground"></span></div>
-      <div><span class="remix">Remix <b></b></span><span data-route="remix"></span></div>
+      <aside><b>Start here</b> <span id="soloTip"></span></aside>
+      <h4>Ground <small>Pick one row · 5 hits</small></h4>
+      <div class="starter"><b></b><span data-route="solo"></span></div>
+      <div><b></b><span data-route="ground"></span></div>
+      <div><b></b><span data-route="remix"></span></div>
       <p>
         <b>6th hit</b>
         <kbd class="capK"><span class="keyWord">K</span><span class="touchWord">Kick</span></kbd><kbd class="padKey face Y">Y</kbd> Heavy
@@ -173,9 +175,15 @@
         <svg><use href="#chev"/></svg>
         <kbd><span class="keyWord">Space</span><span class="touchWord">Jump</span></kbd><kbd class="padKey face A">A</kbd> Chase
       </p>
-      <h4>Air <span></span><small>5 hits + finisher</small></h4>
-      <div>Slam <span data-route="air"></span></div>
-      <div>Heavy <span data-route="alt"></span></div>
+      <h4>Air <small>After the chase · 5 hits</small></h4>
+      <div class="starter"><b></b><span data-route="soloAir"></span></div>
+      <div><b></b><span data-route="air"></span></div>
+      <p>
+        <b>6th hit</b>
+        <kbd class="capK"><span class="keyWord">K</span><span class="touchWord">Kick</span></kbd><kbd class="padKey face Y">Y</kbd> Heavy
+        <b>or</b>
+        <kbd><span class="keyWord">J</span><span class="touchWord">Punch</span></kbd><kbd class="padKey face X">X</kbd> Slam
+      </p>
       <section class="extension" hidden>
         <h4>18 hits <span></span><small>After 5 air hits</small>
           <kbd class="keyWord">Space</kbd><kbd class="touchWord">Jump</kbd><kbd class="padKey face A">A</kbd> <b>Re-up</b>
@@ -183,6 +191,7 @@
         <div>Slam <span data-route="extension"></span></div>
         <div>Heavy <span data-route="extensionAlt"></span></div>
       </section>
+      <footer><b>Training</b> Tap once per hit. Press the lit button before its bar empties.</footer>
     </div>
   </article>
   <article class="reference">

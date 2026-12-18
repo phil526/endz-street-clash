@@ -466,9 +466,16 @@ h2,#loading strong{font:calc(5.3 * var(--u))/1 Anton;text-transform:uppercase;le
 @media(hover:hover){
   #help .moveList button:hover{background:#fff;color:var(--ink)}
 }
-#help .routes{padding:1.2em 1.55em}
+#help .routes{padding:1em 1.55em;font-size:.97em}
+#help .routes :is(aside,footer){font:.97em/1.16 Barlow;color:#d9d9ed}
+#help .routes aside{margin-bottom:.55em}
+#help .routes :is(aside,footer) b{font:1em Heavy;color:var(--accent);margin-right:.34em}
+#help .routes footer b{color:#70e9ff}
+#help .routes>div b{font:.94em/1 Heavy;transform:skew(-6deg);font-weight:400}
+#help .routes .starter b{color:var(--accent)}
+#help .routes .starter b:before{content:'';display:inline-block;border:.36em solid transparent;border-left:.55em solid;vertical-align:.04em}
 #help .routes h4{
-  display:flex;align-items:center;gap:.68em;margin:0 0 .69em;text-transform:uppercase;
+  display:flex;align-items:center;gap:.68em;margin:0 0 .48em;text-transform:uppercase;
   font:1.14em/1 Heavy;color:var(--accent);letter-spacing:.045em
 }
 #help .routes h4 span{
@@ -481,12 +488,10 @@ h2,#loading strong{font:calc(5.3 * var(--u))/1 Anton;text-transform:uppercase;le
   content:"";background:repeating-linear-gradient(-55deg,#ffffff38 0 .1em,transparent .11em .22em);height:.28em;flex:1
 }
 #help .routes div{
-  display:flex;align-items:center;justify-content:space-between;gap:.4em;margin-top:.51em;
+  display:flex;align-items:center;justify-content:space-between;gap:.4em;margin-top:.41em;
   font-size:1.1em
 }
 #help [data-route]{display:flex;gap:.44em}
-#help .remix{display:grid;gap:.1em;line-height:1;color:var(--accent)}
-#help .remix b{font:.8em/1 Heavy;color:white;text-transform:uppercase;transform:skewX(-8deg);white-space:nowrap}
 #help kbd{
   border:0;border-radius:.16em;background:#fcfaff;color:var(--ink);box-shadow:0 .13em #9492a8;
   font:.94em/1 Heavy;min-width:1.88em;height:1.66em;padding:0 .49em
@@ -494,7 +499,7 @@ h2,#loading strong{font:calc(5.3 * var(--u))/1 Anton;text-transform:uppercase;le
 #help .capK{background:var(--gold);box-shadow:0 .13em #c1840d}
 #help .routes p{
   display:flex;gap:.45em;align-items:center;justify-content:center;
-  color:#efeefc;margin:1.04em -.3em 1.15em;padding:.53em 0;
+  color:#efeefc;margin:.61em -.3em;padding:.35em 0;
   background:linear-gradient(96deg,#191831,#282740,#191831);transform:skew(-6deg)
 }
 #help .routes p svg{color:var(--accent);width:.96em}
@@ -534,7 +539,7 @@ h2,#loading strong{font:calc(5.3 * var(--u))/1 Anton;text-transform:uppercase;le
   #help .routes p kbd{font-size:.85em;padding:0 .33em}
 }
 @media(max-aspect-ratio: 9/10){
-  #help{--size:min(3.28vw,1.54vh);padding-top:3vh}
+  #help{--size:min(3.28vw,1.44vh);padding-top:3vh}
   #help>h2{font-size:2.18em}
   #help>.back{top:3.5%;left:3.8%}
   #help .manual{width:min(94vw,32em);grid-template-columns:100%}
@@ -549,7 +554,7 @@ h2,#loading strong{font:calc(5.3 * var(--u))/1 Anton;text-transform:uppercase;le
   #help .moveList nav button{padding-block:.91em}
 }
 @media(min-aspect-ratio:3/2) and (max-height:500px){
-  #help{--size:min(1.79vw,2.84vh);padding-top:2vh}
+  #help{--size:min(1.72vw,2.58vh);padding-top:2vh}
   #help .manual{width:min(90vw,64em)}
   #help>h2{font-size:2.08em;margin-bottom:.57em}
   #help .moveList header{height:4.42em}
@@ -558,7 +563,6 @@ h2,#loading strong{font:calc(5.3 * var(--u))/1 Anton;text-transform:uppercase;le
   #help .moveList nav button{font-size:.91em;padding-block:.6em}
   #help .routes{padding-block:.89em}
   #help .routes h4{margin-bottom:.45em}
-  #help .routes p{margin-block:.83em}
   #help .reference{padding-block:1.1em}
   #help .bindings{margin-block:.83em;row-gap:.59em}
   #help .supers{margin-block:.79em}
@@ -567,9 +571,10 @@ h2,#loading strong{font:calc(5.3 * var(--u))/1 Anton;text-transform:uppercase;le
 /* Keep all three strings visible together in the extended move list. */
 #help:has(#extensionCancel:not([hidden])){font-size:calc(.925 * var(--size))}
 #help .routes:has(.extension:not([hidden])){padding-block:.8em;font-size:.92em}
-#help .routes:has(.extension:not([hidden])) div{margin-top:.45em}
+#help .routes:has(.extension:not([hidden])) div{margin-top:.38em}
 #help .routes:has(.extension:not([hidden])) h4{margin-bottom:.42em}
-#help .routes:has(.extension:not([hidden])) p{margin-block:.8em}
+#help .routes:has(.extension:not([hidden])) p{margin-block:.58em;padding-block:.32em}
+#help .routes:has(.extension:not([hidden])) footer{margin-top:.7em}
 #help .extension h4{margin-top:.68em;gap:.45em}
 #help .extension h4 small{order:0;color:white;margin-left:auto;letter-spacing:.01em;text-transform:none;font-size:.93em}
 #help .extension h4:after{display:none}
@@ -719,7 +724,7 @@ h2,#loading strong{font:calc(5.3 * var(--u))/1 Anton;text-transform:uppercase;le
  #stage.pad #drill i{padding:.18em}
 }
 @media(orientation:landscape) and (max-height:375px){
- #stage.pad #help{--size:min(1.72vw,2.82vh)}
+ #stage.pad #help{--size:min(1.72vw,2.58vh)}
 }
 #stage.pad kbd.system svg{width:1.12em;height:1.12em;color:inherit;margin-right:.28em}
 @media(max-aspect-ratio:9/10){
@@ -743,7 +748,12 @@ h2,#loading strong{font:calc(5.3 * var(--u))/1 Anton;text-transform:uppercase;le
  content:'';display:inline-block;vertical-align:.04em;margin-left:.27em;width:.31em;height:.31em;
  border-top:.15em solid var(--accent);border-right:.15em solid var(--accent);transform:rotate(45deg)
 }
-#drill .drillPart i.upNext{outline:.11em solid white;outline-offset:.08em}
+#drill .drillPart i.upNext{position:relative;outline:.11em solid white;outline-offset:.08em}
+#drill i.upNext.timed:after{
+ content:'';position:absolute;inset:auto -.18em -.43em;height:max(3px,.25em);pointer-events:none;
+ background:linear-gradient(90deg,#41f9ec var(--window),#303152 var(--window));
+ box-shadow:0 0 0 max(1px,.06em) #080713
+}
 #drill.complete .drillPart{border-bottom-color:#54f9af}
 @media(pointer:coarse),(max-width:780px){
  #stage:not(.pad) #drill.dual .drillPart{padding-inline:.49em;gap:.2em}
@@ -792,21 +802,26 @@ h2,#loading strong{font:calc(5.3 * var(--u))/1 Anton;text-transform:uppercase;le
 /* Stack the ground and two air phases on phones. On wide screens the
    stack fits between the stick and attacks, away from the two fighters. */
 #drill.extended{grid-template-areas:'floor chase next' 'sky reup next' 'finish finish next'}
-#drill.extended .floor{grid-area:floor}
-#drill.extended .sky{grid-area:sky}
-#drill.extended .chase{grid-area:chase}
+#drill.dual .floor{grid-area:floor}
+#drill.dual .sky{grid-area:sky}
+#drill.dual .chase{grid-area:chase}
 #drill.extended .reup{grid-area:reup}
 #drill.extended .finish{grid-area:finish}
-#drill.extended .drillNext{grid-area:next}
+#drill.dual .drillNext{grid-area:next}
 @media(min-aspect-ratio:3/2) and (pointer:coarse),(min-aspect-ratio:3/2) and (max-width:780px){
- #stage:not(.pad) #drill.extended{
-   display:grid;left:40.15%;top:auto;bottom:max(3%,env(safe-area-inset-bottom));z-index:1;
+ #stage:not(.pad) #drill:is(.dual,.solo){
+   left:40.15%;top:auto;bottom:max(3%,env(safe-area-inset-bottom));z-index:1;
    font-size:clamp(.89vw,calc(1.98vw - 1.73vh),1.28vw)
  }
+ #stage:not(.pad) #drill.dual{display:grid}
+ #stage:not(.pad) #drill.dual:not(.extended){grid-template-areas:'floor chase next' 'sky chase next'}
+ #stage:not(.pad) #drill.dual:not(.extended) .chase{flex-direction:column;justify-content:center}
+ #stage:not(.pad) #drill.dual:not(.extended) .chase b{margin:0 0 .3em}
+ #stage:not(.pad) #drill.dual .chase b:after{display:none}
+ #stage:not(.pad) #drill.dual .drillPart:not(.chase,.reup) b{flex:1;text-align:left}
  #stage:not(.pad) #drill.extended .drillPart{display:flex}
  #stage:not(.pad) #drill.extended .drillPart b{min-width:3.8em}
- #stage:not(.pad) #drill.extended .drillNext{flex-direction:column;justify-content:center}
- #stage:not(.pad) #drill.extended .finish b{flex:1;text-align:left}
+ #stage:not(.pad) #drill.dual .drillNext{flex-direction:column;justify-content:center}
 }
 @media(orientation:portrait){
  #drill.extended .drillPart:is(.chase,.reup) b{min-width:0;margin:0 .25em 0 0}
