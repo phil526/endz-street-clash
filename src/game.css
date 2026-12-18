@@ -564,6 +564,20 @@ h2,#loading strong{font:calc(5.3 * var(--u))/1 Anton;text-transform:uppercase;le
   #help .supers{margin-block:.79em}
 }
 
+/* Keep all three strings visible together in the extended move list. */
+#help:has(#extensionCancel:not([hidden])){font-size:calc(.925 * var(--size))}
+#help .routes:has(.extension:not([hidden])){padding-block:.8em;font-size:.92em}
+#help .routes:has(.extension:not([hidden])) div{margin-top:.45em}
+#help .routes:has(.extension:not([hidden])) h4{margin-bottom:.42em}
+#help .routes:has(.extension:not([hidden])) p{margin-block:.8em}
+#help .extension h4{margin-top:.68em;gap:.45em}
+#help .extension h4 small{order:0;color:white;margin-left:auto;letter-spacing:.01em;text-transform:none;font-size:.93em}
+#help .extension h4:after{display:none}
+#help .extension h4 kbd{font-size:.8em}
+#help #extensionCancel{margin-bottom:.73em}
+#help #extensionCancel b{font-family:Heavy;color:var(--gold)}
+#help #extensionCancel kbd{font-size:.86em}
+
 /* Move list, on-hit signature names and live training prompts. */
 #choose .moves{left:calc(3% + 6.35em);width:7.3em;color:var(--gold);border-color:var(--gold)}
 #choose .moves:hover,#choose .moves:focus-visible{color:var(--ink);background:var(--gold)}
@@ -749,6 +763,49 @@ h2,#loading strong{font:calc(5.3 * var(--u))/1 Anton;text-transform:uppercase;le
  #drill.dual .drillPart i:not(.finisher){margin-left:0}
  #stage.pad #drill.dual{font-size:min(2.83vw,2.43vh)}
  #stage.pad #drill.dual i{font-size:.94em}
+}
+/* Keep the entire 18-hit sequence in place as each hit connects. */
+@media(orientation:landscape){
+ #drill.extended .drillPart{
+   display:grid;grid-template-columns:repeat(6,max-content);grid-template-rows:auto auto;row-gap:.43em;flex:none
+ }
+ #drill.extended .sky{grid-template-columns:repeat(5,max-content)}
+ #drill.extended :is(.chase,.reup){grid-template-columns:max-content}
+ #drill.extended .drillPart b{grid-column:1/-1;margin:0}
+ #drill.extended .chase b:after{display:none}
+ #stage:not(.pad) #drill.extended{font-size:min(1.25vw,2.6vh)}
+}
+@media(orientation:landscape) and (pointer:coarse),(orientation:landscape) and (max-width:780px){
+ /* Reserve the left edge for the hit counter and the right for Pause. */
+ #stage:not(.pad) #drill.extended{
+   top:calc(var(--top) + 8.8 * var(--unit));left:54.3%;font-size:min(1.13vw,2.4vh)
+ }
+ #stage:not(.pad) #drill.extended i{min-width:2.9em}
+ #stage:not(.pad) #drill.extended .drillPart{padding-inline:.4em}
+}
+/* Stack the ground and two air phases on phones. On wide screens the
+   stack fits between the stick and attacks, away from the two fighters. */
+#drill.extended{grid-template-areas:'floor chase next' 'sky reup next' 'finish finish next'}
+#drill.extended .floor{grid-area:floor}
+#drill.extended .sky{grid-area:sky}
+#drill.extended .chase{grid-area:chase}
+#drill.extended .reup{grid-area:reup}
+#drill.extended .finish{grid-area:finish}
+#drill.extended .drillNext{grid-area:next}
+@media(min-aspect-ratio:3/2) and (pointer:coarse),(min-aspect-ratio:3/2) and (max-width:780px){
+ #stage:not(.pad) #drill.extended{
+   display:grid;left:40.15%;top:auto;bottom:max(3%,env(safe-area-inset-bottom));z-index:1;
+   font-size:clamp(.89vw,calc(1.98vw - 1.73vh),1.28vw)
+ }
+ #stage:not(.pad) #drill.extended .drillPart{display:flex}
+ #stage:not(.pad) #drill.extended .drillPart b{min-width:3.8em}
+ #stage:not(.pad) #drill.extended .drillNext{flex-direction:column;justify-content:center}
+ #stage:not(.pad) #drill.extended .finish b{flex:1;text-align:left}
+}
+@media(orientation:portrait){
+ #drill.extended .drillPart:is(.chase,.reup) b{min-width:0;margin:0 .25em 0 0}
+ #drill.extended .chase{flex-direction:row}
+ #drill.extended .finish b{flex:1;text-align:left}
 }
 @media(max-width:290px),(max-height:280px){
  #stage[data-state=help] #utility{font-size:11px}

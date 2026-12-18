@@ -86,7 +86,7 @@ export function createAfterimages(scene,low){
     if(g.super||g.finisher)return
     for(let i=0;i<rigs.length;i++){
       const rig=rigs[i],f=g.pair[i],now=g.time
-      const moving=actions.has(f.act)
+      const moving=actions.has(f.act)||f.attack?.reup&&f.connected===true
       if(!moving&&!cache.has(rig))continue
       const state=cache.get(rig)||setup(rig,f),{pool,joints}=state
       if(state.f!==f){state.previous=-10;state.f=f}

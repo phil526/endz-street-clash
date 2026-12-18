@@ -8,7 +8,7 @@ A single-player 3D anime fighter set across four London districts. Pick **Street
 
 Download [the standalone game](dist/index.html) using GitHub’s **Download raw file** button, then open it in a recent browser with WebGL 2 and hardware acceleration enabled. The game, gallery, soundtrack, sound effects and demo work offline. In the hosted version, Art Gallery also offers downloads of the complete game, source and original posters. Sound starts on the first interaction. The game includes flashing effects and rapid camera changes.
 
-Select **Watch Demo** or press **V** on the title screen. Your fighter switches sides after the second hit and finishes a 12-hit combo with an air slam. The rival answers with a rush and powered ground combo. The demo closes with a lift and signature Super K.O. above Brixton. To change the matchup, pick both fighters in Fighter Select, go back to the title screen and start the demo again.
+Select **Watch Demo** or press **V** on the title screen. Your fighter switches sides after hit two and ends the opening combo with an air slam. Blade Brown uses his 18-hit Double Up route. The other fighters use 12-hit routes. The rival answers with a rush and powered ground combo. The demo closes with a lift and signature Super K.O. above Brixton. To change the matchup, pick both fighters in Fighter Select, go back to the title screen and start the demo again.
 
 In Fight and Training, choose a portrait for the highlighted side. Select the large left or right panel to change that side again. Use left and right to cycle fighters, up and down to change sides and Enter to open Stage Select. Move with the arrow keys or D-pad, then press Enter or Xbox **A** to play. You can also tap a venue and the yellow start button. On phones, landscape gives the fight and touch controls more room.
 
@@ -99,7 +99,7 @@ Choose **Controls** from the main menu or **Controls & combos** while paused. Se
 | Pale health | You lost health while guarding. Land clean punches or kicks to recover up to half the base damage of each hit, rounded up. |
 | Encore | At 25 HP or below, the red cue unlocks one enhanced **O** per round. The move uses whatever energy you have, even at zero. An unguarded Encore deals 5 extra damage. Blocking it still uses up the chance. |
 
-In **Training**, press **C** four times or tap the drill strip four times to practise the sidestep. Watch for **Step now!**, then dodge and punch. The rival repeats the attack until you switch drills. Press **C** once more to try Encore with 25 HP and an empty bar. In drill 7, tap Guard just before contact. In drill 8, let the rival land two hits, then hold Guard and tap Dash. Drill 9 teaches the Rush dodge and counter. In drill 10, time a Punch with the end of the countdown to clash. These drills reset automatically.
+In **Training**, press **C**, press Xbox **View** or tap the drill strip to cycle through drills. Sidestep comes after the four basic combo drills. Blade Brown starts with two extra Double Up drills. Watch for **Step now!**, then dodge and punch. The rival repeats the attack until you switch drills. Press **C** once more to try Encore with 25 HP and an empty bar. In Parry, tap Guard just before contact. For Combo Break, let the rival land two hits, then hold Guard and tap Dash. The last two drills teach the Rush dodge and counter, then a clash. Time your punch with the end of the countdown. These drills reset automatically.
 
 ## Specials and victory poses
 
@@ -142,10 +142,30 @@ For a **12-hit combo**, land five ground hits, launch, chase, land five air hits
 | D Double E | **J K J K J** | Call Back · **J J K J K** | **K J J J K** |
 | Giggs | **J J K J J** | Low End · **J K J J J** | **J J J J K** |
 | Big Narstie | **K J J K K** | Bassline · **J K K K J** | **K K J K K** |
-| Blade Brown | **K K J J K** | Triple Stack · **K J K K J** | **K K K J K** |
+| Blade Brown | **J J J K K** | Triple Stack · **K K J J J** | **K J K J J** |
 | Dizzee Rascal | **J J J K J** | Off Air · **J K K J K** | **J K J K K** |
 | Jay | **J K K J J** | Breakneck · **J J K K J** | **K J J K J** |
 | Ren | **K J K J K** | Needle Drop · **K K J K J** | **J K J J K** |
+
+### Blade Brown · Double Up
+
+[Practise with Blade Brown](https://www.trocaderoarcade.com/endz-street-clash/?training=blade-brown). Choose a stage, dash into range and follow the first drill. For a demonstration, choose Blade as player one, return to the title screen and press **Watch Demo**.
+
+**Cut Through** starts with a jab, a straight and a shovel hook. Clip the leg, then bring the next kick up high. **Triple Stack** reverses the rhythm with a low sweep, a turning kick and three punches. After five hits, Punch launches on either route. Kick ends Cut Through with a shoulder charge and Triple Stack with a spinning heel.
+
+| Sequence | Xbox | Keyboard | Touch |
+| --- | --- | --- | --- |
+| Cut Through into uppercut | X X X Y Y X | J J J K K J | Punch ×3, Kick ×2, Punch |
+| Chase | A | Space | Jump |
+| Red Line in the air | Y X Y X X | K J K J J | Kick, Punch, Kick, Punch ×2 |
+| Re-up on hit 12 | A | Space | Jump |
+| Second air string | X Y X X Y | J K J J K | Punch, Kick, Punch ×2, Kick |
+| Hammer slam or flying side kick on hit 18 | X or Y | J or K | Punch or Kick |
+| Paper Storm for 23 hits | RT | O | Storm |
+
+- At **11 hits**, Punch or Kick finishes Red Line with a dive or a knockback. Tap Jump instead to land Re-up. The rising kick has to connect with the same rival, and you can use it only once per chase.
+- At **17 hits**, choose a physical finisher or cancel into **Paper Storm**. The super replaces the last button, spends full power or Encore and adds six hits if unguarded. A defender can still break the juggle or guard the super.
+- The first two drills teach the 18-hit slam and flying side kick. A green strip means every hit connected. The regular 12-hit air drills follow.
 
 **Giggs's ad-libs** play on the last hit of a clean combo for either the player or the CPU. In Training, dash into range and land **J J K J J → K** for Peckham Pressure. For the 12-hit High Rise combo, land **J J K J J → J**, press **Space** to chase, then land **J J J J K → J** in the air. The launcher saves the line for the air finisher unless it knocks the opponent out. Blocked hits, misses and multi-hit specials stay silent on the vocal track.
 
@@ -173,7 +193,7 @@ Open `dist/index.html`. The build embeds all runtime resources. No game server i
 - Combat, CPU behaviour and attack timing live in `src/battle.js`, `src/counterplay.js` and `src/beats.js`. Edit the strings, attack variants, damage and timings in `src/combos.js`. The move list in `src/guide.js`, Training prompts in `src/practice.js` and demonstration in `src/demo.js` all use the same strings.
 - The Street Run simulation extends the duel mechanics in `src/run.js`. Its camera, group effects and HUD live in `src/run_view.js`, `src/run_fx.js` and `src/run_hud.js`. Tour encounters are in `src/tour.js`. Run `npm test` to check the duel, Street Run, Tour and counterplay suites.
 - The five artist models have individual skull profiles, facial features and painted expressions in `src/likeness.js`. `src/wardrobe.js` builds the clothing and accessories for Giggs, Big Narstie, Blade Brown and Dizzee Rascal. D Double E’s fade, glasses, outfit and vocal rig are in `src/double_e.js`.
-- Character geometry lives in `src/fighters.js`, `src/fighter_crew.js`, `src/fighter_detail.js` and `src/double_e.js`. Poses, shading and secondary motion are in `src/motion.js` and `src/fighter_ink.js`. Combo choreography is in `src/combo_motion.js`. Throws use `src/grapple.js` and `src/grab_pose.js`. Fighter-specific rhythm, arc and step calculations live in `src/flow.js`.
+- Character geometry lives in `src/fighters.js`, `src/fighter_crew.js`, `src/fighter_detail.js` and `src/double_e.js`. Poses, shading and secondary motion are in `src/motion.js` and `src/fighter_ink.js`. Combo choreography is in `src/combo_motion.js` and `src/blade_motion.js`. Run `node blade.test.mjs` for Re-up, Double Up and the Paper Storm cancel. Throws use `src/grapple.js` and `src/grab_pose.js`. Fighter-specific rhythm, arc and step calculations live in `src/flow.js`.
 - `src/moves.js` defines the 21 specials and their contact times. `src/travel.js` positions both fighters and `src/stage_pose.js` animates the attacks and victory gestures.
 - `src/arena.js` connects the scene to the camera, lighting and post-processing in `src/camera.js`, `src/shadow.js` and `src/film.js`.
 - `src/footwork.js` adds evasions and stance changes. `src/impact_fx.js` renders the contact sparks, `src/boundary.js` draws the reactive street barriers and `src/ringside.js` handles round introductions and combat feedback.

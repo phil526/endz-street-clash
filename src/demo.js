@@ -3,13 +3,14 @@ import {styles,buttonFor} from './combos.js'
 import {DOUBLE_E} from './battle.js'
 // A playable-engine showcase using the same moves and input buffer as Training.
 // Times are measured in seconds. The simulation runs at a fixed step for replays.
-const taps=(t,keys)=>Array.from(keys,(letter,i)=>[t+.29*i,buttonFor(letter)])
+const taps=(t,keys)=>Array.from(keys,(letter,i)=>[t+.29*i,letter===' '?'jump':buttonFor(letter)])
 export function replay(game,input){
  const player=styles[game.id],cpu=styles[game.rival]
  const open=1.75,turn=open+.58
  const jump=open+player.launch.length*.29+.285
  // Leave room to land after the chase and to recover from the rival's heavy.
- const rushAt=jump+.34+player.air.length*.29+1.15
+ const juggle=player.extension?player.reup.keys+player.extension:player.air
+ const rushAt=jump+.34+juggle.length*.29+1.15
  const counter=rushAt+4.14,lift=counter+cpu.ground.length*.29+1.65
  const follow=lift+4.54,setup=player.air.slice(0,-1),last=follow+.3+setup.length*.29
  // Allow the extra syllables before Sonic Shout's final impact.
@@ -17,7 +18,7 @@ export function replay(game,input){
  const rival={buttons:new Set(),axis:new Vector3(),guard:false}
  const sequence=[
    [1.4,'dash'],...taps(open,player.launch.slice(0,2)),[turn,'switch'],
-   ...taps(turn+.29,player.launch.slice(2)),[jump,'jump'],...taps(jump+.22,player.air),
+   ...taps(turn+.29,player.launch.slice(2)),[jump,'jump'],...taps(jump+.22,juggle),
    ...[[rushAt,'rush'],[counter-.45,'dash'],...taps(counter,cpu.ground)].map(pair=>[...pair,rival]),
    [lift,'fall'],[follow,'dash'],...taps(follow+.3,setup),[last,'crossfire']
  ]

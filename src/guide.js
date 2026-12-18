@@ -43,6 +43,9 @@ export function showGuide(id){
   ground.textContent=style.name
   air.textContent=style.airName
   panel.querySelector('.remix b').textContent=style.remixName
+  panel.querySelector('.extension').hidden=!style.extension
+  document.getElementById('extensionCancel').hidden=!style.extension
+  panel.querySelector('.extension h4 span').textContent=style.extensionName||''
   panel.style.setProperty('--accent',style.color)
   panel.querySelector('h3').textContent=names[id]
   panel.querySelector('header b').textContent=kits[id].pose
@@ -58,6 +61,7 @@ export function showGuide(id){
   for(const row of panel.querySelectorAll('[data-route]')){
     const keys=style[row.dataset.route]
     row.replaceChildren()
+    if(!keys)continue
     for(const key of keys){
       const cap=document.createElement('kbd')
       const button=key==='J'?'X':'Y'

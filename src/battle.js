@@ -46,7 +46,7 @@ function fighter(id,side){
  return {id,p:V(side*1.93,0,0),v:V(),facing:V(-side,0,0),hp:100,power:100,combo:0,chain:'',chainAir:false,chainLeft:0,comboLeft:0,route:'',labelLeft:0,
  act:'idle',phase:0,actionTime:0,timer:0,moveTime:0,attack:null,connected:false,flash:0,invul:0,dashCD:0,step:0,
  queue:[],aiRoute:'',aiTime:.55,aiGuard:0,intent:0,approach:null,scoutCD:0,lock:null,superCD:8,airAttacks:0,breakTime:0,
- rail:0,launch:0,hover:0,falling:false,drift:0,follow:0,wall:false,chased:false,
+ rail:0,launch:0,hover:0,falling:false,drift:0,follow:0,wall:false,chased:false,extended:false,chaseTarget:null,
  recoverable:0,encoreUsed:false,stepSide:0,evasion:0,wallLock:0,wallSource:null,exposed:0,
  parryCD:0,parry:0,heldGuard:false,branch:0,flight:false,chainStep:false,path:null,reaction:null}
 }
@@ -77,7 +77,7 @@ function commands(f,input,dt){
    const jump=f.queue.some(cmd=>cmd.key==='jump')
    const chase=jump||f.act==='pursue'||f.hover>0
    // Allow a buffered sixth hit, chase and air string at a rapid cadence.
-   if(f.queue.length>=(jump?setupHits+4:chase?setupHits+1:setupHits+1))continue
+   if(f.queue.length>=setupHits+(jump?4:1))continue
    const lifetime=chase ? .76 : f.attack||f.chainStep ? .53 : .26
    const axis=(input.buttons.axes?.[index]||(key==='dash'&&input.dashAxis)||input.frozenAxis||input.axis).clone()
    f.queue.push({key,axis,ttl:lifetime+f.queue.length*.39})
@@ -87,7 +87,16 @@ function commands(f,input,dt){
 }
 function resetAir(f){
  f.lift=f.hover=f.launch=f.follow=f.drift=0
- f.flight=f.falling=f.wall=f.chased=false;f.wallSource=null
+ f.flight=f.falling=f.wall=f.chased=f.extended=false;f.wallSource=f.chaseTarget=null
+}
+// A jump cancel belongs to this pursuit and this opponent. A loose jump,
+// a new target in Street Run, or a broken chain cannot earn a second lift.
+function fifthInAir(a,b){
+ return b&&a.chased&&a.chaseTarget===b&&a.hover>0&&a.p.y>0&&b.p.y>0&&b.hp>0&&
+   a.chainAir&&a.chain.length===setupHits&&a.airAttacks===setupHits
+}
+export function canReup(a,b){
+ return !!styles[a.id].reup&&!a.extended&&fifthInAir(a,b)
 }
 export class Battle {
  constructor(sound,onEnd){
@@ -187,7 +196,8 @@ export class Battle {
    if(f.follow>0&&f.actionTime>.29&&level>0&&!f.queue.length){
      i.buttons.add('jump');f.aiTime=.41;f.intent=1
    }else if(f.chain&&f.aiRoute&&!f.queue.length&&f.aiTime<=0){
-     i.buttons.add(buttonFor(f.aiRoute[f.chain.length]))
+     const extend=canReup(f,other)&&Math.random()<[0,.36,.76][level]
+     i.buttons.add(extend?'jump':buttonFor(f.aiRoute[f.chain.length]))
      f.aiTime=.38
    }else if(f.aiTime<=0&&!f.queue.length){
      const r=Math.random()
@@ -215,7 +225,8 @@ export class Battle {
          if(r<[.65,.83,.93][level]||f.hover){
            if(f.hover||r<[.32,.64,.83][level]){
              const toss=Math.random()
-             if(f.p.y)f.aiRoute=toss<.69?style.air:style.alt
+             if(f.extended)f.aiRoute=toss<.69?style.extension:style.extensionAlt
+             else if(f.p.y)f.aiRoute=toss<.69?style.air:style.alt
              else if(toss<[0,.56,.73][level])f.aiRoute=toss<.2?style.remixLaunch:style.launch
              else f.aiRoute=toss>.83?style.remix:style.ground
              i.buttons.add(buttonFor(f.aiRoute[0]))
@@ -282,7 +293,7 @@ export class Battle {
    if(f.p.y<=0){
      if(f.falling&&f.v.y<-2)this.crash(f,false)
      else if(f.v.y<-4){this.burst('dust',f.p,'#fff3d3',.78);this.sound.play('land')}
-     f.p.y=f.v.y=f.lift=0;f.airAttacks=0;f.hover=0;f.chased=f.flight=false
+     f.p.y=f.v.y=f.lift=0;f.airAttacks=0;f.hover=0;f.chased=f.flight=f.extended=false;f.chaseTarget=null
    }
    if(f.falling&&!f.wall&&(Math.abs(f.p.x)>18||Math.abs(f.p.z)>4.8)){
      bound(f);this.crash(f,true)
@@ -291,7 +302,7 @@ export class Battle {
    f.drift=Math.max(0,f.drift-dt);f.v.x*=drag;f.v.z*=drag;bound(f)
  }
  pursue(f,b){
-   f.follow=0;clearChain(f);f.chased=true;f.airAttacks=0;f.invul=.26
+   f.follow=0;clearChain(f);f.chased=true;f.chaseTarget=b;f.extended=false;f.airAttacks=0;f.invul=.26
    f.takeoff=f.p.clone();f.v.set(0,0,0)
    action(f,'pursue',.204);this.sound.play('dash')
    this.burst('dust',f.p,'#ffebc1',1.2)
@@ -369,9 +380,11 @@ export class Battle {
    const key=f.queue[0]?.key,queuedAxis=f.queue[0]?.axis
    const direction=queuedAxis?.lengthSq()>.09?queuedAxis:axis
    const normal=key==='light'||key==='heavy'
+   const reup=key==='jump'&&canReup(f,b)
    const linked=(f.chain.length===2||f.chain.length===4)&&!f.p.y&&!f.chainStep
    const cancel=f.attack&&f.connected===true&&(
      f.attack.link&&(f.phase>=linkAt(f)||key==='dash'&&linked&&f.phase>=f.attack.contact+.045)||
+     f.attack.reup&&normal&&f.phase>=.69||
      f.attack.finisher==='launch'&&key==='jump'&&f.phase>=f.attack.contact+.065||
      b.act==='splat'&&(key==='dash'||key==='light'&&b.wallBounce))||
      normal&&(f.act==='sidestep'&&f.phase>.62||f.act==='crossstep'&&f.phase>.85||
@@ -420,7 +433,7 @@ export class Battle {
          f.dashCD=.56;f.invul=.135;action(f,'dash',.21+f.travel*(f.longDash?.044:.013))
          this.sound.play('dash');this.burst('dash',f.p.clone().setY(f.p.y+.83),styles[f.id].color)
        }
-     }else if((key==='light'||key==='heavy')&&(!f.p.y||f.airAttacks<styles[f.id].air.length)){
+     }else if(reup||normal&&(!f.p.y||f.airAttacks<styles[f.id].air.length)){
        if(f.p.y){
          f.airAttacks++
          if(f.hover>0)f.hover=Math.max(f.hover,.54)
@@ -429,7 +442,8 @@ export class Battle {
        if(f.act==='crossstep'||f.act==='sidestep'||f.act==='parry')f.facing.copy(dirTo(f,b))
        // Only an earned heavy wall splat can convert directly into a relaunch.
        const relaunch=key==='light'&&b.act==='splat'&&b.wallBounce&&!f.p.y
-       const attack=relaunch?{...styles[f.id].book.floor[styles[f.id].launch],dmg:4,relaunch:true}:nextStrike(f,key)
+       const style=styles[f.id]
+       const attack=reup?style.reup:relaunch?{...style.book.floor[style.launch],dmg:4,relaunch:true}:nextStrike(f,key)
        const lean=lateral(f).dot(direction)
        f.branch=attack.finisher&&Math.abs(lean)>.5?Math.sign(lean):0
        f.parry=0;f.chainStep=false
@@ -553,7 +567,7 @@ export class Battle {
  }
  strike(a,b,data,guard,superHit=false){
    if(!guard&&!superHit)data=venueHit(this,a,b,data)
-   const big=superHit||data.push>=3,charged=a.rail>0&&!superHit
+   const charged=a.rail>0&&!superHit
    const line=hitDirection(a,data)
    const pose=data.variant||data.act
    const punish=b.exposed>0||b.attack&&b.connected!==true&&(b.connected==='blocked'||b.phase>=b.attack.contact)
@@ -566,6 +580,9 @@ export class Battle {
    const decisive=lethal&&(showMatch||(!this.training&&this.wins[this.pair.indexOf(a)]===1))
    const before=b.hp
    b.hp=Math.max(this.training&&!showMatch?1:0,b.hp-dmg)
+   // A lethal rising kick ends the juggle immediately, including when the
+   // victim is a Street Run foe who is about to drop out of the target list.
+   const big=superHit||data.push>=3||!!(data.reup&&!b.hp)
    if(guard)b.recoverable+=before-b.hp
    else if(!superHit&&a.recoverable>0){
      const heal=Math.min(100-a.hp,a.recoverable,Math.ceil(data.dmg*.5))
@@ -582,7 +599,7 @@ export class Battle {
      b.parry=0;b.wallBounce=false
      b.exposed=b.evasion=0
      action(b,accent==='counter'?'counter':big?'tumble':'hit',data.stun+(accent ? .14 : 0));breakString(b)
-     b.follow=0;b.labelLeft=0;b.route='';b.chased=false
+     b.follow=0;b.labelLeft=0;b.route='';b.chased=b.extended=false;b.chaseTarget=null
      if(data.broken)breakString(a)
      a.combo+=data.count||1;a.comboLeft=1.15
      if(data.link){
@@ -594,7 +611,7 @@ export class Battle {
        }
      }else clearChain(a)
      if(data.finisher){
-       a.route=data.finisher;a.labelLeft=1.08
+       a.route=data.finisher;a.labelLeft=1.08;a.extendedFinish=a.extended
        this.sound.play('combo',data.finisher,a.id)
        rewardFinisher(this,a,b,data)
      }
@@ -602,7 +619,20 @@ export class Battle {
        b.aiGuard=data.stun+.65;b.aiTime=data.stun+.55
      }
      if(big)resetAir(b)
-     if(data.finisher==='launch'){
+     if(data.reup&&a.chaseTarget===b&&b.hp>0){
+       // Jump is an actual rising kick. Only contact refreshes the six air
+       // attacks. The victim can still spend meter to break the second set.
+       a.extended=true;a.airAttacks=0;a.comboLeft=1.38
+       a.route='reup';a.labelLeft=1.22
+       a.hover=b.hover=.98;a.flight=b.flight=true
+       b.launch=0;b.falling=false
+       a.v.y=6.35;b.v.y=6.62
+       a.v.addScaledVector(line,1.54)
+       this.focus={hero:a,age:0,type:'up'}
+       this.accent('reup',a)
+       this.sound.play('reup',undefined,a.id)
+       if(!this.training&&a===this.pair[1])a.aiTime=.17
+     }else if(data.finisher==='launch'){
        b.v.y=styles[a.id].speed;b.launch=1;a.follow=1.21;a.comboLeft=1.98
        b.drift=.36;b.wall=true
        if(data.relaunch)b.wallLock=2.25
@@ -641,10 +671,11 @@ export class Battle {
        this.sound.play('giggs',data.finisher)
      }
    }
+   if(data.reup&&!guard){this.stop=.082;this.shake=.089}
    const tint=guard?'#54ebff':accent==='counter'?'#ff3c37':accent==='punish'?'#ffaa25':charged?'#ffcd0d':styles[a.id].color
    const point=b.p.clone().add(V(0,guard||superHit?1.26:b.reaction.height,0)).addScaledVector(line,-.22)
-   const origin=superHit?null:{a,b,pose,link:!!data.link,big,combo:a.combo}
-   this.burst(guard?'guard':accent||'hit',point,tint,superHit?1.6:accent?1.24:big?1.32:.87,accent ? .39 : .32,line,origin)
+   const origin=superHit?null:{a,b,pose,link:!!data.link,reup:!!data.reup&&!guard,big,combo:a.combo}
+   this.burst(guard?'guard':accent||'hit',point,tint,superHit?1.6:accent?1.24:big||data.reup?1.32:.87,accent ? .39 : .32,line,origin)
    if(decisive){
      const type=superHit?this.super.type:'normal'
      this.finisher=closingHit(a,b,type,point)
@@ -666,12 +697,15 @@ export class Battle {
    if(!move)return
    if(!dir.lengthSq())dir.copy(a.facing)
    a.facing.copy(dir);b.facing.copy(dir).negate()
+   // The meter finish replaces the last button of Double Up. Carry only
+   // confirmed hits, and discard them if the defender blocks the super.
+   const carryHits=type==='crossfire'&&a.extended&&fifthInAir(a,b)?a.combo:0
    a.flash=b.flash=0;a.combo=b.combo=0
    const guard=b.act==='block'
    const to=b.p.clone().addScaledVector(dir,a.id===0?-.79:a.id===3?-1.06:-1.15)
    const encore=(type==='crossfire'||type==='sonic')&&encoreReady(a)
    this.notice=null
-   this.super={type,move,encore,t:0,elapsed:0,f:a,target:b,a:a.p,b:b.p.clone(),dir,side:V(-dir.z,0,dir.x),
+   this.super={type,move,encore,carryHits,t:0,elapsed:0,f:a,target:b,a:a.p,b:b.p.clone(),dir,side:V(-dir.z,0,dir.x),
       color:move.color,from:a.p.clone(),to,guard,struck:false}
    if(type!=='rush')makeSpace(this.super)
    else if(!this.run&&!this.playback&&!a.p.y&&!b.p.y)this.super.line=rushLine(this.super)
@@ -755,7 +789,9 @@ export class Battle {
        s.struck=true
        this.sound.play('blast',type,a.id)
        const {dmg,push,hits,lift}=s.move
+       if(s.carryHits&&!s.guard)a.combo=s.carryHits
        this.strike(a,b,{dmg,push,stun:.76,count:hits},s.guard,true)
+       if(s.carryHits&&!s.guard){a.route='storm';a.labelLeft=1.2}
        this.damage(type,s.b,s.dir)
        if(type==='fall'&&!s.guard){
          b.falling=false;b.drift=0;b.v.set(0,0,0)

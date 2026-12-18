@@ -7,13 +7,15 @@ const drills={
  parry:{keys:'L',name:'Parry'},break:{keys:'B',name:'Combo break'},
  rush:{keys:'DJ',name:'Dodge Rush'},clash:{keys:'J',name:'Clash'}
 }
-const targets=['air','alt','ground','remix',...Object.keys(drills)]
+const standard=['air','alt','ground','remix',...Object.keys(drills)]
+const extended=['extension','extensionAlt',...standard]
 export function trainingGuide(el){
- let style,signature,index,caps,ground,air,mode
+ let style,signature,index,caps,ground,air,mode,targets,finish
  function show(){
    const target=targets[index]
    mode=drills[target]?target:null
-   air=target==='air'||target==='alt'?style[target]:''
+   finish=target==='extension'||target==='extensionAlt'?style[target]:''
+   air=finish?style.air.slice(0,setupHits):target==='air'||target==='alt'?style[target]:''
    ground=mode?drills[mode].keys:air?style.launch:style[target]
    const group=(name,keys,phase)=>{
      const items=Array.from(keys,(key,i)=>{
@@ -28,9 +30,13 @@ export function trainingGuide(el){
    }
    el.style.setProperty('--accent',style.color)
    el.classList.toggle('dual',!!air)
+   el.classList.toggle('extended',!!finish)
    const title=mode?drills[mode].name:air?'Launch':target==='remix'?style.remixName:'Heavy'
+   const airTitle=finish?'Air':target==='alt'?'Air heavy':'Air slam'
+   const endTitle=target==='extensionAlt'?'18-hit heavy':'18-hit slam'
    el.innerHTML=group(title,ground,'floor')+
-     (air?group('Chase',' ','chase')+group(target==='alt'?'Air heavy':'Air slam',air,'sky'):'')+
+     (air?group('Chase',' ','chase')+group(airTitle,air,'sky'):'')+
+     (finish?group('Re-up',' ','reup')+group(endTitle,finish,'finish'):'')+
      '<span class="drillNext"><strong>C</strong><kbd class="padKey system"><svg aria-hidden="true"><use href="#viewIcon"/></svg>View</kbd> '+(index+1)+'/'+targets.length+' <svg><use href="#chev"/></svg></span>'
    delete el.dataset.done;el.classList.remove('complete')
    caps=[...el.querySelectorAll('i')]
@@ -38,7 +44,9 @@ export function trainingGuide(el){
  function start(id){
    el.hidden=id===null
    if(el.hidden)return
-   style=styles[id];signature=kits[id].crossfire.short;index=0;show()
+   style=styles[id];signature=kits[id].crossfire.short
+   targets=style.extension?extended:standard
+   index=0;show()
  }
  function cycle(game){
    if(game.super||game.grab||game.lock)return
@@ -82,7 +90,18 @@ export function trainingGuide(el){
      const elTitle=el.querySelector('b')
      if(elTitle.textContent!==title)elTitle.textContent=title
    }else if(mode==='encore')count=f.encoreUsed?1:0
-   else if(f.route===target&&(!air||f.chased))count=caps.length
+   else if(finish&&f.chased){
+     // Chase is movement. The second Jump is an attack, so advance it
+     // only once the Re-up kick connects with the airborne rival.
+     const reup=ground.length+1+air.length
+     if(el.classList.contains('complete'))count=caps.length
+     else if(f.extended&&f.combo>=reup){
+       const end=target==='extensionAlt'?'alt':'air'
+       if(f.route===end&&f.combo>=reup+finish.length)count=caps.length
+       else if(f.attack?.reup)count=reup+1
+       else if(f.combo<reup+finish.length&&finish.startsWith(current))count=reup+1+current.length
+     }else if(f.combo>=ground.length&&f.combo<reup&&air.startsWith(current))count=ground.length+1+current.length
+   }else if(f.route===target&&(!air||f.chased&&!f.extended))count=caps.length
    // The combo name can fade before landing. Keep the completed air
    // string lit until the chase ends instead of dropping back to Jump.
    else if(air&&f.chased&&el.classList.contains('complete'))count=caps.length

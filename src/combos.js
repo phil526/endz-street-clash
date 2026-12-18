@@ -14,12 +14,11 @@ function hit(pose,length,dmg,push=1.12,stun=.39){
 const singles={J:hit('punch',.32,5,1.05,.29),K:hit('kick',.54,11,14,.65)}
 const broken={J:{...singles.J,broken:true},K:{...hit('kick',.54,4,1.25,.29),broken:true}}
 export const setupHits=5
-function style(color,name,airName,speed,drop,low,high,ends,remixName,alternate,heavy){
+function style(color,name,airName,speed,drop,low,high,ends,remixName,alternate,heavy,extra){
  const book={floor:{},sky:{}}
  // Derive the five inputs from the poses so the prompt always matches the
  // actual hand or foot. Shared openers have a single timing and damage value.
- function build(moves,airborne,remix=false){
-   const table=airborne?book.sky:book.floor
+ function build(moves,airborne,remix=false,table=airborne?book.sky:book.floor){
    let keys=''
    for(const move of moves){
      keys+=move.act==='kick'?'K':'J'
@@ -30,6 +29,7 @@ function style(color,name,airName,speed,drop,low,high,ends,remixName,alternate,h
      table[path]={...move,keys:path,airborne,remix,finisher}
      return path
    }
+   if(table===book.extension)return [finish('J','air',extra.slam),finish('K','alt',extra.away)]
    return [
      finish('J',airborne?'air':'launch',airborne?ends[2]:ends[0]),
      finish('K',airborne?'alt':remix?'remix':'ground',airborne?ends[3]:remix?heavy:ends[1])
@@ -38,7 +38,22 @@ function style(color,name,airName,speed,drop,low,high,ends,remixName,alternate,h
  const [launch,ground]=build(low,false)
  const [air,alt]=build(high,true)
  const [remixLaunch,remix]=build(alternate,false,true)
- return {color,name,airName,launch,ground,air,alt,remix,remixLaunch,remixName,book,speed,drop}
+ const result={color,name,airName,launch,ground,air,alt,remix,remixLaunch,remixName,book,speed,drop}
+ if(extra){
+   // The rising kick replaces either air finisher. Its own contact opens a
+   // fresh table, so ordinary jumps and missed inputs cannot start phase two.
+   result.reup={...extra.kick,keys:air.slice(0,setupHits)+' ',airborne:true,reup:true}
+   result.extensionName=extra.name
+   book.extension={}
+   const [slam,away]=build(extra.links,true,false,book.extension)
+   result.extension=slam;result.extensionAlt=away
+ }
+ return result
+}
+// Blade's timing and contact targets are shared by the pose, simulation
+// and hit reaction. Heights are relative to the defender's feet.
+function blade(name,pose,length,dmg,height,push=1.16,stun=.41){
+ return {...hit(pose,length,dmg,push,stun),blade:name,height}
 }
 export const styles=[
  // Jay · Switch Step, JKKJJ / JJKKJ, then KJJKJ in the air.
@@ -73,14 +88,24 @@ export const styles=[
     hit('axe',.595,13,6,.94),hit('hook',.553,11,24,.89)],
    'Bassline',[hit('punch',.32,5),hit('kick',.395,3),hit('flick',.36,2),hit('spin',.39,3),hit('body',.33,3)],
    hit('cross',.534,12,17,.75)),
- // Blade Brown · Cut Through, KKJJK / KJKKJ, then KKKJK.
- style('#ff4056','Cut Through','Red Line',10.8,-24,
-   [hit('flick',.35,5),hit('spin',.395,3),hit('body',.292,2),hit('punch',.28,2),hit('kick',.354,3)],
-   [hit('kick',.36,3),hit('flick',.329,2),hit('spin',.365,2),hit('punch',.29,2),hit('kick',.34,2)],
-   [hit('drive',.54,9,5.55,1.18),hit('axe',.58,11,17,.7),
-    hit('dive',.529,12,11,.89),hit('hammer',.5,10,20,.74)],
-   'Triple Stack',[hit('flick',.35,5),hit('body',.292,2),hit('kick',.354,3),hit('flick',.31,2),hit('punch',.28,3)],
-   hit('spin',.518,11,16,.7)),
+ // Blade Brown · Cut Through, JJJKK / KKJJJ. Red Line, KJKJJ.
+ // A second jump on the fifth air link opens Double Up, JKJJK.
+ style('#ff4056','Cut Through','Red Line',10.7,-25,
+   [blade('jab','punch',.27,4,1.54),blade('straight','cross',.292,3,1.51,1.33),
+    blade('shovel','body',.303,2,.99),blade('low','flick',.322,2,.73),blade('round','kick',.367,3,1.5,1.46)],
+   [blade('front','kick',.336,2,1.28),blade('airCross','cross',.284,2,1.54),
+    blade('scissor','spin',.383,3,1.46),blade('airRib','body',.273,1,1.03),blade('airHook','hook',.318,2,1.49)],
+   [blade('launch','drive',.51,9,1.36,6.55,1.21),blade('rush','hammer',.538,12,1.34,18.7,.74),
+    blade('spike','dive',.54,12,1.19,10.8,.9),blade('blow','hammer',.479,10,1.53,21,.76)],
+   'Triple Stack',[blade('sweep','flick',.335,5,.68),blade('wheel','spin',.378,3,1.57),
+    blade('rib','body',.295,2,1.03),blade('hook','hook',.316,2,1.53),blade('check','punch',.26,2,1.42)],
+   blade('heel','spin',.56,12,1.51,17.9,.72),{
+     name:'Double Up',
+     kick:blade('kickUp','rise',.475,3,1.41,2.36,.73),
+     links:[blade('jabUp','punch',.266,1,1.53),blade('snap','flick',.302,1,1.17),
+       blade('over','hook',.342,2,1.59),blade('piston','body',.28,1,.98),blade('twist','spin',.37,2,1.42)],
+     slam:blade('drop','hammer',.542,11,1.55,7.6,.97),away:blade('cannon','dive',.515,10,1.16,23,.86)
+   }),
  // Dizzee Rascal · Double Time, JJJKJ / JKKJK, then JKJKK.
  style('#c0fb2b','Double Time','Pirate Signal',11.2,-22,
    [hit('punch',.252,4),hit('hook',.275,2),hit('body',.248,2),hit('flick',.302,3),hit('cross',.26,3)],
@@ -100,7 +125,8 @@ export const styles=[
 ]
 export function nextStrike(f,key){
  const letter=key==='light'?'J':'K',airborne=f.p.y>0
- const table=styles[f.id].book[airborne?'sky':'floor']
+ const book=styles[f.id].book
+ const table=airborne?(f.extended?book.extension:book.sky):book.floor
  const prefix=f.chainAir===airborne?f.chain:''
  // A mistimed kick inside a string gets full recovery but no knockback.
  // The standalone heavy is still available from neutral.

@@ -8,7 +8,7 @@ import {styles} from './combos.js'
 import {trainingGuide} from './practice.js'
 import {Vector3} from 'three'
 import {createArena} from './arena.js'
-import {Battle,names,order,DOUBLE_E,encoreReady} from './battle.js'
+import {Battle,names,order,DOUBLE_E,encoreReady,canReup} from './battle.js'
 import {kits} from './moves.js'
 import {createAudio} from './audio.js'
 import {makeArt} from './portraits.js'
@@ -233,12 +233,15 @@ function hud(){
    v.querySelector('.energy').classList.toggle('full',f.power>=100)
    v.querySelectorAll('.wins i').forEach((x,n)=>x.classList.toggle('won',game.wins[i]>n))
    const e=$(i?'#rivalCombo':'#combo'),num=f.combo>1?f.combo:0
-   if(+e.dataset.n!==num||e.dataset.route!==f.route||e.dataset.fighter!==String(f.id)){
-     const style=styles[f.id],air=f.route==='air'||f.route==='alt'
-     e.dataset.n=num;e.dataset.route=f.route;e.dataset.fighter=f.id
+   const style=styles[f.id],air=f.route==='air'||f.route==='alt'
+   const ready=!i&&!demo&&canReup(f,solo?game.target:game.pair[1])
+   const label=ready?'Jump · Re-up':f.route==='storm'?kits[f.id].crossfire.name:
+     (f.extended||air&&f.extendedFinish||f.route==='reup')?style.extensionName:
+     !f.route?'':f.route==='remix'?style.remixName:air?style.airName:style.name
+   if(+e.dataset.n!==num||e.dataset.route!==label||e.dataset.fighter!==String(f.id)){
+     e.dataset.n=num;e.dataset.route=label;e.dataset.fighter=f.id
      e.style.setProperty('--accent',style.color)
-     const label=f.route?'<small>'+(f.route==='remix'?style.remixName:air?style.airName:style.name)+'</small>':''
-     e.innerHTML=num?'<b>'+num+'</b> HITS'+label:''
+     e.innerHTML=num?'<b>'+num+'</b> HITS'+(label?'<small>'+label+'</small>':''):''
      if(num)e.animate([{scale:'1.32'},{scale:'1'}],{duration:150})
    }
  })
@@ -593,5 +596,11 @@ function loop(now){
    impactFeedback(dt);sound.syncVoice(game.super);arena.render(game,dt);hud()
  }
 }
-screen('menu')
+// A shared practice link preselects a fighter but leaves stage choice and
+// sound activation to the player. Plain arcade links keep the title screen.
+const practiceName=new URLSearchParams(location.search).get('training')
+const practiceId=names.findIndex(name=>name.toLowerCase().replaceAll(' ','-')===practiceName)
+if(practiceId>=0){
+ training=true;pick(practiceId,false);screen('choose')
+}else screen('menu')
 requestAnimationFrame(loop)

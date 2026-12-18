@@ -156,6 +156,21 @@ export function createImpactFX(T,scene){
      w=size;a.copy(b)
    }
  }
+ // Two strokes climb from the contact point along Blade's rising instep.
+ // A sweep in the fight plane stays readable through the camera orbit.
+ function reup(){
+   for(let j=0;j<3;j++){
+     const phase=-1.94+travel*1.85+j*.17,reach=.9+.12*j
+     let last=0
+     for(let i=0;i<=25;i++){
+       const q=i/25,theta=phase+q*2.04
+       local(b,centre,reach*cos(theta)-.71,reach*sin(theta)+age*.69,.19-j*.16)
+       const width=(j===1?.11:.058)*sin(q*PI)
+       if(i)streak(a,b,last,width,j===1?tint:j?sun:hot,fade*.89)
+       a.copy(b);last=width
+     }
+   }
+ }
  function shield(){
    const r=.47+.39*travel
    for(let i=0;i<3;i++){
@@ -261,6 +276,7 @@ export function createImpactFX(T,scene){
    cross(hub,scale*(guard?.49:.84),core,energy,random()*.68-.34)
    flare(hub,scale*.48,core,energy*.43,.4)
    if(guard)shield()
+   else if(event.origin?.reup)reup()
    else if(heavy)pressure(counter,punish,splat)
    // Separate random streams keep trajectories stable as the disc fades.
    seed=Math.floor((event.seed||0)*789123)

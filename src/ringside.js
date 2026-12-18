@@ -13,6 +13,7 @@ const labels={
  switch:['SIDE SWITCH','#58ffbb'],
  escape:['ESCAPE','#51ffc7'],
  throw:['THROW','#ffaa52'],
+ reup:['RE-UP!','#ff5961'],
  relaunch:['RELAUNCH','#ffdd4d']
 }
 function pane(c,tint,x,y,w,h){

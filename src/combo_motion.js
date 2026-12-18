@@ -1,3 +1,5 @@
+import {blade} from './blade_motion.js'
+
 // Choreography on top of the basic strike arcs. The fighter's true contact
 // frame is the downbeat, even for a fast link or during the slow-motion KO.
 // Keep the primary fist / heel on target and put the character in the
@@ -321,76 +323,6 @@ function narstie(p,b,{at,fromShoulder}){
       p.gripL.z+=.182*drive
       p.gripR.z+=.182*drive
     }
-  }
-}
-
-// Blade Brown marks each triplet with a different height and straight,
-// clean lines: clipped shin kick, high turning kick, then a diagonal chop.
-function blade(p,b,{at,fromShoulder}){
-  const {hit,prep,drive,release,air,end,step}=b
-  p.nod+=.15*hit;p.lean+=.098*drive
-  p.dz+=.056*hit
-  if(p.action==='punch'){
-    p.hip-=.088*drive;p.gripL.y+=.107*hit
-    p.dx-=.07*drive;p.gripL.x+=.226*release
-    fromShoulder(p,p.gripR,-1,-.138,.18,.324,drive)
-  }else if(!b.kick){
-    const rising=end==='launch'
-    p.turn+=.314*drive;p.waist+=.225*hit
-    p.roll+=rising ? -.146*hit : .307*drive
-    p.gripR.x+=-.182*prep+.206*release
-    p.gripR.y+=rising ? .113*release : .177*hit
-    fromShoulder(p,p.gripL,1,.09,-.092,.214,drive)
-    p.posR.z+=.157*hit
-    p.posL.z+=.116*drive
-    p.posL.y+=(rising ? .089 : .052)*hit
-    if(air)at(p.kneeL,.55,.81,1,drive)
-  }else{
-    const low=step===1,turn=p.variant==='spin'
-    p.posR.y+=(low ? -.48 : turn ? .128 : end ? .018 : .192)*hit
-    p.lean+=(low ? .17 : -.18)*hit
-    p.roll+=(low ? .258 : -.17)*drive
-    p.hip-=.085*prep
-    if(p.variant==='axe')at(p.kneeR,.63,.21,1,prep)
-    else p.posR.x-=.189*prep
-    if(turn){
-      p.gripL.y-=.36*drive;p.gripR.y+=.218*drive
-      p.posL.x-=.096*drive
-      if(end==='remix'){
-        p.hip-=.224*drive;p.posR.y-=.517*hit
-        p.roll+=.455*drive;p.gripL.y+=.404*drive
-      }
-    }else{
-      // Fold one fist back to the collar and counter with a low sweep.
-      fromShoulder(p,p.gripR,-1,.059,.137,.287,drive)
-      if(end!=='air')fromShoulder(p,p.gripL,1,.111,-.312,-.23,drive)
-      p.gripL.x+=.153*release
-      if(end==='ground'){p.posR.x+=.323*release;p.dz+=.106*release}
-      if(air){
-        at(p.posL,.287,.291,-.624,drive)
-        p.toeL.x+=.494*drive
-      }
-    }
-  }
-  // Second triplet: cut across the centre, then snap back on a diagonal.
-  if(b.pickup){
-    const cut=step===4 ? 1 : -1
-    p.turn+=cut*(.24*prep-.262*release)
-    p.roll-=cut*.298*drive
-    p.dx+=cut*.093*hit
-    b.tip.x+=cut*(.163*prep-.17*release)
-    b.tip.y+=(step===4 ? -.247 : .053)*hit
-    if(b.kick&&step===5)p.dz+=.123*hit
-    if(!b.kick){
-      p.gripR.x-=.145*drive
-      p.gripL.x+=.336*prep
-    }
-    p.posL.x+=cut*.164*drive
-    p.toeL.y-=cut*.603*drive
-    if(b.kick){
-      p.gripL.y+=cut*.138*drive-.93*drive*(1-drive)
-      p.gripL.x+=.093*drive
-    }else p.posR.z+=cut*.277*drive
   }
 }
 
