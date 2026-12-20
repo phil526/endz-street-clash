@@ -529,7 +529,7 @@ function impactFeedback(dt){
 function pollController(now){
  let pads
  // Some embeds block the Gamepad API. All other controls stay available.
- try{pads=navigator.getGamepads?.()||[]}catch{pads=[]}
+ try{pads=(globalThis.TrocaderoPad?.read() ?? navigator.getGamepads?.())||[]}catch{pads=[]}
  const pad=controller.poll(pads,now,state)
  if(pad.lost)return controllerLost()
  if(pad.active)usePad(true)
